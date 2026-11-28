@@ -540,7 +540,7 @@ function lessonPrompt(o) {
     "OUTPUT: the complete HTML file in ONE code block, nothing else.\n\nSOURCE TEXT:\n" + (o.source || "[none given]");
 }
 
-return { ALLOWED_HOSTS, extractSlides, slideTexts, suggestConcepts, analyze, BRIDGE, injectBridge, FRAME, outlinePrompt, lessonPrompt };
+return { ALLOWED_HOSTS, extractSlides, slideTexts, suggestConcepts, analyze, strip, BRIDGE, injectBridge, FRAME, outlinePrompt, lessonPrompt };
 })();
 
 const __m_learn = (() => {
@@ -877,7 +877,7 @@ const __m_lessons = (() => {
 // checker and a live preview, version history, the AI prompt helpers and the concept manager.
 const { S, esc, need, toast, dialog, confirmBox, askBox, route, go, $, $$ } = __m_core;
 const { view } = __m_shell;
-const { analyze, slideTexts, suggestConcepts, injectBridge, FRAME, outlinePrompt, lessonPrompt } = __m_lessonlib;
+const { analyze, slideTexts, suggestConcepts, injectBridge, FRAME, outlinePrompt, lessonPrompt, strip } = __m_lessonlib;
 const { renameConcept, mergeConcepts, addConcepts } = __m_qlib;
 
 function register() {
