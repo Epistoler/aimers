@@ -60,6 +60,10 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
 .opt{display:block;width:100%;text-align:left;border:2px solid var(--line);margin:6px 0}.opt.g{border-color:var(--teal);background:var(--okbg)}.opt.x{border-color:var(--bad);background:var(--badbg)}
 .lvl{font-weight:600}.lvl.s{color:var(--ok)}.lvl.d{color:#a16207}.lvl.r{color:var(--bad)}
 .player iframe{width:100%;height:min(72vh,760px);border:1px solid var(--line);border-radius:12px;background:#fff}
+.le-preview-full{position:fixed!important;inset:0;z-index:900;margin:0!important;border-radius:0!important;display:flex;flex-direction:column;background:var(--bg);padding:12px!important;overflow:hidden}
+.le-preview-full>div.row{flex-shrink:0;padding-right:110px}
+.le-preview-full #le-frame{flex:1;min-height:0;height:auto!important}
+body:has(.le-preview-full) #aimers-global-ai{bottom:auto!important;top:7px;right:10px;padding:8px 12px!important;font-size:13px!important}
 .player.immersive{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;background:var(--bg);padding:0;overflow:hidden}
 .player.immersive .stage-header{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card);flex-shrink:0}
 .player.immersive .stage-header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
