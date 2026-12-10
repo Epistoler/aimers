@@ -882,6 +882,7 @@ const { renameConcept, mergeConcepts, addConcepts } = __m_qlib;
 
 function register() {
   route(/^\/lessons$/, home);
+  route(/^\/lessons\/studio$/, curriculumStudio);
   route(/^\/lessons\/subject\/([\w-]+)$/, (m) => subjectChapters(m[1]));
   route(/^\/lessons\/([\w-]+)$/, (m) => chapter(m[1]));
   route(/^\/lessons\/([\w-]+)\/new$/, (m) => editor(m[1], null));
@@ -895,7 +896,7 @@ async function copyFrom(id, note) { const t = $(id); t.select(); try { await nav
 async function home() {
   stop(); view('<p class="mut">Loading…</p>');
   const subs = need(await S.sb.from("subjects").select("*").order("position")), chs = need(await S.sb.from("chapters").select("*").order("number")), parts = need(await S.sb.from("parts").select("id,chapter_id,status"));
-  const v = view(`<h1>Lessons</h1><p class="mut">Choose a subject first. Its chapters and lesson parts are inside.</p>
+  const v = view(`<h1>Lessons</h1><p class="mut">Choose a subject first. Its chapters and lesson parts are inside.</p><p><a class="btn pri" href="#/lessons/studio">Open Curriculum Studio</a></p>
   <div class="row" style="align-items:stretch">${subs.map((sub) => { const cs = chs.filter((c) => c.subject_id === sub.id), count = cs.reduce((n, c) => n + parts.filter((p) => p.chapter_id === c.id).length, 0); return `<a class="card grow" style="min-width:230px;text-decoration:none;color:inherit" href="#/lessons/subject/${sub.id}"><div class="mut small">SUBJECT</div><h2 style="margin:4px 0 8px">${esc(sub.name)}</h2><span class="pill">${cs.length} chapters</span><span class="pill">${count} lesson parts</span><div class="small mut" style="margin-top:8px">Manage subject →</div></a>`; }).join("") || '<div class="card empty">No subjects yet. Add your first one below.</div>'}</div>
   <h2>Subjects</h2><button data-a="addsub">+ Add subject</button>`);
   v.onclick = async (e) => { const b = e.target.closest("[data-a=addsub]"); if (!b) return; try {
@@ -903,6 +904,80 @@ async function home() {
     need(await S.sb.from("subjects").insert({ id: n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: n, position: subs.length + 1 })); await home();
   } catch (err) { toast(err.message, "bad"); } };
 }
+
+async function curriculumStudio(){
+  stop(); view('<p class="mut">Loading Curriculum Studio…</p>');
+  const call=async(action,body={})=>{
+    const r=await S.sb.functions.invoke("curriculum-studio",{body:{action,...body}});
+    if(r.error){let detail;try{detail=(await r.error.context.json()).error}catch{}throw new Error(detail||r.error.message||"Curriculum service unavailable.");}
+    if(r.data?.error && !r.data.stage)throw new Error(r.data.error);return r.data;
+  };
+  const subs=need(await S.sb.from("subjects").select("id,name").order("position"));
+  const chapters=need(await S.sb.from("chapters").select("id,subject_id,title,number").order("number"));
+  const base=view('<p class="small"><a href="#/lessons">← Lessons</a></p><h1>Curriculum Studio</h1><p class="mut">Textbook-grounded 5E micro-lessons. Generate once, review, and publish through Lessons.</p><div id="cscontent"></div>');
+  const el=base.querySelector("#cscontent");
+  let stopped=false,busy=false,selected=chapters[0]?.id||"",provider="",filter="all",info=null;
+  async function load(){info=await call("list");if(!info.providers.some(p=>p.id===provider))provider=info.providers[0]?.id||"";return info}
+  function paint(){
+    if(!el.isConnected)return;
+    const jobs=info.jobs, sources=new Set(info.sources), matched=chapters.filter(c=>filter==="all"||c.subject_id===filter);
+    const ch=chapters.find(c=>c.id===selected);
+    const pending=jobs.filter(j=>["plan","generate","review"].includes(j.stage));
+    const nodes=jobs.reduce((n,j)=>n+(j.plan?.length||0),0),reviewed=jobs.reduce((n,j)=>n+j.cursor,0);
+    const choices=subs.map(s=>'<option value="'+esc(s.id)+'" '+(filter===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join("");
+    el.innerHTML='<div class="row"><div class="card grow"><b>'+chapters.length+'</b><br>Chapters</div><div class="card grow"><b>'+sources.size+'</b><br>Source text ready</div><div class="card grow"><b>'+nodes+'</b><br>Planned nodes</div><div class="card grow"><b>'+reviewed+'</b><br>Reviewed nodes</div></div>'+
+      '<div class="card"><h2>Generation controls</h2><p class="small mut">Provider allowlist and daily request cap are enforced by the server. No paid fallback. Daily cap: '+info.daily_cap+'</p>'+
+      (info.providers.length&&info.daily_cap?'<label>Approved AI<select id="csprovider">'+info.providers.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===provider?'selected':'')+'>'+esc(p.name+" · "+p.model)+'</option>').join("")+'</select></label>':'<div class="wn">No approved free-only provider is configured. Add one in Settings, then configure the server allowlist and budget. No generation can run.</div>')+
+      '<label>Subject<select id="csfilter"><option value="all">All subjects</option>'+choices+'</select></label><label>Chapter<select id="cschapter">'+matched.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===selected?'selected':'')+'>'+esc(c.title)+(sources.has(c.id)?' ✓ source ready':' · source missing')+'</option>').join("")+'</select></label>'+
+      '<label>Verified textbook source text<textarea id="cssource" rows="6" placeholder="Paste the complete source text for the selected chapter, checked against its textbook pages."></textarea></label><button data-cs="load-source">Load saved source</button> <button data-cs="source">Save verified source</button><hr><button class="pri" data-cs="queue" '+(!provider||!sources.has(selected)||busy?'disabled':'')+'>Queue chapter</button> <button data-cs="queue-all" '+(!provider||busy?'disabled':'')+'>Queue all source-ready chapters in selection</button></div>'+
+      '<div class="card"><h2>Generation queue</h2><p class="mut small">One AI call at a time. Keep this page open to run the queue; checkpoints survive closing or refreshing. Stop pauses after the current request. Rejected work stays unpublished.</p><button class="pri" data-cs="run" '+(busy||!pending.length?'disabled':'')+'>Run / resume queue</button> <button data-cs="stop" '+(!busy?'disabled':'')+'>Pause</button><p id="csstatus" role="status">'+(busy?'Processing…':'Idle')+'</p></div>'+
+      (jobs.length?jobs.map(j=>{const c=chapters.find(c=>c.id===j.chapter_id);return '<div class="card"><div class="row"><div class="grow"><b>'+esc(c?.title||j.chapter_id)+'</b> <span class="pill">'+esc(j.stage)+'</span><br><span class="mut small">'+j.cursor+' / '+(j.plan?.length||'—')+' nodes reviewed</span></div><button data-cs="inspect" data-id="'+esc(j.id)+'">Inspect plan and drafts</button>'+(j.stage==="ready"?'<button class="pri" data-cs="save" data-id="'+esc(j.id)+'">Save reviewed drafts</button>':'')+'</div>'+(j.error?'<div class="err">'+esc(j.error)+'</div>':'')+'<a href="#/lessons/'+esc(j.chapter_id)+'">Open chapter for preview and publication</a></div>'}).join(""):'<div class="card empty">No generation jobs yet.</div>')+
+      '<div id="csinspect"></div>';
+    el.querySelector("#csfilter").onchange=e=>{filter=e.target.value;selected=chapters.find(c=>filter==="all"||c.subject_id===filter)?.id||"";paint()};
+    el.querySelector("#cschapter").onchange=e=>{selected=e.target.value;paint()};
+    const p=el.querySelector("#csprovider");if(p)p.onchange=e=>{provider=e.target.value;paint()};
+  }
+  try{await load();paint()}catch(e){el.textContent="Curriculum Studio backend not available: "+e.message;return}
+  el.onclick=async e=>{
+    const b=e.target.closest("[data-cs]");if(!b)return;
+    const action=b.dataset.cs;
+    if(action==="stop"){stopped=true;return}
+    if(busy)return;
+    b.disabled=true;
+    try{
+      if(action==="load-source"){
+        const t=need(await S.sb.from("chapter_text").select("body").eq("chapter_id",selected).maybeSingle());el.querySelector("#cssource").value=t?.body||"";return;
+      }
+      if(action==="source"){
+        await call("source",{chapter_id:selected,text:el.querySelector("#cssource").value.trim()});toast("Verified text saved.");await load();paint();
+      }
+      if(action==="queue"){await call("queue",{chapter_id:selected,provider_id:provider});await load();paint()}
+      if(action==="queue-all"){
+        const sources=new Set(info.sources),ids=chapters.filter(c=>(filter==="all"||c.subject_id===filter)&&sources.has(c.id)).map(c=>c.id);
+        if(!ids.length)return toast("No source-ready chapters in this selection.","bad");
+        if(!await confirmBox("Queue "+ids.length+" source-ready chapters using the selected provider?","Queue"))return;
+        for(const id of ids)await call("queue",{chapter_id:id,provider_id:provider});await load();paint();
+      }
+      if(action==="inspect"){
+        const x=(await call("inspect",{id:b.dataset.id})).job,box=el.querySelector("#csinspect");box.innerHTML="";
+        const h=document.createElement("h2");h.textContent="Node plan and review";box.append(h);
+        (x.plan||[]).forEach((n,i)=>{const d=document.createElement("details");d.className="card";const s=document.createElement("summary");s.textContent=(i+1)+". "+n.title+" · "+(x.lessons[i]?.review?.approved?"AI reviewed":"Pending");d.append(s);const p=document.createElement("p");p.textContent=n.objective;d.append(p);const q=document.createElement("blockquote");q.textContent=n.anchor;d.append(q);const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.textContent=JSON.stringify(x.lessons[i]||{},null,2);d.append(pre);box.append(d)});box.scrollIntoView({behavior:"smooth"});return;
+      }
+      if(action==="save"){if(!await confirmBox("Save reviewed nodes as new unpublished lesson drafts? Existing lesson parts remain unchanged.","Save drafts"))return;await call("save",{id:b.dataset.id});await load();paint();toast("Drafts saved. Open the chapter to review and publish.")}
+      if(action==="run"){
+        busy=true;stopped=false;paint();
+        while(!stopped&&el.isConnected){
+          await load();const job=info.jobs.find(j=>["plan","generate","review"].includes(j.stage)&&(!j.lease_until||Date.parse(j.lease_until)<Date.now()));
+          if(!job)break;paint();
+          const result=await call("step",{id:job.id});if(result.error)throw new Error(result.error);
+          await new Promise(r=>setTimeout(r,1500));
+        }
+      }
+    }catch(err){toast(err.message,"bad");}
+    finally{busy=false;if(el.isConnected){try{if(action!=="inspect"&&action!=="load-source"){await load();paint()}}catch{}b.disabled=false}}
+  };
+}
+
 async function subjectChapters(id) {
   stop(); view('<p class="mut">Loading subject…</p>');
   const sub = need(await S.sb.from("subjects").select("*").eq("id", id).maybeSingle());
