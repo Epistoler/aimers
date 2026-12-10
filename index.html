@@ -113,6 +113,9 @@ window.addEventListener("error", function(e) {
   }
 }, true);
 </script>
+<script src="./lesson-engine/engine.js"></script>
+<script src="./lesson-engine/catalog.js"></script>
+<script src="./lesson-engine/authoring.js"></script>
 <script type="module">
 let createClient;
 try {
@@ -682,12 +685,14 @@ async function player(chId, partId) {
   activity("lesson_opened", { chapter_id: chId, part_id: partId, metadata: { title: part.title } });
   const old = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id).eq("part_id", partId).maybeSingle());
   let cur = 1, total = part.n_slides || (part.checks && part.checks.stats && part.checks.stats.slides) || 0, resumed = false, done = !!(old && old.done), secs = (old && old.seconds) || 0, t0 = Date.now(), slideStartedAt = Date.now(), saveT = null, pq = null;
-  const generated = part.checks?.generated === true;
+  const engine=window.AimersLessonEngine;
+  const declarative=engine?engine.extract(part.html):null;
+  const generated = !!declarative || part.checks?.generated === true;
   const startAt = !generated && old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
   const v = view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
    <iframe id="lf" title="${esc(part.title)}"></iframe>
    <div class="row" style="margin-top:8px"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button></div><div id="pn"></div></div>`);
-  const f = $("#lf"); f.setAttribute("sandbox", FRAME.sandbox); f.srcdoc = injectBridge(part.html); if (!total) $("#bp").hidden = true;
+  const f = $("#lf"); f.setAttribute("sandbox", declarative ? "allow-scripts" : FRAME.sandbox); f.srcdoc = injectBridge(declarative ? engine.compile(declarative) : part.html); if (!total) $("#bp").hidden = true;
   const doubts = []; let tab = "";
   async function save(final) {
     secs += Math.round((Date.now() - t0) / 1000); t0 = Date.now();
@@ -883,7 +888,10 @@ const { renameConcept, mergeConcepts, addConcepts } = __m_qlib;
 
 function register() {
   route(/^\/lessons$/, home);
-  route(/^\/lessons\/studio$/, curriculumStudio);
+  route(/^\/lessons\/author$/, () => authorStudio());
+  route(/^\/lessons\/author\/([\w-]+)$/, (m) => authorStudio(m[1]));
+  route(/^\/lessons\/author\/([\w-]+)\/([\w-]+)$/, (m) => authorStudio(m[1], m[2]));
+  route(/^\/lessons\/studio$/, () => view('<h1>Curriculum automation paused</h1><p>Build and test the Lesson Engine first.</p><a class="btn pri" href="#/lessons/author">Open Lesson Authoring Studio</a>'));
   route(/^\/lessons\/subject\/([\w-]+)$/, (m) => subjectChapters(m[1]));
   route(/^\/lessons\/([\w-]+)$/, (m) => chapter(m[1]));
   route(/^\/lessons\/([\w-]+)\/new$/, (m) => editor(m[1], null));
@@ -897,13 +905,19 @@ async function copyFrom(id, note) { const t = $(id); t.select(); try { await nav
 async function home() {
   stop(); view('<p class="mut">Loading…</p>');
   const subs = need(await S.sb.from("subjects").select("*").order("position")), chs = need(await S.sb.from("chapters").select("*").order("number")), parts = need(await S.sb.from("parts").select("id,chapter_id,status"));
-  const v = view(`<h1>Lessons</h1><p class="mut">Choose a subject first. Its chapters and lesson parts are inside.</p><p><a class="btn pri" href="#/lessons/studio">Open Curriculum Studio</a></p>
+  const v = view(`<h1>Lessons</h1><p class="mut">Choose a subject first. Its chapters and lesson parts are inside.</p><p><a class="btn pri" href="#/lessons/author">Open Lesson Authoring Studio</a> <span class="mut small">Bulk automation paused</span></p>
   <div class="row" style="align-items:stretch">${subs.map((sub) => { const cs = chs.filter((c) => c.subject_id === sub.id), count = cs.reduce((n, c) => n + parts.filter((p) => p.chapter_id === c.id).length, 0); return `<a class="card grow" style="min-width:230px;text-decoration:none;color:inherit" href="#/lessons/subject/${sub.id}"><div class="mut small">SUBJECT</div><h2 style="margin:4px 0 8px">${esc(sub.name)}</h2><span class="pill">${cs.length} chapters</span><span class="pill">${count} lesson parts</span><div class="small mut" style="margin-top:8px">Manage subject →</div></a>`; }).join("") || '<div class="card empty">No subjects yet. Add your first one below.</div>'}</div>
   <h2>Subjects</h2><button data-a="addsub">+ Add subject</button>`);
   v.onclick = async (e) => { const b = e.target.closest("[data-a=addsub]"); if (!b) return; try {
     const n = await askBox("New subject", "Name, e.g. Science", { ok: "Add" }); if (!n) return;
     need(await S.sb.from("subjects").insert({ id: n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: n, position: subs.length + 1 })); await home();
   } catch (err) { toast(err.message, "bad"); } };
+}
+
+async function authorStudio(chapterId,partId){
+  stop();
+  if(!window.AimersAuthoringStudio)throw new Error("Authoring Studio assets unavailable.");
+  stopListening=await window.AimersAuthoringStudio.mount({S,view,need,toast,esc,go,confirmBox,addConcepts,injectBridge,chapterId,partId});
 }
 
 async function curriculumStudio(){
@@ -1009,11 +1023,11 @@ async function chapter(id) {
   const sub = need(await S.sb.from("subjects").select("*").eq("id", ch.subject_id).maybeSingle()), parts = need(await S.sb.from("parts").select("id,code,title,position,status,concepts,checks,n_slides,published_at,updated_at").eq("chapter_id", id).order("position")),
     concepts = need(await S.sb.from("concepts").select("*").eq("chapter_id", id).order("position")), txt = need(await S.sb.from("chapter_text").select("body").eq("chapter_id", id).maybeSingle());
   const v = view(`<p class="small"><a href="#/lessons/subject/${ch.subject_id}">← ${esc(sub ? sub.name : "Subject chapters")}</a></p><h1>${esc(ch.title)}</h1><p class="mut">${esc(sub ? sub.name : "")} · Chapter ${ch.number}</p>
-  <div class="row"><a class="btn pri" href="#/lessons/${id}/new">+ Add lesson part</a><button data-a="prompts">Get AI prompts</button></div><div id="pr"></div>
+  <div class="row"><a class="btn pri" href="#/lessons/author/${id}">+ Author interactive lesson</a><a class="btn" href="#/lessons/${id}/new">Upload HTML</a><button data-a="prompts">Get legacy AI prompts</button></div><div id="pr"></div>
   <h2>Lesson parts (${parts.length})</h2>
   ${parts.length ? `<div class="card scroll"><table><tr><th>Code</th><th>Title</th><th>Slides</th><th>Concepts</th><th>Status</th><th></th></tr>${parts.map((p, i) => `<tr><td><b>${esc(p.code || "")}</b></td><td>${esc(p.title)}</td><td>${p.n_slides == null ? "" : p.n_slides}</td><td>${(p.concepts || []).map((c) => `<span class="pill">${esc(c)}</span>`).join("")}</td>
    <td><span class="pill ${p.status === "published" ? "" : "w"}">${p.status === "published" ? "Published" : "Draft"}</span>${p.checks && p.checks.ok === false ? '<span class="pill b">Has errors</span>' : ""}</td>
-   <td style="white-space:nowrap"><a class="btn" href="#/lessons/${id}/edit/${p.id}">Open</a><button data-a="${p.status === "published" ? "unpub" : "pub"}" data-id="${p.id}">${p.status === "published" ? "Unpublish" : "Publish"}</button><button data-a="up" data-id="${p.id}" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button data-a="down" data-id="${p.id}" ${i === parts.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button><button class="danger" data-a="del" data-id="${p.id}">Delete</button></td></tr>`).join("")}</table></div>` : '<div class="card empty">No lesson parts yet. Use "Get AI prompts" to plan the chapter, then add each part you build.</div>'}
+   <td style="white-space:nowrap"><a class="btn" href="${p.checks?.engine_version ? `#/lessons/author/${id}/${p.id}` : `#/lessons/${id}/edit/${p.id}`}">Open</a><button data-a="${p.status === "published" ? "unpub" : "pub"}" data-id="${p.id}">${p.status === "published" ? "Unpublish" : "Publish"}</button><button data-a="up" data-id="${p.id}" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button data-a="down" data-id="${p.id}" ${i === parts.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button><button class="danger" data-a="del" data-id="${p.id}">Delete</button></td></tr>`).join("")}</table></div>` : '<div class="card empty">No lesson parts yet. Use "Get AI prompts" to plan the chapter, then add each part you build.</div>'}
   <h2>Concepts (${concepts.length})</h2><p class="mut small">Concepts are the topics your performance reports are grouped by. Tag every lesson part and question with them.</p>
   <div class="card">${concepts.length ? concepts.map((c) => `<div class="row" style="padding:4px 0"><span class="grow">${esc(c.name)}</span><button data-a="rn" data-id="${c.id}">Rename</button><button data-a="mg" data-id="${c.id}">Merge into…</button><button class="danger" data-a="dc" data-id="${c.id}">Delete</button></div>`).join("") : '<p class="mut small">No concepts yet.</p>'}
    <label for="nc" style="margin-top:12px">Add concepts, one per line</label><textarea id="nc" style="min-height:70px" placeholder="Balancing equations&#10;Types of reactions"></textarea><button class="pri" data-a="addc">Add concepts</button></div>`);
