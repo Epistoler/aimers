@@ -2,7 +2,9 @@
 (function(root){
 "use strict";
 const VERSION=1, PHASES=["Engage","Explore","Explain","Elaborate","Evaluate"];
-const TYPES=["text","choice","numeric","reveal","order","equation","graph","timeline","scene"];
+const SUBJECT=root.AimersSubjectTools;
+if(!SUBJECT)throw Error("Load subject-tools.js before engine.js.");
+const TYPES=["text","choice","numeric","reveal","order","equation","graph","timeline","scene",...SUBJECT.types];
 const MASS={H:1,He:4,Li:7,Be:9,B:11,C:12,N:14,O:16,F:19,Ne:20,Na:23,Mg:24,Al:27,Si:28,P:31,S:32,Cl:35.5,Ar:40,K:39,Ca:40,Cr:52,Mn:55,Fe:56,Co:59,Ni:59,Cu:63.5,Zn:65,Br:80,Ag:108,Sn:119,I:127,Ba:137,Au:197,Hg:201,Pb:207};
 function parseFormula(f){
  if(typeof f!=="string"||!f||f.length>80)throw Error("Invalid chemical formula.");
@@ -41,6 +43,7 @@ function validate(doc){
   if(c.required!==undefined&&typeof c.required!=="boolean")bad(p,"required must be boolean.");
   if(c.label!==undefined&&!str(c.label,150))bad(p,"Invalid label.");
   if(c.required&&["text","graph","timeline"].includes(c.type))bad(p,"This component cannot be a completion gate.");
+  if(SUBJECT.types.includes(c.type)){SUBJECT.validate(c).forEach(m=>bad(p,m));return}
   switch(c.type){
   case "text":if(!str(c.text,1600))bad(p,"Text required.");break;
   case "choice":if(!str(c.question,500)||!textList(c.options,2,6)||!integer(c.answer,0,(c.options?.length||0)-1)||!str(c.feedback,600))bad(p,"Question, unique options, zero-based answer and feedback required.");break;
@@ -59,6 +62,7 @@ function validate(doc){
    break;
   case "timeline":if(!arr(c.events,2,20)||!c.events.every(e=>obj(e)&&str(e.date,80)&&str(e.title,150)&&str(e.detail,500)))bad(p,"Timeline needs ordered date/title/detail events.");break;
   case "scene":{
+   if(c.characters!==undefined&&(!arr(c.characters,1,12)||c.characters.some(x=>!obj(x)||SUBJECT.validate({...x,type:"character",required:false}).length)))bad(p,"Invalid embedded scene characters.");
    if(!arr(c.shapes,1,60)){bad(p,"Scene needs 1–60 shapes.");break}
    const vars=new Set();
    if(c.variables!==undefined&&(!obj(c.variables)||Object.keys(c.variables).length>20))bad(p,"Invalid scene variables.");
@@ -87,9 +91,9 @@ function compile(doc,options={}){
  const errors=validate(doc);if(errors.length)throw Error(errors.join("\n"));
  const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
  const payload=JSON.stringify(doc).replace(/[<>&\u2028\u2029]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
- const css=STYLE, start=Number.isInteger(options.startSlide)?Math.max(0,Math.min(doc.slides.length-1,options.startSlide)):0;
+ const css=STYLE+SUBJECT.css, start=Number.isInteger(options.startSlide)?Math.max(0,Math.min(doc.slides.length-1,options.startSlide)):0;
  const slides=doc.slides.map((s,i)=>'<section class="slide'+(i===start?' on':'')+'" data-i="'+i+'"><div class="phase">'+esc(s.phase)+'</div><h1>'+esc(s.title)+'</h1><p class="body">'+esc(s.body||"")+'</p><div class="components"></div></section>').join("");
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'"><title>'+esc(doc.title)+'</title><style>'+css+'</style></head><body><canvas id="ambient" aria-hidden="true"></canvas><div id="progress"><i></i></div><main>'+slides+'</main><footer><button id="back">Back</button><span id="counter" role="status"></span><button id="next">Next</button><button id="sound" aria-pressed="false">Sound off</button><button id="music" aria-pressed="false">Music off</button></footer><div id="result" role="status" hidden></div><script type="application/json" id="aimers-lesson-data">'+payload+'</script><script>const MASS='+JSON.stringify(MASS)+';const START_SLIDE='+start+';'+parseFormula.toString()+';'+equationState.toString()+';('+runtime.toString()+')();</script></body></html>';
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'"><title>'+esc(doc.title)+'</title><style>'+css+'</style></head><body><canvas id="ambient" aria-hidden="true"></canvas><div id="progress"><i></i></div><main>'+slides+'</main><footer><button id="back">Back</button><span id="counter" role="status"></span><button id="next">Next</button><button id="sound" aria-pressed="false">Sound off</button><button id="music" aria-pressed="false">Music off</button></footer><div id="result" role="status" hidden></div><script type="application/json" id="aimers-lesson-data">'+payload+'</script><script>const MASS='+JSON.stringify(MASS)+';const START_SLIDE='+start+';'+parseFormula.toString()+';'+equationState.toString()+';const SUBJECT=('+SUBJECT.factory.toString()+')();('+runtime.toString()+')();</script></body></html>';
 }
 function extract(html){
  if(typeof html!=="string")return null;
@@ -128,6 +132,7 @@ function runtime(){
   const root=el("div","component");host.append(root);if(c.label)root.append(el("div","label",c.label));
   const p=t=>root.append(el("p","",t)),feedback=t=>{const n=el("p","feedback",t);n.hidden=true;root.append(n);return n};
   const opts=()=>{const n=el("div","options");root.append(n);return n};
+  if(SUBJECT.types.includes(c.type)){SUBJECT.mount(c,root,complete,report);return}
   if(c.type==="text"){p(c.text);return}
   if(c.type==="choice"){p(c.question);const o=opts(),bs=c.options.map((v,k)=>btn(v,()=>{const ok=k===c.answer;bs.forEach((b,n)=>{b.disabled=true;if(n===c.answer)b.classList.add("right");else if(n===k)b.classList.add("wrong")});f.hidden=false;report(ok);complete()}));o.append(...bs);const f=feedback(c.feedback);return}
   if(c.type==="numeric"){p(c.question);const o=opts(),input=el("input");input.type="number";input.step="any";input.setAttribute("aria-label","Numerical answer");o.append(input);if(c.unit)o.append(el("span","",c.unit));const b=btn("Check",()=>{if(input.value.trim()===""||!Number.isFinite(input.valueAsNumber))return;const ok=Math.abs(input.valueAsNumber-c.answer)<=c.tolerance;input.disabled=b.disabled=true;f.textContent=(ok?"Correct. ":"Answer: "+c.answer+" "+(c.unit||"")+". ")+c.feedback;f.hidden=false;report(ok);complete()});o.append(b);const f=feedback("");return}
@@ -163,9 +168,10 @@ function runtime(){
   const get=v=>typeof v==="number"?v:Math.max(-100000,Math.min(100000,(vars[v.var]||0)*(v.scale??1)+(v.offset??0)));
   const cond=k=>!k|| (k.op==="eq"?Math.abs(vars[k.var]-k.value)<1e-8:k.op==="gte"?vars[k.var]>=k.value:vars[k.var]<=k.value);
   c.shapes.forEach(s=>{const g=svg("g"),node=svg(s.shape==="arrow"?"line":s.shape);g.append(node);let tip=null;if(s.shape==="arrow"){tip=svg("path",{fill:s.stroke||"#ece7dc"});g.append(tip)}if(s.shape==="text")node.textContent=s.text;scene.append(g);nodes.push({s,g,node,tip})});
+  const figures=(c.characters||[]).map((a,i)=>SUBJECT.drawCharacter(scene,a,{x:600*(i+1)/((c.characters||[]).length+1),y:250,scale:1}));
   root.append(scene,controls);let completed=false;
   const attrs={circle:["cx","cy","r"],rect:["x","y","width","height"],line:["x1","y1","x2","y2"],arrow:["x1","y1","x2","y2"],text:["x","y"],path:[]};
-  function update(animate){nodes.forEach(({s,g,node,tip})=>{g.style.display=cond(s.visibleWhen)?"":"none";for(const k of attrs[s.shape])node.setAttribute(k,String(get(s[k])));if(s.shape==="path")node.setAttribute("d",s.d);node.setAttribute("fill",s.fill??(s.shape==="text"?"#ece7dc":"none"));node.setAttribute("stroke",s.stroke??(s.shape==="text"?"none":"#ece7dc"));node.setAttribute("stroke-width",s.strokeWidth===undefined?"2":String(Math.max(0,get(s.strokeWidth))));node.setAttribute("opacity",s.opacity===undefined?"1":String(Math.max(0,Math.min(1,get(s.opacity)))));if(s.shape==="text")node.setAttribute("font-size",s.fontSize===undefined?"17":String(Math.max(1,get(s.fontSize))));if(s.rotation!==undefined)g.setAttribute("transform","rotate("+get(s.rotation)+" 300 170)");if(tip){const x=get(s.x2),y=get(s.y2),a=Math.atan2(y-get(s.y1),x-get(s.x1)),l=12;tip.setAttribute("d","M"+x+" "+y+"L"+(x-l*Math.cos(a-.45))+" "+(y-l*Math.sin(a-.45))+"L"+(x-l*Math.cos(a+.45))+" "+(y-l*Math.sin(a+.45))+"Z")}if(animate&&s.motion&&!reduced&&g.style.display!=="none"&&typeof g.animate==="function"){g.getAnimations?.().forEach(a=>a.cancel());g.animate([{transform:"translate(0px,0px)"},{transform:"translate("+s.motion.dx+"px,"+s.motion.dy+"px)"}],{duration:s.motion.ms,easing:"ease-in-out",direction:"alternate",iterations:2})}});controlNodes.forEach(({node,k,label})=>{node.disabled=!cond(k.enabledWhen);if(k.kind==="slider"){node.value=vars[k.var];label.textContent=k.label+": "+node.value}});if(c.completeWhen&&cond(c.completeWhen)&&!completed){completed=true;complete();tone(true)}}
+  function update(animate){if(animate)figures.forEach(f=>f.animate());nodes.forEach(({s,g,node,tip})=>{g.style.display=cond(s.visibleWhen)?"":"none";for(const k of attrs[s.shape])node.setAttribute(k,String(get(s[k])));if(s.shape==="path")node.setAttribute("d",s.d);node.setAttribute("fill",s.fill??(s.shape==="text"?"#ece7dc":"none"));node.setAttribute("stroke",s.stroke??(s.shape==="text"?"none":"#ece7dc"));node.setAttribute("stroke-width",s.strokeWidth===undefined?"2":String(Math.max(0,get(s.strokeWidth))));node.setAttribute("opacity",s.opacity===undefined?"1":String(Math.max(0,Math.min(1,get(s.opacity)))));if(s.shape==="text")node.setAttribute("font-size",s.fontSize===undefined?"17":String(Math.max(1,get(s.fontSize))));if(s.rotation!==undefined)g.setAttribute("transform","rotate("+get(s.rotation)+" 300 170)");if(tip){const x=get(s.x2),y=get(s.y2),a=Math.atan2(y-get(s.y1),x-get(s.x1)),l=12;tip.setAttribute("d","M"+x+" "+y+"L"+(x-l*Math.cos(a-.45))+" "+(y-l*Math.sin(a-.45))+"L"+(x-l*Math.cos(a+.45))+" "+(y-l*Math.sin(a+.45))+"Z")}if(animate&&s.motion&&!reduced&&g.style.display!=="none"&&typeof g.animate==="function"){g.getAnimations?.().forEach(a=>a.cancel());g.animate([{transform:"translate(0px,0px)"},{transform:"translate("+s.motion.dx+"px,"+s.motion.dy+"px)"}],{duration:s.motion.ms,easing:"ease-in-out",direction:"alternate",iterations:2})}});controlNodes.forEach(({node,k,label})=>{node.disabled=!cond(k.enabledWhen);if(k.kind==="slider"){node.value=vars[k.var];label.textContent=k.label+": "+node.value}});if(c.completeWhen&&cond(c.completeWhen)&&!completed){completed=true;complete();tone(true)}}
   for(const k of c.controls||[]){if(k.kind==="slider"){const l=el("label","controls"),v=el("span","",k.label),n=el("input");n.type="range";n.min=k.min;n.max=k.max;n.step=k.step;n.value=vars[k.var];const read=()=>{vars[k.var]=Number(n.value);v.textContent=k.label+": "+n.value;update(false)};n.oninput=read;l.append(v,n);controls.append(l);controlNodes.push({node:n,k,label:v});read()}else {const b=btn(k.label,()=>{vars[k.var]=Math.max(-100000,Math.min(100000,k.action==="set"?k.value:vars[k.var]+k.value));update(true)});controlNodes.push({node:b,k});controls.append(b)}}
   update(false);
  }
