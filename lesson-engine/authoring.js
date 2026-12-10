@@ -41,7 +41,23 @@ async function mount({S,view,need,toast,esc,go,confirmBox,addConcepts,injectBrid
  function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
  const filename=()=>doc.title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"aimers-lesson";
  const swap=(items,i,j)=>{if(j<0||j>=items.length)return i;[items[i],items[j]]=[items[j],items[i]];return j};
- const slideText=s=>[s.phase,s.title,s.body,...s.components.flatMap(c=>[c.label,c.text,c.question,c.feedback,...(Array.isArray(c.options)?c.options:[]),...(Array.isArray(c.items)?c.items:[]),...(Array.isArray(c.events)?c.events.filter(Boolean).map(e=>e.title+" "+e.detail):[])])].filter(x=>typeof x==="string"&&x).join("\n");
+ const subjectText=c=>{
+  const A=root.AimersSubjectTools, math=t=>typeof t==="string"?t:t.kind==="fraction"?"("+t.top.map(math).join("")+")/("+t.bottom.map(math).join("")+")":t.kind==="root"?"√("+t.value.map(math).join("")+")":t.base.map(math).join("")+(t.kind==="power"?"^":"_")+"("+t.exponent.map(math).join("")+")";
+  const char=x=>[x.name||A.presets[x.preset]?.name,x.role].filter(Boolean).join(" · ");
+  switch(c.type){
+   case "math_block":return c.lines.flatMap(l=>[l.tokens.map(math).join(""),l.note]);
+   case "table":return [c.headers.join(" | "),...c.rows.map(r=>r.join(" | "))];
+   case "process_flow":return c.steps.map(s=>s.title+": "+s.detail);
+   case "bio_diagram":return [A.bio[c.preset].title,...A.bio[c.preset].parts.map(p=>p[0]+": "+p[3])];
+   case "map":return ["Map source: "+c.source,...c.markers.map(m=>m.name+(m.detail?": "+m.detail:""))];
+   case "character":return [char(c)];
+   case "character_scene":case "scene":return [c.caption,...(c.characters||[]).map(char)];
+   case "physics_scene":return ["Model: "+c.mode,...Object.entries(c.parameters).map(([k,v])=>k+": "+v)];
+   case "circuit":return [c.mode+" circuit; "+c.voltage+" V; resistance: "+c.resistors.join(", ")+" Ω"];
+   default:return [];
+  }
+ };
+ const slideText=s=>[s.phase,s.title,s.body,...s.components.flatMap(c=>[c.label,c.text,c.question,c.feedback,...subjectText(c),...(Array.isArray(c.options)?c.options:[]),...(Array.isArray(c.items)?c.items:[]),...(Array.isArray(c.events)?c.events.filter(Boolean).map(e=>e.title+" "+e.detail):[])])].filter(x=>typeof x==="string"&&x).join("\n");
  async function ai(action,body={}){
   const r=await S.sb.functions.invoke("curriculum-studio",{body:{action,...body}});if(r.error){let m;try{m=(await r.error.context.json()).error}catch{}throw Error(m||r.error.message)}if(r.data?.error)throw Error(r.data.error);return r.data;
  }
