@@ -40,7 +40,7 @@ function make({S,api,renderAnswer,confirmBox,askBox,toast,kind="tutor"}){
    if(pending&&pending.text===text)draft=pending;
    else{
     const attached=author?null:context;
-    draft={text,request_id:crypto.randomUUID(),answer_mode:$("mode").value,marks:$("mode").value==="board"?Number($("marks").value)||null:null,inherit_context:inherit,...(attached?.question_id?{question_id:attached.question_id}:attached?.part_id?{part_id:attached.part_id,slide_no:attached.slide_no}:attached?.chapter_id?{chapter_id:attached.chapter_id}:{})};
+    draft={text,request_id:crypto.randomUUID(),answer_mode:$("mode").value,marks:$("mode").value==="board"?Number($("marks").value)||null:null,inherit_context:inherit,...(attached?.question_id?{question_id:attached.question_id}:attached?.part_id?{part_id:attached.part_id,slide_no:attached.slide_no}:attached?.chapter_id?{chapter_id:attached.chapter_id}:attached?.page?{page:attached.page,...(attached.subject_id?{subject_id:attached.subject_id}:{})}:{})};
     if(author){if(!workspace)throw Error("Open a lesson draft first.");draft.author=await workspace.snapshot()}
    }
   }catch(e){err(e.message);return}
@@ -54,8 +54,9 @@ function make({S,api,renderAnswer,confirmBox,askBox,toast,kind="tutor"}){
  }
 
  async function open(nextContext,mode){if(disposed)return;lastFocus=document.activeElement;host.hidden=false;if(mode&&!busy&&!author)$("mode").value=mode;if(nextContext&&!busy){context=nextContext;followPage=true;inherit=true;pending=null;if(legacyId)reset();context=nextContext;paint()}else if(!legacyId&&!busy&&!author){if(pageContext){context=pageContext;followPage=true;inherit=true;pending=null}else if(!active)context=null;showContext()}if(!loaded&&!busy){setBusy(true);try{await refresh()}catch(e){err(e.message+" The chat service must be deployed before use.")}finally{setBusy(false);paint()}}$("input").focus()}
+ async function magic(nextContext){await open(nextContext,"magic");if(disposed||busy||legacyId||!context||$("input").value.trim()||pending)return;const t=context.part_id?"Help me understand the concept on this slide deeply.":context.question_id?"Help me understand this practice question deeply.":context.chapter_id?"Help me understand the main idea of this chapter.":null;if(t){$("input").value=t;await send()}}
  function close(){host.hidden=true;lastFocus?.focus?.()}
- function setPageContext(v){pageContext=v||null;if(!author&&followPage&&pageContext){const same=context?.part_id===pageContext.part_id&&context?.slide_no===pageContext.slide_no&&context?.question_id===pageContext.question_id&&context?.chapter_id===pageContext.chapter_id;if(!same){context=pageContext;inherit=true;if(!busy)pending=null}}else if(!busy&&!active&&!author&&followPage)context=null;showContext()}
+ function setPageContext(v){pageContext=v||null;if(!author&&followPage&&pageContext){const same=context?.part_id===pageContext.part_id&&context?.slide_no===pageContext.slide_no&&context?.question_id===pageContext.question_id&&context?.chapter_id===pageContext.chapter_id&&context?.page===pageContext.page&&context?.subject_id===pageContext.subject_id;if(!same){context=pageContext;inherit=true;if(!busy)pending=null}}else if(!busy&&!active&&!author&&followPage)context=null;showContext()}
  $("historyToggle").onclick=()=>showHistory($("history").hidden);$("new").onclick=$("newHistory").onclick=reset;$("close").onclick=close;$("expand").onclick=()=>host.toggleAttribute("data-wide");$("search").oninput=paintHistory;$("refresh").onclick=()=>refresh().catch(e=>err(e.message));$("send").onclick=send;$("input").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
  $("magic").onclick=()=>{$("mode").value=$("mode").value==="magic"?"learn":"magic";pending=null;showContext()};$("mode").onchange=()=>{pending=null;showContext()};$("marks").onchange=()=>{pending=null};
  $("attach").onclick=()=>{context=pageContext;followPage=true;inherit=true;pending=null;showContext()};$("clearContext").onclick=()=>{context=null;followPage=false;inherit=false;pending=null;showContext()};
@@ -63,13 +64,14 @@ function make({S,api,renderAnswer,confirmBox,askBox,toast,kind="tutor"}){
  function resize(e){if(e.data?.type!=="aimers:widget_size"||typeof e.data.height!=="number"||!Number.isFinite(e.data.height))return;for(const f of sh.querySelectorAll("iframe"))if(f.contentWindow===e.source){f.style.height=Math.max(130,Math.min(640,e.data.height+12))+"px";break}}
  if(author){$("mode").hidden=true;$("marks").hidden=true;$("magic").hidden=true;sh.querySelector(".disclaimer").textContent="AI proposes edits. Nothing is saved or published until you approve."}
  addEventListener("keydown",key);addEventListener("message",resize);paint();
- return {userId:S.user.id,open,close,setPageContext,updateWorkspace(){showContext()},destroy(){disposed=true;removeEventListener("keydown",key);removeEventListener("message",resize);host.remove()}};
+ return {userId:S.user.id,open,magic,close,setPageContext,updateWorkspace(){showContext()},destroy(){disposed=true;removeEventListener("keydown",key);removeEventListener("message",resize);host.remove()}};
 }
 root.AimersChatPanel={
  mount(opts){options=opts;if(instance?.userId===opts.S.user.id)return instance;instance?.destroy();authorInstance?.destroy();authorInstance=null;workspace=null;instance=make(opts);return instance},
  open(ctx,mode){if(workspace&&!ctx&&!mode)return this.openAuthor();authorInstance?.close();return instance?.open(ctx,mode)},
  openAuthor(){if(!workspace||!options)throw Error("Open a lesson draft first.");instance?.close();if(!authorInstance)authorInstance=make({...options,kind:"author"});return authorInstance.open()},
  setWorkspace(v){workspace=v||null;if(!workspace)authorInstance?.close();authorInstance?.updateWorkspace()},
+ magic(ctx){authorInstance?.close();return instance?.magic(ctx)},
  setContext(ctx){instance?.setPageContext(ctx)},
  close(){instance?.close();authorInstance?.close()},
  destroy(){instance?.destroy();authorInstance?.destroy();instance=null;authorInstance=null;workspace=null;options=null}
