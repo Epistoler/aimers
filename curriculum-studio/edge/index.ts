@@ -76,6 +76,28 @@ async function handle(sv:any,user:any,b:any){
   const sources=need(await sv.from("chapter_text").select("chapter_id"));
   return {jobs,providers,sources:sources.map((x:any)=>x.chapter_id),daily_cap:cap()};
  }
+ if(b.action==="extract"){
+  const links=need(await sv.from("academic_document_chapters").select("document_id,relation_type").eq("chapter_id",b.chapter_id).order("position"));
+  if(!links.length)fail("No linked PDF for this chapter.");
+  const docs=need(await sv.from("academic_documents").select("id,title,bucket_id,object_path,file_size_bytes,mime_type").in("id",links.map((l:any)=>l.document_id)));
+  if(!b.document_id)return {documents:docs.map((d:any)=>({id:d.id,title:d.title,relation:links.find((l:any)=>l.document_id===d.id)?.relation_type}))};
+  const doc=docs.find((d:any)=>d.id===b.document_id),link=links.find((l:any)=>l.document_id===b.document_id);
+  if(!doc||doc.mime_type!=="application/pdf"||doc.bucket_id!=="academic-library"||doc.file_size_bytes>15000000)fail("This PDF cannot be extracted automatically.");
+  const from=Number(b.from||0),to=Number(b.to||0);
+  if(link.relation_type==="embedded_unit"&&(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from))fail("Embedded units require exact PDF page bounds.");
+  const blob=need(await sv.storage.from(doc.bucket_id).download(doc.object_path));
+  if(blob.size>15000000)fail("PDF exceeds extraction size limit.");
+  const {getDocumentProxy,extractText}=await import("npm:unpdf@1.6.2");
+  const pdf=await getDocumentProxy(new Uint8Array(await blob.arrayBuffer()));
+  try{
+   if(from>pdf.numPages||to>pdf.numPages)fail("Page bounds exceed the PDF.");
+   const result=await extractText(pdf,{mergePages:false});
+   const pageText=result.text.slice(from?from-1:0,to||undefined);
+   const text=pageText.map((p:string)=>p.trim()).join("\n\n");
+   if(text.trim().length<100||text.length>180000)fail("Extraction empty or too large. Use a verified page range or supply text manually.");
+   return {text,pages:pageText.length,total_pages:pdf.numPages,document_id:doc.id};
+  }finally{await pdf.loadingTask.destroy()}
+ }
  if(b.action==="source"){
   if(!str(b.text,180000)||b.text.length<100)fail("Provide the verified textbook text, 100–180,000 characters.");
   need(await sv.from("chapter_text").upsert({chapter_id:b.chapter_id,body:b.text,updated_at:new Date().toISOString()},{onConflict:"chapter_id"}));return {ok:true};
@@ -107,6 +129,10 @@ async function handle(sv:any,user:any,b:any){
    const start=Math.max(0,...prior.map((x:any)=>x.position||0));
    const rows=job.lessons.map((l:any,i:number)=>({id:l.id,chapter_id:job.chapter_id,code:"NODE-"+job.id.slice(0,8)+"-"+(i+1),title:job.plan[i].title,position:start+i+1,html:render(job.plan[i],checkLesson(l.draft)),slide_texts:l.draft.slides.map((s:any)=>s.title+"\n"+s.body),n_slides:l.draft.slides.length,concepts:[job.plan[i].title],checks:{ok:true,review:l.review,stats:{slides:l.draft.slides.length},source_hash:job.source_hash,generated:true},status:"draft"}));
    if(rows.length!==job.plan.length||job.lessons.some((l:any)=>l.review?.approved!==true))fail("Incomplete review.");
+   const concepts=need(await sv.from("concepts").select("name,position").eq("chapter_id",job.chapter_id));
+   const known=new Set(concepts.map((c:any)=>c.name.toLowerCase().trim()));
+   const fresh=job.plan.filter((n:any)=>!known.has(n.title.toLowerCase().trim()));
+   if(fresh.length){const pos=Math.max(0,...concepts.map((c:any)=>c.position||0));need(await sv.from("concepts").insert(fresh.map((n:any,i:number)=>({chapter_id:job.chapter_id,name:n.title,position:pos+i+1}))))}
    need(await sv.from("parts").upsert(rows,{onConflict:"id",ignoreDuplicates:true}));
    await finish({stage:"saved",error:null});return {stage:"saved",count:rows.length};
   }
