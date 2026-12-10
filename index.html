@@ -60,6 +60,20 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
 .opt{display:block;width:100%;text-align:left;border:2px solid var(--line);margin:6px 0}.opt.g{border-color:var(--teal);background:var(--okbg)}.opt.x{border-color:var(--bad);background:var(--badbg)}
 .lvl{font-weight:600}.lvl.s{color:var(--ok)}.lvl.d{color:#a16207}.lvl.r{color:var(--bad)}
 .player iframe{width:100%;height:min(72vh,760px);border:1px solid var(--line);border-radius:12px;background:#fff}
+.player.immersive{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;background:var(--bg);padding:0;overflow:hidden}
+.player.immersive .stage-header{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card);flex-shrink:0}
+.player.immersive .stage-header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.player.immersive iframe{flex:1;min-height:0;height:auto;border:0;border-radius:0;display:block}
+.player.immersive .stage-actions{display:flex;gap:8px;flex-wrap:wrap;padding:7px 12px;background:var(--card);flex-shrink:0;align-items:center}
+.player.immersive #pn:not(:empty){max-height:40dvh;overflow:auto;padding:8px 12px;background:var(--bg)}
+.player.immersive #nt:not(:empty){padding:4px 12px}
+.player.immersive .prog{height:3px;margin:0;flex-shrink:0}
+body:has(.player.immersive) #aimers-global-ai{bottom:auto!important;top:7px;right:10px;padding:8px 12px!important;font-size:13px!important}
+body:has(.player.immersive) #aimers-magic-ai{display:none}
+.player.immersive .stage-header{padding-right:112px}
+#aimers-magic-ai{position:fixed;right:150px;bottom:22px;z-index:1000;border:1px solid var(--line);border-radius:999px;padding:13px 16px;background:var(--card);color:var(--ink);font-weight:650;box-shadow:0 4px 15px #0002}
+@media(max-width:680px){#aimers-global-ai{bottom:84px!important;right:12px!important}#aimers-magic-ai{bottom:84px;right:142px}.player.immersive .stage-header h1{font-size:15px!important}.player.immersive .stage-header #pos{display:none}.player.immersive .stage-header{gap:5px;padding-left:7px}.player.immersive .stage-actions button{font-size:12px;padding:8px}.player.immersive .stage-header button,.player.immersive .stage-header a{font-size:12px}}
+
 
 .calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
 .cell{min-width:0;overflow:hidden;min-height:74px;margin:0;padding:6px 4px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:10px;background:var(--card)}
@@ -277,15 +291,16 @@ function mountShell() {
    <a href="#/" id="rp2" class="lo2" role="button"><span class="ic" aria-hidden="true">🐞</span>Report</a>
    <a href="#/" id="lo2" class="lo2" role="button"><span class="ic" aria-hidden="true">🚪</span>Log out</a>
    <div class="who"><b>${esc(S.me.display_name || S.me.username)}</b><br><span class="pill">${S.studentMode ? "Student preview" : isTeacher() ? "Teacher" : "Student"}</span><br>${isTeacher() ? `<button id="sm2" class="small" style="margin-top:8px">${S.studentMode ? "↩ Exit student mode" : "🎓 Student mode"}</button>` : ""}<br><button id="rp" style="margin-top:8px" class="small">🐞 Report a problem</button> <button id="lo" style="margin-top:8px">Log out</button></div></nav>
-   <main class="main">${S.studentMode ? '<div class="wn" style="margin-top:0"><b>Student preview</b> · You are viewing the student site with your teacher account. Avoid submitting tests or answers in preview mode. <button id="sm-exit" class="small">Exit preview</button></div>' : ""}<div id="view" tabindex="-1"></div></main></div>${(true) ? '<button id="aimers-global-ai" type="button" aria-label="Ask AI a question" style="position:fixed;right:22px;bottom:22px;z-index:1000;border:0;border-radius:999px;padding:14px 20px;background:#2457d6;color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 28px #0003;cursor:pointer">✨ Ask AI</button>' : ""}`;
-  const toggleStudentMode = () => { S.studentMode = !S.studentMode; mountShell(); go(S.studentMode ? "/home" : "/today"); };
+   <main class="main">${S.studentMode ? '<div class="wn" style="margin-top:0"><b>Student preview</b> · You are viewing the student site with your teacher account. Avoid submitting tests or answers in preview mode. <button id="sm-exit" class="small">Exit preview</button></div>' : ""}<div id="view" tabindex="-1"></div></main></div>${(true) ? '<button id="aimers-global-ai" type="button" aria-label="Ask AI a question" style="position:fixed;right:22px;bottom:22px;z-index:1000;border:0;border-radius:999px;padding:14px 20px;background:#2457d6;color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 28px #0003;cursor:pointer">✨ Ask AI</button>' : ""}${(!isTeacher() || S.studentMode) ? '<button id="aimers-magic-ai" type="button" aria-label="Open Magic learning chat">✦ Magic</button>' : ""}`;
+  const toggleStudentMode = () => { window.AimersChatPanel?.destroy(); S.studentMode = !S.studentMode; mountShell(); go(S.studentMode ? "/home" : "/today"); };
   if ($("#sm2")) $("#sm2").onclick = toggleStudentMode; if ($("#sm-exit")) $("#sm-exit").onclick = toggleStudentMode;
   if ($("#sm")) $("#sm").onclick = (e) => { e.preventDefault(); toggleStudentMode(); };
   $("#rp").onclick = report; $("#rp2").onclick = (e) => { e.preventDefault(); report(); }; $("#lo").onclick = logout; $("#lo2").onclick = (e) => { e.preventDefault(); logout(); };
   const aiButton = $("#aimers-global-ai");
   if (aiButton) {
     const panel=window.AimersChatPanel.mount({S,api,renderAnswer:__m_learn.renderAiAnswer,confirmBox,askBox,toast});
-    aiButton.onclick=()=>panel.open();
+    aiButton.onclick=()=>window.AimersChatPanel.open();
+    if($("#aimers-magic-ai"))$("#aimers-magic-ai").onclick=()=>window.AimersChatPanel.open(null,"magic");
   }
 }
 // Each screen gets a fresh content area, so click handlers from the previous screen can never fire on the new one.
@@ -653,6 +668,7 @@ async function subjectChapters(id) {
 async function chapterParts(id) {
   stop(); activity("chapter_opened", { chapter_id: id }); view('<p class="mut">Loading…</p>');
   const ch = need(await S.sb.from("chapters").select("*").eq("id", id).maybeSingle()); if (!ch) throw new Error("Chapter not found.");
+  window.AimersChatPanel.setContext({chapter_id:ch.id,label:ch.title});
   const parts = need(await S.sb.from("parts").select("id,code,title,position,n_slides,concepts").eq("chapter_id", id).eq("status", "published").order("position")), prog = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id));
   const docLinks = need(await S.sb.from("academic_document_chapters").select("document_id,relation_type,position").eq("chapter_id", id).order("position"));
   const docs = docLinks.length ? need(await S.sb.from("academic_documents").select("id,title").in("id", docLinks.map((x) => x.document_id)).eq("status", "published")) : [];
@@ -672,6 +688,7 @@ async function documentPlayer(chId, documentId) {
   const signed = need(await S.sb.storage.from(doc.bucket_id).createSignedUrl(doc.object_path, 3600));
   if (!signed || !signed.signedUrl) throw new Error("A secure reading link could not be created.");
   activity("lesson_opened", { chapter_id: chId, metadata: { source: "ncert_pdf", document_id: doc.id, relation_type: link.relation_type } });
+  window.AimersChatPanel.setContext({chapter_id:chId,label:ch.title+" · textbook reading"});
   view(`<p class="small"><a href="#/learn/${chId}">← Back to ${esc(ch.title)}</a></p><h1>${esc(doc.title)}</h1><p class="mut small">Private textbook document · reading link expires in one hour</p><div class="row"><a class="btn" href="${esc(signed.signedUrl)}" target="_blank" rel="noopener">Open in new tab</a></div><div class="card" style="padding:6px"><iframe title="${esc(doc.title)}" src="${esc(signed.signedUrl)}" style="width:100%;height:78vh;border:0;background:#fff;border-radius:8px"></iframe></div>`);
 }
 // ---------- the player ----------
@@ -685,9 +702,9 @@ async function player(chId, partId) {
   const declarative=engine?engine.extract(part.html):null;
   const generated = !!declarative || part.checks?.generated === true;
   const startAt = !generated && old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
-  const v = view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
+  const v = view(`<div class="player immersive"><div class="stage-header"><a class="btn" href="#/learn/${chId}">← Back</a><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span><button id="stage-mode" title="Toggle full screen">Window</button></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
    <iframe id="lf" title="${esc(part.title)}"></iframe>
-   <div class="row" style="margin-top:8px"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button></div><div id="pn"></div></div>`);
+   <div class="stage-actions"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button><button id="slide-magic">✦ Magic</button><button id="stage-exam">Exam mode</button><button id="close-practice" hidden>Close practice</button></div><div id="pn"></div></div>`);
   const f = $("#lf"); f.setAttribute("sandbox", declarative ? "allow-scripts" : FRAME.sandbox); f.srcdoc = injectBridge(declarative ? engine.compile(declarative) : part.html); if (!total) $("#bp").hidden = true;
   let tab = ""; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
   async function save(final) {
@@ -699,7 +716,7 @@ async function player(chId, partId) {
     if (d.type === "aimers:slide") {
       if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); cur = d.slide; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur}); total = d.total || total; slideStartedAt = Date.now(); activity("slide_viewed", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { total_slides: total } }); $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
       if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { f.contentWindow.postMessage({ type: "aimers:goto", slide: startAt }, "*"); $("#nt").innerHTML = `<div class="okb small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { f.contentWindow.postMessage({ type: "aimers:goto", slide: 1 }, "*"); $("#nt").innerHTML = ""; }; } }
-      if (!generated && cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") $("#pn").innerHTML = ""; }
+      if (!generated && cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") {$("#pn").innerHTML = "";$("#close-practice").hidden=true;} }
     } else if (d.type === "aimers:document_progress") { $("#pos").textContent = "Document · " + d.percent + "% read"; $("#pb").style.width = d.percent + "%"; }
     else if (d.type === "aimers:document_done") { if (!done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId }); save(true); toast("Document finished. Well done!"); } }
     else if (d.type === "aimers:answer") { api("lesson_answer", { part_id: partId, slide_no: d.slide, concept: d.concept, correct: d.correct }).catch(() => {}); }
@@ -715,11 +732,15 @@ async function player(chId, partId) {
     $("#pn").innerHTML = `<div class="card"><h3>Practice: slide ${pq.slide}</h3>${pq.qs.map(qCard).join("")}${all ? `<p><b>You got ${got} of ${pq.qs.length}.</b></p>` : ""}<button id="pm">New questions</button> <span class="mut small">Made by AI from this slide. If something looks wrong, use Report a problem.</span></div>`;
   }
   async function startPractice(fresh) {
-    tab = "p"; $("#pn").innerHTML = `<div class="card"><label for="pc">How many questions?</label><select id="pc" style="width:auto"><option>3</option><option>5</option><option>1</option></select><button class="pri" id="pg">Make questions</button></div>`;
+    tab = "p"; $("#close-practice").hidden=false; $("#pn").innerHTML = `<div class="card"><label for="pc">How many questions?</label><select id="pc" style="width:auto"><option>3</option><option>5</option><option>1</option></select><button class="pri" id="pg">Make questions</button></div>`;
     $("#pg").onclick = async () => { const n = +$("#pc").value; $("#pn").innerHTML = '<div class="card mut">Writing questions from this slide…</div>'; try { const r = await api("practice_slide", { part_id: partId, slide_no: cur, n, fresh: !!fresh }); pq = { slide: cur, qs: r.questions, ans: {}, n, t: Date.now() }; drawPractice(); } catch (err) { $("#pn").innerHTML = `<div class="err">${esc(err.message)}</div>`; } };
   }
   $("#bp").onclick = () => startPractice(false);
   $("#bd").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
+  $("#slide-magic").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur},"magic");
+  $("#stage-exam").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur},"board");
+  $("#stage-mode").onclick=()=>{const full=v.querySelector(".player").classList.toggle("immersive");$("#stage-mode").textContent=full?"Window":"Full screen"};
+  $("#close-practice").onclick=()=>{$("#pn").replaceChildren();$("#close-practice").hidden=true;tab=""};
   v.addEventListener("click", async (e) => {
     const o = e.target.closest("[data-q]"), r = e.target.closest("[data-rp]");
     if (o && pq) { const q = pq.qs.find((x) => x.id === o.dataset.q); if (pq.ans[q.id]) return; const pick = +o.dataset.i; try { const res = await api("answer", { question_id: q.id, answer: String(pick), seconds: Math.round((Date.now() - pq.t) / 1000) }); pq.ans[q.id] = { pick, correct: res.correct, reveal: res.reveal }; drawPractice(); } catch (err) { toast(err.message, "bad"); } }
@@ -2146,7 +2167,7 @@ if (isTeacher()) { lessons.register(); questions.register(); practiceLibrary.reg
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();
 const render = async () => { const p = here(); if (isTeacher() && !S.studentMode && /^\/(home|learn|practice|mytests|progress)(\/|$)/.test(p)) return go("/today"); if (isTeacher() && S.studentMode && /^\/(today|lessons|questions|practice-library|tests|calendar|tracker|doubts|students|settings)(\/|$)/.test(p)) return go("/home"); markNav(); await runRoute(() => soon("Not found", "That page does not exist. Use the menu.")); document.title = "Aimers"; $("#view").focus({ preventScroll: true }); };
-  const renderTracked = async () => { window.AimersChatPanel.setContext(null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
+  const renderTracked = async () => { window.AimersChatPanel.setWorkspace(null); window.AimersChatPanel.setContext(null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
   addEventListener("hashchange", renderTracked); renderTracked();
 }
 boot().then(() => clearTimeout(window.__aimersWatchdog)).catch((e) => { clearTimeout(window.__aimersWatchdog); console.error(e); fatal("Aimers could not start: " + (e.message || e)); });
