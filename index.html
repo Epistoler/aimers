@@ -300,7 +300,7 @@ function mountShell() {
   if (aiButton) {
     const panel=window.AimersChatPanel.mount({S,api,renderAnswer:__m_learn.renderAiAnswer,confirmBox,askBox,toast});
     aiButton.onclick=()=>window.AimersChatPanel.open();
-    if($("#aimers-magic-ai"))$("#aimers-magic-ai").onclick=()=>window.AimersChatPanel.open(null,"magic");
+    if($("#aimers-magic-ai"))$("#aimers-magic-ai").onclick=()=>window.AimersChatPanel.magic();
   }
 }
 // Each screen gets a fresh content area, so click handlers from the previous screen can never fire on the new one.
@@ -655,6 +655,7 @@ async function subjectChapters(id) {
   stop(); view('<p class="mut">Loading chapters…</p>');
   const sub = need(await S.sb.from("subjects").select("*").eq("id", id).maybeSingle());
   if (!sub) throw new Error("Subject not found.");
+  window.AimersChatPanel.setContext({page:"subject",subject_id:id,label:sub.name+" · chapters"});
   const chs = need(await S.sb.from("chapters").select("*").eq("subject_id", id).order("number"));
   const parts = need(await S.sb.from("parts").select("id,chapter_id").eq("status", "published"));
   const prog = need(await S.sb.from("part_progress").select("part_id,done").eq("user_id", S.user.id));
@@ -737,7 +738,7 @@ async function player(chId, partId) {
   }
   $("#bp").onclick = () => startPractice(false);
   $("#bd").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
-  $("#slide-magic").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur},"magic");
+  $("#slide-magic").onclick=()=>window.AimersChatPanel.magic({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
   $("#stage-exam").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur},"board");
   $("#stage-mode").onclick=()=>{const full=v.querySelector(".player").classList.toggle("immersive");$("#stage-mode").textContent=full?"Window":"Full screen"};
   $("#close-practice").onclick=()=>{$("#pn").replaceChildren();$("#close-practice").hidden=true;tab=""};
@@ -2167,7 +2168,7 @@ if (isTeacher()) { lessons.register(); questions.register(); practiceLibrary.reg
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();
 const render = async () => { const p = here(); if (isTeacher() && !S.studentMode && /^\/(home|learn|practice|mytests|progress)(\/|$)/.test(p)) return go("/today"); if (isTeacher() && S.studentMode && /^\/(today|lessons|questions|practice-library|tests|calendar|tracker|doubts|students|settings)(\/|$)/.test(p)) return go("/home"); markNav(); await runRoute(() => soon("Not found", "That page does not exist. Use the menu.")); document.title = "Aimers"; $("#view").focus({ preventScroll: true }); };
-  const renderTracked = async () => { window.AimersChatPanel.setWorkspace(null); window.AimersChatPanel.setContext(null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
+  const renderTracked = async () => { window.AimersChatPanel.setWorkspace(null); const section=here().split("/")[1],pageNames={home:"Dashboard",learn:"Lessons",practice:"Practice",mytests:"Tests",progress:"My progress",activity:"My activity",board:"Leaderboard",today:"Teacher dashboard",lessons:"Lesson management",questions:"Question library",settings:"Settings"}; window.AimersChatPanel.setContext(pageNames[section]?{page:section,label:pageNames[section]}:null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
   addEventListener("hashchange", renderTracked); renderTracked();
 }
 boot().then(() => clearTimeout(window.__aimersWatchdog)).catch((e) => { clearTimeout(window.__aimersWatchdog); console.error(e); fatal("Aimers could not start: " + (e.message || e)); });
