@@ -95,6 +95,25 @@ function compile(doc,options={}){
  const slides=doc.slides.map((s,i)=>'<section class="slide'+(i===start?' on':'')+'" data-i="'+i+'"><div class="phase">'+esc(s.phase)+'</div><h1>'+esc(s.title)+'</h1><p class="body">'+esc(s.body||"")+'</p><div class="components"></div></section>').join("");
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'"><title>'+esc(doc.title)+'</title><style>'+css+'</style></head><body><canvas id="ambient" aria-hidden="true"></canvas><div id="progress"><i></i></div><main>'+slides+'</main><footer><button id="back">Back</button><span id="counter" role="status"></span><button id="next">Next</button><button id="sound" aria-pressed="false">Sound off</button><button id="music" aria-pressed="false">Music off</button></footer><div id="result" role="status" hidden></div><script type="application/json" id="aimers-lesson-data">'+payload+'</script><script>const MASS='+JSON.stringify(MASS)+';const START_SLIDE='+start+';'+parseFormula.toString()+';'+equationState.toString()+';const SUBJECT=('+SUBJECT.factory.toString()+')();('+runtime.toString()+')();</script></body></html>';
 }
+// Chat widgets are validated by the very same component contract as lessons.
+// The synthetic 5E wrapper is internal and never shown to the student.
+function widgetDocument(component){
+ const q={type:"choice",question:"Internal validation",options:["A","B"],answer:0,feedback:"Internal",required:true};
+ return {version:VERSION,title:"Interactive explanation",concept:"AI demonstration",slides:PHASES.map((phase,i)=>({phase,title:i===2?"Interactive explanation":"Internal",components:i===2?[{...component,required:false}]:i===0||i===4?[q]:[]}))};
+}
+function validateWidget(component){
+ if(!component||typeof component!=="object"||Array.isArray(component))return ["Component must be an object."];
+ let raw;try{raw=JSON.stringify(component)}catch{return ["Invalid component."]}
+ if(raw.length>45000)return ["Visual exceeds 45 KB."];
+ return validate(widgetDocument(component));
+}
+function compileWidget(component){
+ const errs=validateWidget(component);if(errs.length)throw Error(errs.join(" · "));
+ // Render only the chosen slide, suppress lesson UI and tracking. CSP remains in force.
+ const html=compile(widgetDocument(component),{startSlide:2});
+ return html.replace("</style>","#ambient,#progress,footer,#result,.phase,.slide h1,.slide .body{display:none!important}main{min-height:0;padding:14px 10px}.slide{gap:0}.components{width:100%}body{font-size:16px}.slide:not([data-i='2']){display:none!important}</style>").replace("</body>",'<script>(function(){function size(){parent.postMessage({type:"aimers:widget_size",height:Math.ceil(document.querySelector("main").getBoundingClientRect().height)+8},"*")}if(typeof ResizeObserver==="function")new ResizeObserver(size).observe(document.querySelector("main"));addEventListener("load",size);size()})();</script></body>');
+}
+
 function extract(html){
  if(typeof html!=="string")return null;
  const m=/<script type="application\/json" id="aimers-lesson-data">([\s\S]*?)<\/script>/i.exec(html);
@@ -177,5 +196,5 @@ function runtime(){
  }
  doc.slides.forEach((s,i)=>s.components.forEach((c,j)=>mount(c,slides[i].querySelector(".components"),i,j)));sync();
 }
-root.AimersLessonEngine=Object.freeze({VERSION,PHASES,TYPES,validate,compile,extract,parseFormula,equationState});
+root.AimersLessonEngine=Object.freeze({VERSION,PHASES,TYPES,validate,compile,extract,validateWidget,compileWidget,parseFormula,equationState});
 })(typeof globalThis!=="undefined"?globalThis:window);
