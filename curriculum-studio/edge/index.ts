@@ -1,6 +1,10 @@
 // Teacher-only curriculum generation. No generated code executes in the admin origin.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import {fail,str,parse,checkPlan,checkLesson,render} from "./lesson.ts";
+import "./subject-tools.js";
+import "./engine.js";
+import "./catalog.js";
+import "./chat-contract.js";
 const env=(k:string)=>Deno.env.get(k)||"";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const out=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -29,6 +33,21 @@ async function handle(sv:any,user:any,b:any){
  if(b.action==="author_providers"){
   const providers=need(await sv.from("ai_providers").select("id,name,kind,model").eq("active",true)).filter((p:any)=>allowed().includes(p.id));
   return {providers,daily_cap:cap()};
+ }
+ if(b.action==="revise"){
+  const E=(globalThis as any).AimersLessonEngine,C=(globalThis as any).AimersChatContract;
+  const base=b.lesson;
+  if(!base||JSON.stringify(base).length>110000||E.validate(base).length)fail("Select a valid lesson draft (up to 110 KB).");
+  if(!str(b.text,1500)||b.text.trim().length<3)fail("Write an editing request.");
+  if(!Number.isInteger(b.slide)||b.slide<0||b.slide>=base.slides.length)fail("Select a valid slide.");
+  if(b.component!==null&&b.component!==undefined&&(!Number.isInteger(b.component)||b.component<0||b.component>=base.slides[b.slide].components.length))fail("Select a valid component.");
+  const chapter=need(await sv.from("chapters").select("id,title").eq("id",b.chapter_id).maybeSingle());if(!chapter)fail("Chapter not found.",404);
+  const src=need(await sv.from("chapter_text").select("body").eq("chapter_id",chapter.id).maybeSingle());
+  const history=Array.isArray(b.history)?b.history.slice(-8).map((h:any)=>({student:String(h?.student||"").slice(0,1000),tutor:String(h?.tutor||"").slice(0,1500)})):[];
+  const prompt=C.revisionPrompt({chapter:chapter.title,source:String(src?.body||"").slice(0,30000),sourceStatus:src?.body?"Teacher-saved source excerpt":"No verified textbook source available",request:b.text,selectedSlide:b.slide,selectedComponent:b.component??null,lesson:base,history});
+  if(prompt.length>195000)fail("Revision context too large; split the lesson.");
+  const raw=await ask(sv,b.provider_id,prompt),r=C.parseRevision(raw,base);
+  return {text:r.text,visuals:r.visuals,operations:r.operations,warning:r.warning||null,base_hash:await C.fingerprint(base)};
  }
  if(b.action==="author"){
   if(!str(b.prompt,195000)||b.prompt.length<100)fail("A lesson contract and verified source are required.");
