@@ -9,7 +9,7 @@ create table public.curriculum_jobs (
  plan jsonb,
  lessons jsonb not null default '[]',
  cursor integer not null default 0 check(cursor>=0),
- stage text not null default 'plan' check(stage in ('plan','generate','review','ready','published','failed')),
+ stage text not null default 'plan' check(stage in ('plan','generate','review','ready','saved','published','failed')),
  lease_until timestamptz,
  lease_token uuid,
  error text,
