@@ -704,7 +704,7 @@ Deno.serve(async (req) => {
       return out({ ok: true });
     }
 
-    const fn = H[task]; if (!fn) return out({ error: "Unknown task." }, 400);
+    const fn = typeof task==="string" && Object.prototype.hasOwnProperty.call(H,task) ? H[task] : null; if (typeof fn!=="function") return out({ error: "Unknown task." }, 400);
     if (TEACHER.includes(task) && !T) return out({ error: "Only the teacher can use this." }, 403);
     return out(await fn({ sv, user, T, b }));
   } catch (e) { return out({ error: String((e && e.message) || e) }, (e && e.status) || 500); }
