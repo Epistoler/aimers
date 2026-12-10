@@ -1,5 +1,5 @@
 /* Dependency-free engine tests. Run: node lesson-engine/tests.cjs */
-require("./subject-tools.js");require("./engine.js");require("./catalog.js");
+require("./subject-tools.js");require("./engine.js");require("./catalog.js");require("./chat-contract.js");
 const E=globalThis.AimersLessonEngine,C=globalThis.AimersLessonCatalog;
 let passed=0;
 function assert(x,msg="assertion failed"){if(!x)throw Error(msg)}
@@ -65,5 +65,14 @@ test("subject renderer DOM smoke tests and controls",()=>{
   for(const preset of Object.keys(A.bio)){const h=new Node("div");A.mount({type:"bio_diagram",preset,quiz:true},h,()=>{},()=>{});assert(walk(h,"svg").length>0,preset)}
  }finally{globalThis.document=old;globalThis.matchMedia=oldMedia}
 });
+
+
+const Chat=globalThis.AimersChatContract;
+test("chat renders all 19 existing tools through the same engine",()=>{for(const k of E.TYPES){const w=C.copy(C.templates[k]);same(E.validateWidget(w),[]);const h=E.compileWidget(w);assert(h.includes("const START_SLIDE=2"));assert(h.includes("aimers:widget_size"));assert(h.includes("connect-src 'none'"));for(const s of h.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(s[1])}});
+test("chat answer parses bounded typed visual list",()=>{const v={title:"Balance it",component:C.copy(C.templates.equation)};const r=Chat.parseAnswer(JSON.stringify({text:"Conserve atoms.",visuals:[v,v,v,v]}));same(r.text,"Conserve atoms.");same(r.visuals.length,3)});
+test("chat rejects arbitrary code and invalid component properties",()=>{const r=Chat.parseAnswer(JSON.stringify({text:"Safe explanation",visuals:[{title:"Unsafe",component:{type:"html",html:"<script>bad()</script>"}},{title:"Bad circuit",component:{...C.templates.circuit,resistors:[0]}},{title:"Valid",component:C.templates.character}]}));same(r.visuals.length,1);same(r.visuals[0].title,"Valid")});
+test("chat supports plain text and fenced JSON",()=>{same(Chat.parseAnswer("Plain answer"),{text:"Plain answer",visuals:[]});const fence=String.fromCharCode(96).repeat(3);same(Chat.parseAnswer(fence+"json\n"+JSON.stringify({text:"Answer",visuals:[]})+"\n"+fence),{text:"Answer",visuals:[]})});
+test("chat catalogue documents every tool",()=>{const p=Chat.prompt();for(const t of E.TYPES)assert(p.includes(t+":"));assert(p.includes("strict JSON"))});
+test("chat rejects oversize visual payload",()=>{assert(E.validateWidget({type:"text",text:"x".repeat(50000)}).length>0)});
 
 console.log(passed+" tests passed.");
