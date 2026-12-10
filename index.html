@@ -117,6 +117,8 @@ window.addEventListener("error", function(e) {
 <script src="./lesson-engine/engine.js"></script>
 <script src="./lesson-engine/catalog.js"></script>
 <script src="./lesson-engine/authoring.js"></script>
+<script src="./lesson-engine/chat-contract.js"></script>
+<script src="./ai-chat/panel.js"></script>
 <script type="module">
 let createClient;
 try {
@@ -250,7 +252,7 @@ function pendingScreen() {
   $("#rf").onclick = async () => { await loadMe(); if (S.me && S.me.approved) location.reload(); else toast("Not approved yet. Ask your teacher."); };
   $("#lo").onclick = logout;
 }
-async function logout() { await S.sb.auth.signOut(); location.hash = "#/login"; location.reload(); }
+async function logout() { window.AimersChatPanel?.destroy(); await S.sb.auth.signOut(); location.hash = "#/login"; location.reload(); }
 function setupScreen(onSave) {
   $("#app").innerHTML = `<main class="auth"><div class="card"><h1>Connect to Supabase</h1><p class="mut small">One time only. Find both in Supabase under Project Settings → API. The anon key is meant to be public.</p>
   <label for="su">Project URL</label><input id="su" placeholder="https://xxxxx.supabase.co"><label for="sk">anon public key</label><textarea id="sk" style="min-height:90px"></textarea>
@@ -263,7 +265,7 @@ return { loadMe, authScreen, pendingScreen, logout, setupScreen };
 
 const __m_shell = (() => {
 // The frame around every screen: sidebar (bottom bar on phones), who is logged in, and the nav for each role.
-const { $, S, esc, isTeacher, here, diag, VERSION, dialog, toast, go, api } = __m_core;
+const { $, S, esc, isTeacher, here, diag, VERSION, dialog, toast, go, api, confirmBox, askBox } = __m_core;
 const { logout } = __m_auth;
 const TEACHER_NAV = [["/today", "🏠", "Today"], ["/lessons", "📖", "Lessons"], ["/questions", "📝", "Questions"], ["/practice-library", "📚", "Practice Library"], ["/tests", "🧪", "Tests"], ["/calendar", "📅", "Calendar"], ["/tracker", "📊", "Tracker"], ["/doubts", "💬", "Doubts"], ["/students", "👥", "Students"], ["/settings", "⚙️", "Settings"]];
 const STUDENT_NAV = [["/home", "🏠", "Home"], ["/learn", "📖", "Lessons"], ["/practice", "✏️", "Practice"], ["/mytests", "🧪", "Tests"], ["/progress", "📊", "My progress"], ["/activity", "🕒", "My activity"], ["/board", "🏆", "Leaderboard"]];
@@ -275,23 +277,16 @@ function mountShell() {
    <a href="#/" id="rp2" class="lo2" role="button"><span class="ic" aria-hidden="true">🐞</span>Report</a>
    <a href="#/" id="lo2" class="lo2" role="button"><span class="ic" aria-hidden="true">🚪</span>Log out</a>
    <div class="who"><b>${esc(S.me.display_name || S.me.username)}</b><br><span class="pill">${S.studentMode ? "Student preview" : isTeacher() ? "Teacher" : "Student"}</span><br>${isTeacher() ? `<button id="sm2" class="small" style="margin-top:8px">${S.studentMode ? "↩ Exit student mode" : "🎓 Student mode"}</button>` : ""}<br><button id="rp" style="margin-top:8px" class="small">🐞 Report a problem</button> <button id="lo" style="margin-top:8px">Log out</button></div></nav>
-   <main class="main">${S.studentMode ? '<div class="wn" style="margin-top:0"><b>Student preview</b> · You are viewing the student site with your teacher account. Avoid submitting tests or answers in preview mode. <button id="sm-exit" class="small">Exit preview</button></div>' : ""}<div id="view" tabindex="-1"></div></main></div>${(!isTeacher() || S.studentMode) ? '<button id="aimers-global-ai" type="button" aria-label="Ask AI a question" style="position:fixed;right:22px;bottom:22px;z-index:1000;border:0;border-radius:999px;padding:14px 20px;background:#2457d6;color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 28px #0003;cursor:pointer">✨ Ask AI</button>' : ""}`;
+   <main class="main">${S.studentMode ? '<div class="wn" style="margin-top:0"><b>Student preview</b> · You are viewing the student site with your teacher account. Avoid submitting tests or answers in preview mode. <button id="sm-exit" class="small">Exit preview</button></div>' : ""}<div id="view" tabindex="-1"></div></main></div>${(true) ? '<button id="aimers-global-ai" type="button" aria-label="Ask AI a question" style="position:fixed;right:22px;bottom:22px;z-index:1000;border:0;border-radius:999px;padding:14px 20px;background:#2457d6;color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 28px #0003;cursor:pointer">✨ Ask AI</button>' : ""}`;
   const toggleStudentMode = () => { S.studentMode = !S.studentMode; mountShell(); go(S.studentMode ? "/home" : "/today"); };
   if ($("#sm2")) $("#sm2").onclick = toggleStudentMode; if ($("#sm-exit")) $("#sm-exit").onclick = toggleStudentMode;
   if ($("#sm")) $("#sm").onclick = (e) => { e.preventDefault(); toggleStudentMode(); };
   $("#rp").onclick = report; $("#rp2").onclick = (e) => { e.preventDefault(); report(); }; $("#lo").onclick = logout; $("#lo2").onclick = (e) => { e.preventDefault(); logout(); };
   const aiButton = $("#aimers-global-ai");
-  if (aiButton) aiButton.onclick = async () => {
-    const request = await dialog('<h3>Ask AIMERS AI ✨</h3><p class="mut">Ask a question about any CBSE Class 10 subject.</p><label for="global-ai-mode">Answer style</label><select id="global-ai-mode"><option value="board" selected>Board Exam Mode</option><option value="learn">Learn Mode</option></select><label for="global-ai-marks">Question marks</label><select id="global-ai-marks"><option value="">Auto-detect / not specified</option><option value="2">2 marks</option><option value="3">3 marks</option><option value="5">5 marks</option></select><label for="global-ai-question">Your question</label><textarea id="global-ai-question" rows="5" placeholder="Type your question here…" style="min-width: min(78vw, 520px)"></textarea><div class="row"><button class="pri" data-act="ok">Ask AI</button><button data-act="no">Cancel</button></div>', { read: (d) => ({ text: d.querySelector("#global-ai-question").value.trim(), mode: d.querySelector("#global-ai-mode").value, marks: Number(d.querySelector("#global-ai-marks").value) || null }) });
-    if (!request) return;
-    if (request.text.length < 3) { toast("Please write your question first.", "bad"); return; }
-    aiButton.disabled = true; aiButton.textContent = "Thinking…";
-    try {
-      const result = await api("doubt", { text: request.text, answer_mode: request.mode, marks: request.marks });
-      await dialog('<h3>AIMERS AI answer</h3><div style="max-height:60vh;overflow:auto;white-space:pre-wrap;line-height:1.65;padding:10px 0">' + esc(result.text || "No answer was returned.") + '</div><div class="row"><button class="pri" data-act="ok">Done</button></div>');
-    } catch (err) { toast(err.message || "AI could not answer. Please try again.", "bad"); }
-    finally { aiButton.disabled = false; aiButton.textContent = "✨ Ask AI"; }
-  };
+  if (aiButton) {
+    const panel=window.AimersChatPanel.mount({S,api,renderAnswer:__m_learn.renderAiAnswer,confirmBox,askBox,toast});
+    aiButton.onclick=()=>panel.open();
+  }
 }
 // Each screen gets a fresh content area, so click handlers from the previous screen can never fire on the new one.
 const view = (html) => { const old = $("#view"), v = old.cloneNode(false); v.innerHTML = html; old.replaceWith(v); return v; };
@@ -694,7 +689,7 @@ async function player(chId, partId) {
    <iframe id="lf" title="${esc(part.title)}"></iframe>
    <div class="row" style="margin-top:8px"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button></div><div id="pn"></div></div>`);
   const f = $("#lf"); f.setAttribute("sandbox", declarative ? "allow-scripts" : FRAME.sandbox); f.srcdoc = injectBridge(declarative ? engine.compile(declarative) : part.html); if (!total) $("#bp").hidden = true;
-  const doubts = []; let tab = "";
+  let tab = ""; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
   async function save(final) {
     secs += Math.round((Date.now() - t0) / 1000); t0 = Date.now();
     try { need(await S.sb.from("part_progress").upsert({ user_id: S.user.id, part_id: partId, last_slide: cur, done, seconds: secs, updated_at: new Date().toISOString() }, { onConflict: "user_id,part_id" })); } catch (e) { if (final) toast("Your progress could not be saved.", "bad"); }
@@ -702,7 +697,7 @@ async function player(chId, partId) {
   const onMsg = async (e) => {
     if (e.source !== f.contentWindow || !e.data || typeof e.data.type !== "string") return; const d = e.data;
     if (d.type === "aimers:slide") {
-      if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); cur = d.slide; total = d.total || total; slideStartedAt = Date.now(); activity("slide_viewed", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { total_slides: total } }); $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
+      if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); cur = d.slide; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur}); total = d.total || total; slideStartedAt = Date.now(); activity("slide_viewed", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { total_slides: total } }); $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
       if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { f.contentWindow.postMessage({ type: "aimers:goto", slide: startAt }, "*"); $("#nt").innerHTML = `<div class="okb small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { f.contentWindow.postMessage({ type: "aimers:goto", slide: 1 }, "*"); $("#nt").innerHTML = ""; }; } }
       if (!generated && cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") $("#pn").innerHTML = ""; }
     } else if (d.type === "aimers:document_progress") { $("#pos").textContent = "Document · " + d.percent + "% read"; $("#pb").style.width = d.percent + "%"; }
@@ -724,28 +719,7 @@ async function player(chId, partId) {
     $("#pg").onclick = async () => { const n = +$("#pc").value; $("#pn").innerHTML = '<div class="card mut">Writing questions from this slide…</div>'; try { const r = await api("practice_slide", { part_id: partId, slide_no: cur, n, fresh: !!fresh }); pq = { slide: cur, qs: r.questions, ans: {}, n, t: Date.now() }; drawPractice(); } catch (err) { $("#pn").innerHTML = `<div class="err">${esc(err.message)}</div>`; } };
   }
   $("#bp").onclick = () => startPractice(false);
-  $("#bd").onclick = () => { tab = "d"; drawDoubt(); };
-  function drawDoubt() {
-    $("#pn").innerHTML = '<div class="card"><h3>Ask a doubt about slide ' + cur + '</h3>' +
-      '<label for="dt-mode">Answer style</label><select id="dt-mode" style="max-width:260px"><option value="board" selected>Board Exam Mode</option><option value="learn">Learn Mode</option></select>' +
-      '<label for="dt-marks">Question marks (for model answers)</label><select id="dt-marks" style="max-width:260px"><option value="">Auto-detect / use question context</option><option value="2">2 marks</option><option value="3">3 marks</option><option value="5">5 marks</option></select>' +
-      '<label for="dt">What is confusing you?</label><textarea id="dt" placeholder="Write your doubt or ask for a model answer"></textarea><button class="pri" id="ds">Ask AI</button>' +
-      doubts.map((d) => '<div class="card" style="background:var(--bg);margin-top:10px"><b>Slide ' + d.slide + ': ' + esc(d.q) + '</b><div class="pill">' + (d.mode === "board" ? "Board Exam Mode" : "Learn Mode") + '</div>' + renderAiAnswer(d.a) + '</div>').join("") + '</div>';
-    $("#ds").onclick = async () => {
-      const text = $("#dt").value.trim(); if (text.length < 3) return toast("Write your doubt first.", "bad");
-      const mode = $("#dt-mode").value, marks = Number($("#dt-marks").value) || null;
-      $("#ds").disabled = true; $("#ds").textContent = "Thinking…";
-      try {
-        const r = await api("doubt", { part_id: partId, slide_no: cur, text, answer_mode: mode, marks });
-        doubts.unshift({ slide: cur, q: text, a: r.text, id: r.id, mode }); drawDoubt();
-      } catch (err) { toast(err.message, "bad"); $("#ds").disabled = false; $("#ds").textContent = "Ask AI"; }
-    };
-    const latest = doubts[0];
-    if (latest && latest.id) {
-      $("#pn").insertAdjacentHTML("beforeend", '<button id="flag-slide-teacher" class="sun">🙋 Ask my teacher to explain this</button>');
-      $("#flag-slide-teacher").onclick = async () => { try { await api("doubt_flag", { doubt_id: latest.id }); $("#flag-slide-teacher").textContent = "Sent to your teacher ✓"; $("#flag-slide-teacher").disabled = true; } catch (err) { toast(err.message, "bad"); } };
-    }
-  }
+  $("#bd").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
   v.addEventListener("click", async (e) => {
     const o = e.target.closest("[data-q]"), r = e.target.closest("[data-rp]");
     if (o && pq) { const q = pq.qs.find((x) => x.id === o.dataset.q); if (pq.ans[q.id]) return; const pick = +o.dataset.i; try { const res = await api("answer", { question_id: q.id, answer: String(pick), seconds: Math.round((Date.now() - pq.t) / 1000) }); pq.ans[q.id] = { pick, correct: res.correct, reveal: res.reveal }; drawPractice(); } catch (err) { toast(err.message, "bad"); } }
@@ -754,7 +728,7 @@ async function player(chId, partId) {
   });
 }
 
-return { register };
+return { register, renderAiAnswer };
 })();
 
 const __m_qlib = (() => {
@@ -1421,7 +1395,8 @@ async function runner() {
   };
   $("#nx").onclick = () => { R.i++; keep(); runner(); scrollTo(0, 0); };
   $("#fin").onclick = async () => { if (await confirmBox("Finish now? Questions you have not answered will not count.", "Finish")) { R.i = n; keep(); runner(); } };
-  $("#bd").onclick = () => { $("#dp").innerHTML = `<div class="card" style="background:var(--bg)"><label for="dt">What is your doubt about this question?</label><textarea id="dt" style="min-height:70px"></textarea><button class="pri" id="ds">Ask</button><div id="da"></div></div>`; $("#dt").focus(); $("#ds").onclick = async () => { const text = $("#dt").value.trim(); if (text.length < 3) return toast("Write your doubt first.", "bad"); $("#ds").disabled = true; try { const r = await api("doubt", { question_id: q.id, text }); $("#da").innerHTML = `<p style="white-space:pre-wrap">${esc(r.text)}</p><button id="flag-question-teacher" class="sun">🙋 Ask my teacher to explain this</button>`; $("#flag-question-teacher").onclick = async () => { try { await api("doubt_flag", { doubt_id: r.id }); $("#flag-question-teacher").textContent = "Sent to your teacher ✓"; $("#flag-question-teacher").disabled = true; } catch (err) { toast(err.message, "bad"); } }; } catch (err) { toast(err.message, "bad"); } $("#ds").disabled = false; }; };
+  window.AimersChatPanel.setContext({question_id:q.id,label:"Current practice question"});
+  $("#bd").onclick=()=>window.AimersChatPanel.open({question_id:q.id,label:"Current practice question"});
   v.onclick = async (e) => { if (e.target.dataset.rp) { const why = await askBox("What is wrong with this question?", "Tell your teacher in a few words", { ok: "Send report" }); if (!why) return; try { need(await S.sb.from("question_reports").insert({ user_id: S.user.id, question_id: q.id, reason: why })); toast("Thanks. Your teacher will check it."); } catch (err) { toast(err.message, "bad"); } } };
 }
 function feedback(q, r, val) {
@@ -2171,7 +2146,7 @@ if (isTeacher()) { lessons.register(); questions.register(); practiceLibrary.reg
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();
 const render = async () => { const p = here(); if (isTeacher() && !S.studentMode && /^\/(home|learn|practice|mytests|progress)(\/|$)/.test(p)) return go("/today"); if (isTeacher() && S.studentMode && /^\/(today|lessons|questions|practice-library|tests|calendar|tracker|doubts|students|settings)(\/|$)/.test(p)) return go("/home"); markNav(); await runRoute(() => soon("Not found", "That page does not exist. Use the menu.")); document.title = "Aimers"; $("#view").focus({ preventScroll: true }); };
-  const renderTracked = async () => { if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
+  const renderTracked = async () => { window.AimersChatPanel.setContext(null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
   addEventListener("hashchange", renderTracked); renderTracked();
 }
 boot().then(() => clearTimeout(window.__aimersWatchdog)).catch((e) => { clearTimeout(window.__aimersWatchdog); console.error(e); fatal("Aimers could not start: " + (e.message || e)); });
