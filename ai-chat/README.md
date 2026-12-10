@@ -1,0 +1,22 @@
+# AIMERS AI tutor panel (development branch)
+
+A single account-scoped, ChatGPT-inspired panel replaces the legacy global, lesson-slide and practice-question doubt dialogs. Teacher tools, question generation, marking and the existing doubt inbox are not removed.
+
+## Features
+- Global launcher, close/expand controls, responsive full-screen mobile panel, conversation history drawer, search, new chat, rename and archive. History is stored server-side. Archive hides a conversation; it is not deletion.
+- Multi-turn follow-ups using the last eight stored turns as bounded server-side context. Attach the current lesson slide or practice question; remove context explicitly. Learn and Board Exam modes, 2/3/5 marks or auto, copy answer, existing teacher escalation and teacher replies. Earlier doubts remain readable in a separate history section.
+- AI produces structured text plus up to three validated educational visuals, not executable code. All 19 Lesson Engine tools are usable inline, including equations, circuit simulations, graphs, geometry, maps, biological diagrams and character scenes. Each widget runs in a sandboxed opaque-origin iframe with a restrictive CSP and no lesson-progress bridge. Invalid visuals are dropped while the text reply remains.
+- The old production API snapshot (v10) is retained and extended in edge/index.ts; the tutor reuses its existing routing, daily doubt limits, cache, permissions and logging. No new model credentials are stored in the frontend. No provider-streaming endpoint is implemented: the panel shows a waiting state and receives a complete response.
+
+## Preview without AI or database
+Serve the repository root using a local HTTP server, then open /ai-chat/demo.html. This uses in-memory sample conversations and explicitly marked demonstration replies, not a real provider. Reload resets the demo. The actual panel uses the authenticated API.
+
+## Staging deployment (not executed)
+1. Test a staging copy of the production database and API, not the live project. Review and apply ai-chat/schema.sql. This adds an owner-scoped conversation table accessible only to the service role and metadata columns on existing doubt_threads. Existing owner/teacher read policies remain.
+2. Create a temporary staging Edge Function directory for the existing api function. Copy ai-chat/edge/index.ts and the four exact shared files lesson-engine/{subject-tools.js,engine.js,catalog.js,chat-contract.js} alongside it. Review changes against the currently deployed API before any deployment, since this source snapshot was taken from production v10. Keep JWT verification enabled. Pin and lock dependencies in the staging checkout.
+3. Run node lesson-engine/tests.cjs and check Deno dependencies/types. Test unauthenticated requests, unapproved accounts, cross-user conversation IDs, duplicate request IDs, parallel sends, quota limits, legacy doubts, teacher escalation and teacher replies. Confirm the database migration and function are compatible with the deployed frontend.
+4. In a staging browser test the demo, then global/lesson/practice chat with an approved AI provider, on desktop and mobile. Test keyboard, touch, scrolling, resizing, dark/light themes, sandboxing, history persistence and all widget classes. No provider request was made in this implementation; production had zero active registered ai_providers when inspected. Existing secret-tier configuration may differ.
+5. Only after passing these checks, review the draft PR and coordinate the schema/API/frontend rollout. Bulk curriculum generation stays paused.
+
+## Verification and limitations
+44 engine/contract regression checks passed in a JavaScript evaluation environment, including all 19 compiled widget types, malformed/oversized visual rejection, plain-text fallback, earlier subject calculations and mock-DOM component interactions. Frontend and backend JavaScript syntax checks passed; real-browser layout, live Supabase migrations, Deno dependency resolution, API integration and concurrency tests have not been executed. No production modifications or AI charges were made. Widgets reuse existing bounded, idealised and schematic models; they do not make factual correctness or precise anatomy/geography guarantees. The UI renders visuals after the answer text, not arbitrary mixed-position blocks. It supports contextual multi-turn history, not unlimited context or genuine streaming. Existing doubt limit logic is reused, not replaced by a new globally atomic quota service. 
