@@ -26,6 +26,18 @@ async function ask(sv:any,id:string,prompt:string){
  if(!raw)fail("Empty provider response.");return parse(raw);
 }
 async function handle(sv:any,user:any,b:any){
+ if(b.action==="author_providers"){
+  const providers=need(await sv.from("ai_providers").select("id,name,kind,model").eq("active",true)).filter((p:any)=>allowed().includes(p.id));
+  return {providers,daily_cap:cap()};
+ }
+ if(b.action==="author"){
+  if(!str(b.prompt,195000)||b.prompt.length<100)fail("A lesson contract and verified source are required.");
+  const lesson=await ask(sv,b.provider_id,b.prompt);
+  if(!lesson||lesson.version!==1||!Array.isArray(lesson.slides)||JSON.stringify(lesson).length>500000)fail("Invalid lesson JSON returned by AI.");
+  return {lesson};
+ }
+ if(["queue","step","save"].includes(b.action)&&env("CURRICULUM_BULK_ENABLED")!=="true")fail("Bulk curriculum generation is paused while the Lesson Engine is tested.",403);
+
  if(b.action==="list"){
   const jobs=need(await sv.from("curriculum_jobs").select(PUBLIC_FIELDS).order("created_at",{ascending:false}));
   const providers=need(await sv.from("ai_providers").select("id,name,kind,model").eq("active",true)).filter((p:any)=>allowed().includes(p.id));
