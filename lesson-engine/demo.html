@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AIMERS Lesson Engine | Preview</title>
+<style>html{color-scheme:dark}body{margin:0;background:#0a0d12;color:#ece7dc;font:16px system-ui,sans-serif}header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #424650}h1{font-size:16px;margin:0;flex:1}button{background:#161a22;color:#ece7dc;border:1px solid #626776;border-radius:12px;padding:10px 14px;cursor:pointer}iframe{width:100%;height:calc(100dvh - 80px);border:0;display:block}p{padding:0 20px;color:#a2a9b5}</style>
+<script src="./subject-tools.js"></script><script src="./engine.js"></script><script src="./catalog.js"></script></head>
+<body><header><h1>AIMERS · Lesson Engine v1 preview</h1><button id="demo">Chemistry reference</button><button id="tools">All component examples</button><button id="test">Run engine checks</button></header><p id="status" role="status" hidden></p><iframe id="frame" title="Cinematic lesson preview" sandbox="allow-scripts"></iframe>
+<script>
+const E=AimersLessonEngine,C=AimersLessonCatalog,f=document.getElementById("frame"),s=document.getElementById("status");
+function show(d){s.hidden=true;f.srcdoc=E.compile(d)}
+document.getElementById("demo").onclick=()=>show(C.demo());
+document.getElementById("tools").onclick=()=>{const d=C.blank();d.title="Educational component showcase";d.concept="Tool demonstration";d.slides=d.slides.slice(0,1).concat(E.TYPES.filter(k=>!["choice","numeric"].includes(k)).map(k=>({phase:"Explore",title:k.replaceAll("_"," "),body:"Try this reusable tool.",components:[C.copy(C.templates[k])]})),d.slides.slice(2));show(d)};
+document.getElementById("test").onclick=()=>{const errors=E.validate(C.demo()),r=E.equationState(["Mg","O2"],["MgO"],[2,1,2]);s.hidden=false;s.textContent=errors.length?errors.join(" · "):"Reference schema valid. Balanced equation: "+r.massLeft+" u = "+r.massRight+" u. Browser interactions still need manual verification."};
+show(C.demo());
+</script></body></html>

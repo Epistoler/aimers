@@ -60,6 +60,24 @@ dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card
 .opt{display:block;width:100%;text-align:left;border:2px solid var(--line);margin:6px 0}.opt.g{border-color:var(--teal);background:var(--okbg)}.opt.x{border-color:var(--bad);background:var(--badbg)}
 .lvl{font-weight:600}.lvl.s{color:var(--ok)}.lvl.d{color:#a16207}.lvl.r{color:var(--bad)}
 .player iframe{width:100%;height:min(72vh,760px);border:1px solid var(--line);border-radius:12px;background:#fff}
+.le-preview-full{position:fixed!important;inset:0;z-index:900;margin:0!important;border-radius:0!important;display:flex;flex-direction:column;background:var(--bg);padding:12px!important;overflow:hidden}
+.le-preview-full>div.row{flex-shrink:0;padding-right:110px}
+.le-preview-full #le-frame{flex:1;min-height:0;height:auto!important}
+body:has(.le-preview-full) #aimers-global-ai{bottom:auto!important;top:7px;right:10px;padding:8px 12px!important;font-size:13px!important}
+.player.immersive{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;background:var(--bg);padding:0;overflow:hidden}
+.player.immersive .stage-header{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card);flex-shrink:0}
+.player.immersive .stage-header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.player.immersive iframe{flex:1;min-height:0;height:auto;border:0;border-radius:0;display:block}
+.player.immersive .stage-actions{display:flex;gap:8px;flex-wrap:wrap;padding:7px 12px;background:var(--card);flex-shrink:0;align-items:center}
+.player.immersive #pn:not(:empty){max-height:40dvh;overflow:auto;padding:8px 12px;background:var(--bg)}
+.player.immersive #nt:not(:empty){padding:4px 12px}
+.player.immersive .prog{height:3px;margin:0;flex-shrink:0}
+body:has(.player.immersive) #aimers-global-ai{bottom:auto!important;top:7px;right:10px;padding:8px 12px!important;font-size:13px!important}
+body:has(.player.immersive) #aimers-magic-ai{display:none}
+.player.immersive .stage-header{padding-right:112px}
+#aimers-magic-ai{position:fixed;right:150px;bottom:22px;z-index:1000;border:1px solid var(--line);border-radius:999px;padding:13px 16px;background:var(--card);color:var(--ink);font-weight:650;box-shadow:0 4px 15px #0002}
+@media(max-width:680px){#aimers-global-ai{bottom:84px!important;right:12px!important}#aimers-magic-ai{bottom:84px;right:142px}.player.immersive .stage-header h1{font-size:15px!important}.player.immersive .stage-header #pos{display:none}.player.immersive .stage-header{gap:5px;padding-left:7px}.player.immersive .stage-actions button{font-size:12px;padding:8px}.player.immersive .stage-header button,.player.immersive .stage-header a{font-size:12px}}
+
 
 .calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
 .cell{min-width:0;overflow:hidden;min-height:74px;margin:0;padding:6px 4px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:10px;background:var(--card)}
@@ -113,6 +131,12 @@ window.addEventListener("error", function(e) {
   }
 }, true);
 </script>
+<script src="./lesson-engine/subject-tools.js"></script>
+<script src="./lesson-engine/engine.js"></script>
+<script src="./lesson-engine/catalog.js"></script>
+<script src="./lesson-engine/authoring.js"></script>
+<script src="./lesson-engine/chat-contract.js"></script>
+<script src="./ai-chat/panel.js"></script>
 <script type="module">
 let createClient;
 try {
@@ -246,7 +270,7 @@ function pendingScreen() {
   $("#rf").onclick = async () => { await loadMe(); if (S.me && S.me.approved) location.reload(); else toast("Not approved yet. Ask your teacher."); };
   $("#lo").onclick = logout;
 }
-async function logout() { await S.sb.auth.signOut(); location.hash = "#/login"; location.reload(); }
+async function logout() { window.AimersChatPanel?.destroy(); await S.sb.auth.signOut(); location.hash = "#/login"; location.reload(); }
 function setupScreen(onSave) {
   $("#app").innerHTML = `<main class="auth"><div class="card"><h1>Connect to Supabase</h1><p class="mut small">One time only. Find both in Supabase under Project Settings → API. The anon key is meant to be public.</p>
   <label for="su">Project URL</label><input id="su" placeholder="https://xxxxx.supabase.co"><label for="sk">anon public key</label><textarea id="sk" style="min-height:90px"></textarea>
@@ -259,7 +283,7 @@ return { loadMe, authScreen, pendingScreen, logout, setupScreen };
 
 const __m_shell = (() => {
 // The frame around every screen: sidebar (bottom bar on phones), who is logged in, and the nav for each role.
-const { $, S, esc, isTeacher, here, diag, VERSION, dialog, toast, go, api } = __m_core;
+const { $, S, esc, isTeacher, here, diag, VERSION, dialog, toast, go, api, confirmBox, askBox } = __m_core;
 const { logout } = __m_auth;
 const TEACHER_NAV = [["/today", "🏠", "Today"], ["/lessons", "📖", "Lessons"], ["/questions", "📝", "Questions"], ["/practice-library", "📚", "Practice Library"], ["/tests", "🧪", "Tests"], ["/calendar", "📅", "Calendar"], ["/tracker", "📊", "Tracker"], ["/doubts", "💬", "Doubts"], ["/students", "👥", "Students"], ["/settings", "⚙️", "Settings"]];
 const STUDENT_NAV = [["/home", "🏠", "Home"], ["/learn", "📖", "Lessons"], ["/practice", "✏️", "Practice"], ["/mytests", "🧪", "Tests"], ["/progress", "📊", "My progress"], ["/activity", "🕒", "My activity"], ["/board", "🏆", "Leaderboard"]];
@@ -271,23 +295,17 @@ function mountShell() {
    <a href="#/" id="rp2" class="lo2" role="button"><span class="ic" aria-hidden="true">🐞</span>Report</a>
    <a href="#/" id="lo2" class="lo2" role="button"><span class="ic" aria-hidden="true">🚪</span>Log out</a>
    <div class="who"><b>${esc(S.me.display_name || S.me.username)}</b><br><span class="pill">${S.studentMode ? "Student preview" : isTeacher() ? "Teacher" : "Student"}</span><br>${isTeacher() ? `<button id="sm2" class="small" style="margin-top:8px">${S.studentMode ? "↩ Exit student mode" : "🎓 Student mode"}</button>` : ""}<br><button id="rp" style="margin-top:8px" class="small">🐞 Report a problem</button> <button id="lo" style="margin-top:8px">Log out</button></div></nav>
-   <main class="main">${S.studentMode ? '<div class="wn" style="margin-top:0"><b>Student preview</b> · You are viewing the student site with your teacher account. Avoid submitting tests or answers in preview mode. <button id="sm-exit" class="small">Exit preview</button></div>' : ""}<div id="view" tabindex="-1"></div></main></div>${(!isTeacher() || S.studentMode) ? '<button id="aimers-global-ai" type="button" aria-label="Ask AI a question" style="position:fixed;right:22px;bottom:22px;z-index:1000;border:0;border-radius:999px;padding:14px 20px;background:#2457d6;color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 28px #0003;cursor:pointer">✨ Ask AI</button>' : ""}`;
-  const toggleStudentMode = () => { S.studentMode = !S.studentMode; mountShell(); go(S.studentMode ? "/home" : "/today"); };
+   <main class="main">${S.studentMode ? '<div class="wn" style="margin-top:0"><b>Student preview</b> · You are viewing the student site with your teacher account. Avoid submitting tests or answers in preview mode. <button id="sm-exit" class="small">Exit preview</button></div>' : ""}<div id="view" tabindex="-1"></div></main></div>${(true) ? '<button id="aimers-global-ai" type="button" aria-label="Ask AI a question" style="position:fixed;right:22px;bottom:22px;z-index:1000;border:0;border-radius:999px;padding:14px 20px;background:#2457d6;color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 28px #0003;cursor:pointer">✨ Ask AI</button>' : ""}${(!isTeacher() || S.studentMode) ? '<button id="aimers-magic-ai" type="button" aria-label="Open Magic learning chat">✦ Magic</button>' : ""}`;
+  const toggleStudentMode = () => { window.AimersChatPanel?.destroy(); S.studentMode = !S.studentMode; mountShell(); go(S.studentMode ? "/home" : "/today"); };
   if ($("#sm2")) $("#sm2").onclick = toggleStudentMode; if ($("#sm-exit")) $("#sm-exit").onclick = toggleStudentMode;
   if ($("#sm")) $("#sm").onclick = (e) => { e.preventDefault(); toggleStudentMode(); };
   $("#rp").onclick = report; $("#rp2").onclick = (e) => { e.preventDefault(); report(); }; $("#lo").onclick = logout; $("#lo2").onclick = (e) => { e.preventDefault(); logout(); };
   const aiButton = $("#aimers-global-ai");
-  if (aiButton) aiButton.onclick = async () => {
-    const request = await dialog('<h3>Ask AIMERS AI ✨</h3><p class="mut">Ask a question about any CBSE Class 10 subject.</p><label for="global-ai-mode">Answer style</label><select id="global-ai-mode"><option value="board" selected>Board Exam Mode</option><option value="learn">Learn Mode</option></select><label for="global-ai-marks">Question marks</label><select id="global-ai-marks"><option value="">Auto-detect / not specified</option><option value="2">2 marks</option><option value="3">3 marks</option><option value="5">5 marks</option></select><label for="global-ai-question">Your question</label><textarea id="global-ai-question" rows="5" placeholder="Type your question here…" style="min-width: min(78vw, 520px)"></textarea><div class="row"><button class="pri" data-act="ok">Ask AI</button><button data-act="no">Cancel</button></div>', { read: (d) => ({ text: d.querySelector("#global-ai-question").value.trim(), mode: d.querySelector("#global-ai-mode").value, marks: Number(d.querySelector("#global-ai-marks").value) || null }) });
-    if (!request) return;
-    if (request.text.length < 3) { toast("Please write your question first.", "bad"); return; }
-    aiButton.disabled = true; aiButton.textContent = "Thinking…";
-    try {
-      const result = await api("doubt", { text: request.text, answer_mode: request.mode, marks: request.marks });
-      await dialog('<h3>AIMERS AI answer</h3><div style="max-height:60vh;overflow:auto;white-space:pre-wrap;line-height:1.65;padding:10px 0">' + esc(result.text || "No answer was returned.") + '</div><div class="row"><button class="pri" data-act="ok">Done</button></div>');
-    } catch (err) { toast(err.message || "AI could not answer. Please try again.", "bad"); }
-    finally { aiButton.disabled = false; aiButton.textContent = "✨ Ask AI"; }
-  };
+  if (aiButton) {
+    const panel=window.AimersChatPanel.mount({S,api,renderAnswer:__m_learn.renderAiAnswer,confirmBox,askBox,toast});
+    aiButton.onclick=()=>window.AimersChatPanel.open();
+    if($("#aimers-magic-ai"))$("#aimers-magic-ai").onclick=()=>window.AimersChatPanel.magic();
+  }
 }
 // Each screen gets a fresh content area, so click handlers from the previous screen can never fire on the new one.
 const view = (html) => { const old = $("#view"), v = old.cloneNode(false); v.innerHTML = html; old.replaceWith(v); return v; };
@@ -508,7 +526,7 @@ function analyze(html, o = {}) {
 // Small script added when a student opens a lesson (it is never stored in the file).
 // It tells the shell which slide is showing and gives lessons window.aimers.answer(correct, concept).
 const BRIDGE = `(function(){var cur=0,tot=0;function send(m){try{parent.postMessage(m,'*')}catch(e){}}
-window.aimers={answer:function(ok,concept){send({type:'aimers:answer',correct:!!ok,concept:String(concept||''),slide:cur||1})},done:function(){send({type:'aimers:done',slide:cur||1})}};
+window.aimers={answer:function(ok,concept){send({type:'aimers:answer',correct:!!ok,concept:String(concept||''),slide:where()||cur||1})},done:function(){send({type:'aimers:done',slide:cur||1})}};
 function vis(el){var s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden}
 function where(){var L=[].slice.call(document.querySelectorAll('section.slide'));if(!L.length)return 0;var best=-1,bo=-1,h=innerHeight;
 for(var k=0;k<L.length;k++){if(!vis(L[k]))continue;var r=L[k].getBoundingClientRect(),ov=Math.min(r.bottom,h)-Math.max(r.top,0);if(ov>bo){bo=ov;best=k}}
@@ -641,6 +659,7 @@ async function subjectChapters(id) {
   stop(); view('<p class="mut">Loading chapters…</p>');
   const sub = need(await S.sb.from("subjects").select("*").eq("id", id).maybeSingle());
   if (!sub) throw new Error("Subject not found.");
+  window.AimersChatPanel.setContext({page:"subject",subject_id:id,label:sub.name+" · chapters"});
   const chs = need(await S.sb.from("chapters").select("*").eq("subject_id", id).order("number"));
   const parts = need(await S.sb.from("parts").select("id,chapter_id").eq("status", "published"));
   const prog = need(await S.sb.from("part_progress").select("part_id,done").eq("user_id", S.user.id));
@@ -654,6 +673,7 @@ async function subjectChapters(id) {
 async function chapterParts(id) {
   stop(); activity("chapter_opened", { chapter_id: id }); view('<p class="mut">Loading…</p>');
   const ch = need(await S.sb.from("chapters").select("*").eq("id", id).maybeSingle()); if (!ch) throw new Error("Chapter not found.");
+  window.AimersChatPanel.setContext({chapter_id:ch.id,label:ch.title});
   const parts = need(await S.sb.from("parts").select("id,code,title,position,n_slides,concepts").eq("chapter_id", id).eq("status", "published").order("position")), prog = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id));
   const docLinks = need(await S.sb.from("academic_document_chapters").select("document_id,relation_type,position").eq("chapter_id", id).order("position"));
   const docs = docLinks.length ? need(await S.sb.from("academic_documents").select("id,title").in("id", docLinks.map((x) => x.document_id)).eq("status", "published")) : [];
@@ -673,6 +693,7 @@ async function documentPlayer(chId, documentId) {
   const signed = need(await S.sb.storage.from(doc.bucket_id).createSignedUrl(doc.object_path, 3600));
   if (!signed || !signed.signedUrl) throw new Error("A secure reading link could not be created.");
   activity("lesson_opened", { chapter_id: chId, metadata: { source: "ncert_pdf", document_id: doc.id, relation_type: link.relation_type } });
+  window.AimersChatPanel.setContext({chapter_id:chId,label:ch.title+" · textbook reading"});
   view(`<p class="small"><a href="#/learn/${chId}">← Back to ${esc(ch.title)}</a></p><h1>${esc(doc.title)}</h1><p class="mut small">Private textbook document · reading link expires in one hour</p><div class="row"><a class="btn" href="${esc(signed.signedUrl)}" target="_blank" rel="noopener">Open in new tab</a></div><div class="card" style="padding:6px"><iframe title="${esc(doc.title)}" src="${esc(signed.signedUrl)}" style="width:100%;height:78vh;border:0;background:#fff;border-radius:8px"></iframe></div>`);
 }
 // ---------- the player ----------
@@ -682,12 +703,15 @@ async function player(chId, partId) {
   activity("lesson_opened", { chapter_id: chId, part_id: partId, metadata: { title: part.title } });
   const old = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id).eq("part_id", partId).maybeSingle());
   let cur = 1, total = part.n_slides || (part.checks && part.checks.stats && part.checks.stats.slides) || 0, resumed = false, done = !!(old && old.done), secs = (old && old.seconds) || 0, t0 = Date.now(), slideStartedAt = Date.now(), saveT = null, pq = null;
-  const startAt = old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
-  const v = view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
+  const engine=window.AimersLessonEngine;
+  const declarative=engine?engine.extract(part.html):null;
+  const generated = !!declarative || part.checks?.generated === true;
+  const startAt = !generated && old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
+  const v = view(`<div class="player immersive"><div class="stage-header"><a class="btn" href="#/learn/${chId}">← Back</a><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span><button id="stage-mode" title="Toggle full screen">Window</button></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
    <iframe id="lf" title="${esc(part.title)}"></iframe>
-   <div class="row" style="margin-top:8px"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button></div><div id="pn"></div></div>`);
-  const f = $("#lf"); f.setAttribute("sandbox", FRAME.sandbox); f.srcdoc = injectBridge(part.html); if (!total) $("#bp").hidden = true;
-  const doubts = []; let tab = "";
+   <div class="stage-actions"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button><button id="slide-magic">✦ Magic</button><button id="stage-exam">Exam mode</button><button id="close-practice" hidden>Close practice</button></div><div id="pn"></div></div>`);
+  const f = $("#lf"); f.setAttribute("sandbox", declarative ? "allow-scripts" : FRAME.sandbox); f.srcdoc = injectBridge(declarative ? engine.compile(declarative) : part.html); if (!total) $("#bp").hidden = true;
+  let tab = ""; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
   async function save(final) {
     secs += Math.round((Date.now() - t0) / 1000); t0 = Date.now();
     try { need(await S.sb.from("part_progress").upsert({ user_id: S.user.id, part_id: partId, last_slide: cur, done, seconds: secs, updated_at: new Date().toISOString() }, { onConflict: "user_id,part_id" })); } catch (e) { if (final) toast("Your progress could not be saved.", "bad"); }
@@ -695,13 +719,13 @@ async function player(chId, partId) {
   const onMsg = async (e) => {
     if (e.source !== f.contentWindow || !e.data || typeof e.data.type !== "string") return; const d = e.data;
     if (d.type === "aimers:slide") {
-      if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); cur = d.slide; total = d.total || total; slideStartedAt = Date.now(); activity("slide_viewed", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { total_slides: total } }); $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
+      if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); cur = d.slide; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur}); total = d.total || total; slideStartedAt = Date.now(); activity("slide_viewed", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { total_slides: total } }); $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
       if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { f.contentWindow.postMessage({ type: "aimers:goto", slide: startAt }, "*"); $("#nt").innerHTML = `<div class="okb small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { f.contentWindow.postMessage({ type: "aimers:goto", slide: 1 }, "*"); $("#nt").innerHTML = ""; }; } }
-      if (cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") $("#pn").innerHTML = ""; }
+      if (!generated && cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") {$("#pn").innerHTML = "";$("#close-practice").hidden=true;} }
     } else if (d.type === "aimers:document_progress") { $("#pos").textContent = "Document · " + d.percent + "% read"; $("#pb").style.width = d.percent + "%"; }
     else if (d.type === "aimers:document_done") { if (!done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId }); save(true); toast("Document finished. Well done!"); } }
     else if (d.type === "aimers:answer") { api("lesson_answer", { part_id: partId, slide_no: d.slide, concept: d.concept, correct: d.correct }).catch(() => {}); }
-    else if (d.type === "aimers:done") { done = true; save(true); toast("Lesson finished. Well done!"); }
+    else if (d.type === "aimers:done") { if(!done) activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); done = true; save(true); toast("Lesson finished. Well done!"); }
   };
   addEventListener("message", onMsg); const tick = setInterval(() => save(false), 60000), leave = () => save(false); addEventListener("pagehide", leave);
   stopListening = () => { if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); removeEventListener("message", onMsg); removeEventListener("pagehide", leave); clearInterval(tick); clearTimeout(saveT); save(false); };
@@ -713,32 +737,15 @@ async function player(chId, partId) {
     $("#pn").innerHTML = `<div class="card"><h3>Practice: slide ${pq.slide}</h3>${pq.qs.map(qCard).join("")}${all ? `<p><b>You got ${got} of ${pq.qs.length}.</b></p>` : ""}<button id="pm">New questions</button> <span class="mut small">Made by AI from this slide. If something looks wrong, use Report a problem.</span></div>`;
   }
   async function startPractice(fresh) {
-    tab = "p"; $("#pn").innerHTML = `<div class="card"><label for="pc">How many questions?</label><select id="pc" style="width:auto"><option>3</option><option>5</option><option>1</option></select><button class="pri" id="pg">Make questions</button></div>`;
+    tab = "p"; $("#close-practice").hidden=false; $("#pn").innerHTML = `<div class="card"><label for="pc">How many questions?</label><select id="pc" style="width:auto"><option>3</option><option>5</option><option>1</option></select><button class="pri" id="pg">Make questions</button></div>`;
     $("#pg").onclick = async () => { const n = +$("#pc").value; $("#pn").innerHTML = '<div class="card mut">Writing questions from this slide…</div>'; try { const r = await api("practice_slide", { part_id: partId, slide_no: cur, n, fresh: !!fresh }); pq = { slide: cur, qs: r.questions, ans: {}, n, t: Date.now() }; drawPractice(); } catch (err) { $("#pn").innerHTML = `<div class="err">${esc(err.message)}</div>`; } };
   }
   $("#bp").onclick = () => startPractice(false);
-  $("#bd").onclick = () => { tab = "d"; drawDoubt(); };
-  function drawDoubt() {
-    $("#pn").innerHTML = '<div class="card"><h3>Ask a doubt about slide ' + cur + '</h3>' +
-      '<label for="dt-mode">Answer style</label><select id="dt-mode" style="max-width:260px"><option value="board" selected>Board Exam Mode</option><option value="learn">Learn Mode</option></select>' +
-      '<label for="dt-marks">Question marks (for model answers)</label><select id="dt-marks" style="max-width:260px"><option value="">Auto-detect / use question context</option><option value="2">2 marks</option><option value="3">3 marks</option><option value="5">5 marks</option></select>' +
-      '<label for="dt">What is confusing you?</label><textarea id="dt" placeholder="Write your doubt or ask for a model answer"></textarea><button class="pri" id="ds">Ask AI</button>' +
-      doubts.map((d) => '<div class="card" style="background:var(--bg);margin-top:10px"><b>Slide ' + d.slide + ': ' + esc(d.q) + '</b><div class="pill">' + (d.mode === "board" ? "Board Exam Mode" : "Learn Mode") + '</div>' + renderAiAnswer(d.a) + '</div>').join("") + '</div>';
-    $("#ds").onclick = async () => {
-      const text = $("#dt").value.trim(); if (text.length < 3) return toast("Write your doubt first.", "bad");
-      const mode = $("#dt-mode").value, marks = Number($("#dt-marks").value) || null;
-      $("#ds").disabled = true; $("#ds").textContent = "Thinking…";
-      try {
-        const r = await api("doubt", { part_id: partId, slide_no: cur, text, answer_mode: mode, marks });
-        doubts.unshift({ slide: cur, q: text, a: r.text, id: r.id, mode }); drawDoubt();
-      } catch (err) { toast(err.message, "bad"); $("#ds").disabled = false; $("#ds").textContent = "Ask AI"; }
-    };
-    const latest = doubts[0];
-    if (latest && latest.id) {
-      $("#pn").insertAdjacentHTML("beforeend", '<button id="flag-slide-teacher" class="sun">🙋 Ask my teacher to explain this</button>');
-      $("#flag-slide-teacher").onclick = async () => { try { await api("doubt_flag", { doubt_id: latest.id }); $("#flag-slide-teacher").textContent = "Sent to your teacher ✓"; $("#flag-slide-teacher").disabled = true; } catch (err) { toast(err.message, "bad"); } };
-    }
-  }
+  $("#bd").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
+  $("#slide-magic").onclick=()=>window.AimersChatPanel.magic({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
+  $("#stage-exam").onclick=()=>window.AimersChatPanel.open({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur},"board");
+  $("#stage-mode").onclick=()=>{const full=v.querySelector(".player").classList.toggle("immersive");$("#stage-mode").textContent=full?"Window":"Full screen"};
+  $("#close-practice").onclick=()=>{$("#pn").replaceChildren();$("#close-practice").hidden=true;tab=""};
   v.addEventListener("click", async (e) => {
     const o = e.target.closest("[data-q]"), r = e.target.closest("[data-rp]");
     if (o && pq) { const q = pq.qs.find((x) => x.id === o.dataset.q); if (pq.ans[q.id]) return; const pick = +o.dataset.i; try { const res = await api("answer", { question_id: q.id, answer: String(pick), seconds: Math.round((Date.now() - pq.t) / 1000) }); pq.ans[q.id] = { pick, correct: res.correct, reveal: res.reveal }; drawPractice(); } catch (err) { toast(err.message, "bad"); } }
@@ -747,7 +754,7 @@ async function player(chId, partId) {
   });
 }
 
-return { register };
+return { register, renderAiAnswer };
 })();
 
 const __m_qlib = (() => {
@@ -882,6 +889,10 @@ const { renameConcept, mergeConcepts, addConcepts } = __m_qlib;
 
 function register() {
   route(/^\/lessons$/, home);
+  route(/^\/lessons\/author$/, () => authorStudio());
+  route(/^\/lessons\/author\/([\w-]+)$/, (m) => authorStudio(m[1]));
+  route(/^\/lessons\/author\/([\w-]+)\/([\w-]+)$/, (m) => authorStudio(m[1], m[2]));
+  route(/^\/lessons\/studio$/, () => view('<h1>Curriculum automation paused</h1><p>Build and test the Lesson Engine first.</p><a class="btn pri" href="#/lessons/author">Open Lesson Authoring Studio</a>'));
   route(/^\/lessons\/subject\/([\w-]+)$/, (m) => subjectChapters(m[1]));
   route(/^\/lessons\/([\w-]+)$/, (m) => chapter(m[1]));
   route(/^\/lessons\/([\w-]+)\/new$/, (m) => editor(m[1], null));
@@ -895,7 +906,7 @@ async function copyFrom(id, note) { const t = $(id); t.select(); try { await nav
 async function home() {
   stop(); view('<p class="mut">Loading…</p>');
   const subs = need(await S.sb.from("subjects").select("*").order("position")), chs = need(await S.sb.from("chapters").select("*").order("number")), parts = need(await S.sb.from("parts").select("id,chapter_id,status"));
-  const v = view(`<h1>Lessons</h1><p class="mut">Choose a subject first. Its chapters and lesson parts are inside.</p>
+  const v = view(`<h1>Lessons</h1><p class="mut">Choose a subject first. Its chapters and lesson parts are inside.</p><p><a class="btn pri" href="#/lessons/author">Open Lesson Authoring Studio</a> <span class="mut small">Bulk automation paused</span></p>
   <div class="row" style="align-items:stretch">${subs.map((sub) => { const cs = chs.filter((c) => c.subject_id === sub.id), count = cs.reduce((n, c) => n + parts.filter((p) => p.chapter_id === c.id).length, 0); return `<a class="card grow" style="min-width:230px;text-decoration:none;color:inherit" href="#/lessons/subject/${sub.id}"><div class="mut small">SUBJECT</div><h2 style="margin:4px 0 8px">${esc(sub.name)}</h2><span class="pill">${cs.length} chapters</span><span class="pill">${count} lesson parts</span><div class="small mut" style="margin-top:8px">Manage subject →</div></a>`; }).join("") || '<div class="card empty">No subjects yet. Add your first one below.</div>'}</div>
   <h2>Subjects</h2><button data-a="addsub">+ Add subject</button>`);
   v.onclick = async (e) => { const b = e.target.closest("[data-a=addsub]"); if (!b) return; try {
@@ -903,6 +914,95 @@ async function home() {
     need(await S.sb.from("subjects").insert({ id: n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: n, position: subs.length + 1 })); await home();
   } catch (err) { toast(err.message, "bad"); } };
 }
+
+async function authorStudio(chapterId,partId){
+  stop();
+  if(!window.AimersAuthoringStudio)throw new Error("Authoring Studio assets unavailable.");
+  stopListening=await window.AimersAuthoringStudio.mount({S,view,need,toast,esc,go,confirmBox,addConcepts,injectBridge,chapterId,partId});
+}
+
+async function curriculumStudio(){
+  stop(); view('<p class="mut">Loading Curriculum Studio…</p>');
+  const call=async(action,body={})=>{
+    const r=await S.sb.functions.invoke("curriculum-studio",{body:{action,...body}});
+    if(r.error){let detail;try{detail=(await r.error.context.json()).error}catch{}throw new Error(detail||r.error.message||"Curriculum service unavailable.");}
+    if(r.data?.error && !r.data.stage)throw new Error(r.data.error);return r.data;
+  };
+  const subs=need(await S.sb.from("subjects").select("id,name").order("position"));
+  const chapters=need(await S.sb.from("chapters").select("id,subject_id,title,number").order("number"));
+  const base=view('<p class="small"><a href="#/lessons">← Lessons</a></p><h1>Curriculum Studio</h1><p class="mut">Textbook-grounded 5E micro-lessons. Generate once, review, and publish through Lessons.</p><div id="cscontent"></div>');
+  const el=base.querySelector("#cscontent");
+  let stopped=false,busy=false,selected=chapters[0]?.id||"",provider="",filter="all",info=null;
+  async function load(){info=await call("list");if(!info.providers.some(p=>p.id===provider))provider=info.providers[0]?.id||"";return info}
+  function paint(){
+    if(!el.isConnected)return;
+    const jobs=info.jobs, sources=new Set(info.sources), matched=chapters.filter(c=>filter==="all"||c.subject_id===filter);
+    const ch=chapters.find(c=>c.id===selected);
+    const pending=jobs.filter(j=>["plan","generate","review"].includes(j.stage));
+    const nodes=jobs.reduce((n,j)=>n+(j.plan?.length||0),0),reviewed=jobs.reduce((n,j)=>n+j.cursor,0);
+    const choices=subs.map(s=>'<option value="'+esc(s.id)+'" '+(filter===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join("");
+    el.innerHTML='<div class="row"><div class="card grow"><b>'+chapters.length+'</b><br>Chapters</div><div class="card grow"><b>'+sources.size+'</b><br>Source text ready</div><div class="card grow"><b>'+nodes+'</b><br>Planned nodes</div><div class="card grow"><b>'+reviewed+'</b><br>Reviewed nodes</div></div>'+
+      '<div class="card"><h2>Generation controls</h2><p class="small mut">Provider allowlist and daily request cap are enforced by the server. No paid fallback. Daily cap: '+info.daily_cap+'</p>'+
+      (info.providers.length&&info.daily_cap?'<label>Approved AI<select id="csprovider">'+info.providers.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===provider?'selected':'')+'>'+esc(p.name+" · "+p.model)+'</option>').join("")+'</select></label>':'<div class="wn">No approved free-only provider is configured. Add one in Settings, then configure the server allowlist and budget. No generation can run.</div>')+
+      '<label>Subject<select id="csfilter"><option value="all">All subjects</option>'+choices+'</select></label><label>Chapter<select id="cschapter">'+matched.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===selected?'selected':'')+'>'+esc(c.title)+(sources.has(c.id)?' ✓ source ready':' · source missing')+'</option>').join("")+'</select></label>'+
+      '<label>Verified textbook source text<textarea id="cssource" rows="6" placeholder="Paste the complete source text for the selected chapter, checked against its textbook pages."></textarea></label><button data-cs="extract">Extract linked textbook PDF</button> <button data-cs="load-source">Load saved source</button> <button data-cs="source">Save verified source</button><hr><button class="pri" data-cs="queue" '+(!provider||!sources.has(selected)||busy?'disabled':'')+'>Queue chapter</button> <button data-cs="queue-all" '+(!provider||busy?'disabled':'')+'>Queue all source-ready chapters in selection</button></div>'+
+      '<div class="card"><h2>Generation queue</h2><p class="mut small">One AI call at a time. Keep this page open to run the queue; checkpoints survive closing or refreshing. Stop pauses after the current request. Rejected work stays unpublished.</p><button class="pri" data-cs="run" '+(busy||!pending.length?'disabled':'')+'>Run / resume queue</button> <button data-cs="stop" '+(!busy?'disabled':'')+'>Pause</button><p id="csstatus" role="status">'+(busy?'Processing…':'Idle')+'</p></div>'+
+      (jobs.length?jobs.map(j=>{const c=chapters.find(c=>c.id===j.chapter_id);return '<div class="card"><div class="row"><div class="grow"><b>'+esc(c?.title||j.chapter_id)+'</b> <span class="pill">'+esc(j.stage)+'</span><br><span class="mut small">'+j.cursor+' / '+(j.plan?.length||'—')+' nodes reviewed</span></div><button data-cs="inspect" data-id="'+esc(j.id)+'">Inspect plan and drafts</button>'+(j.stage==="ready"?'<button class="pri" data-cs="save" data-id="'+esc(j.id)+'">Save reviewed drafts</button>':'')+'</div>'+(j.error?'<div class="err">'+esc(j.error)+'</div>':'')+'<a href="#/lessons/'+esc(j.chapter_id)+'">Open chapter for preview and publication</a></div>'}).join(""):'<div class="card empty">No generation jobs yet.</div>')+
+      '<div id="csinspect"></div>';
+    el.querySelector("#csfilter").onchange=e=>{filter=e.target.value;selected=chapters.find(c=>filter==="all"||c.subject_id===filter)?.id||"";paint()};
+    el.querySelector("#cschapter").onchange=e=>{selected=e.target.value;paint()};
+    const p=el.querySelector("#csprovider");if(p)p.onchange=e=>{provider=e.target.value;paint()};
+  }
+  try{await load();paint()}catch(e){el.textContent="Curriculum Studio backend not available: "+e.message;return}
+  el.onclick=async e=>{
+    const b=e.target.closest("[data-cs]");if(!b)return;
+    const action=b.dataset.cs;
+    if(action==="stop"){stopped=true;return}
+    if(busy)return;
+    b.disabled=true;
+    try{
+      if(action==="extract"){
+        const {documents}=await call("extract",{chapter_id:selected});
+        if(!documents.length)throw new Error("No linked PDF.");
+        const choice=await dialog('<h3>Extract textbook text</h3><label>Linked PDF<select id="cspdf">'+documents.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title+" · "+d.relation)+'</option>').join("")+'</select></label><p class="mut small">For an embedded unit, enter its exact page range using the PDF viewer page numbers. For a standalone chapter, leave the range blank to extract the whole document.</p><label>First PDF page<input id="csfrom" type="number" min="1"></label><label>Last PDF page<input id="csto" type="number" min="1"></label><div class="row"><button data-act="ok" class="pri">Extract</button><button data-act="no">Cancel</button></div>',{read:d=>({document_id:d.querySelector("#cspdf").value,from:Number(d.querySelector("#csfrom").value)||0,to:Number(d.querySelector("#csto").value)||0})});
+        if(!choice)return;
+        const result=await call("extract",{chapter_id:selected,...choice});
+        el.querySelector("#cssource").value=result.text;
+        toast("Extracted "+result.pages+" pages. Verify equations, diagrams and text before saving.");return;
+      }
+      if(action==="load-source"){
+        const t=need(await S.sb.from("chapter_text").select("body").eq("chapter_id",selected).maybeSingle());el.querySelector("#cssource").value=t?.body||"";return;
+      }
+      if(action==="source"){
+        await call("source",{chapter_id:selected,text:el.querySelector("#cssource").value.trim()});toast("Verified text saved.");await load();paint();
+      }
+      if(action==="queue"){await call("queue",{chapter_id:selected,provider_id:provider});await load();paint()}
+      if(action==="queue-all"){
+        const sources=new Set(info.sources),ids=chapters.filter(c=>(filter==="all"||c.subject_id===filter)&&sources.has(c.id)).map(c=>c.id);
+        if(!ids.length)return toast("No source-ready chapters in this selection.","bad");
+        if(!await confirmBox("Queue "+ids.length+" source-ready chapters using the selected provider?","Queue"))return;
+        for(const id of ids)await call("queue",{chapter_id:id,provider_id:provider});await load();paint();
+      }
+      if(action==="inspect"){
+        const x=(await call("inspect",{id:b.dataset.id})).job,box=el.querySelector("#csinspect");box.innerHTML="";
+        const h=document.createElement("h2");h.textContent="Node plan and review";box.append(h);
+        (x.plan||[]).forEach((n,i)=>{const d=document.createElement("details");d.className="card";const s=document.createElement("summary");s.textContent=(i+1)+". "+n.title+" · "+(x.lessons[i]?.review?.approved?"AI reviewed":"Pending");d.append(s);const p=document.createElement("p");p.textContent=n.objective;d.append(p);const q=document.createElement("blockquote");q.textContent=n.anchor;d.append(q);const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.textContent=JSON.stringify(x.lessons[i]||{},null,2);d.append(pre);box.append(d)});box.scrollIntoView({behavior:"smooth"});return;
+      }
+      if(action==="save"){if(!await confirmBox("Save reviewed nodes as new unpublished lesson drafts? Existing lesson parts remain unchanged.","Save drafts"))return;await call("save",{id:b.dataset.id});await load();paint();toast("Drafts saved. Open the chapter to review and publish.")}
+      if(action==="run"){
+        busy=true;stopped=false;paint();
+        while(!stopped&&el.isConnected){
+          await load();const job=info.jobs.find(j=>["plan","generate","review"].includes(j.stage)&&(!j.lease_until||Date.parse(j.lease_until)<Date.now()));
+          if(!job)break;paint();
+          const result=await call("step",{id:job.id});if(result.error)throw new Error(result.error);
+          await new Promise(r=>setTimeout(r,1500));
+        }
+      }
+    }catch(err){toast(err.message,"bad");}
+    finally{busy=false;if(el.isConnected){try{if(action!=="inspect"&&action!=="load-source"&&action!=="extract"){await load();paint()}}catch{}b.disabled=false}}
+  };
+}
+
 async function subjectChapters(id) {
   stop(); view('<p class="mut">Loading subject…</p>');
   const sub = need(await S.sb.from("subjects").select("*").eq("id", id).maybeSingle());
@@ -924,11 +1024,11 @@ async function chapter(id) {
   const sub = need(await S.sb.from("subjects").select("*").eq("id", ch.subject_id).maybeSingle()), parts = need(await S.sb.from("parts").select("id,code,title,position,status,concepts,checks,n_slides,published_at,updated_at").eq("chapter_id", id).order("position")),
     concepts = need(await S.sb.from("concepts").select("*").eq("chapter_id", id).order("position")), txt = need(await S.sb.from("chapter_text").select("body").eq("chapter_id", id).maybeSingle());
   const v = view(`<p class="small"><a href="#/lessons/subject/${ch.subject_id}">← ${esc(sub ? sub.name : "Subject chapters")}</a></p><h1>${esc(ch.title)}</h1><p class="mut">${esc(sub ? sub.name : "")} · Chapter ${ch.number}</p>
-  <div class="row"><a class="btn pri" href="#/lessons/${id}/new">+ Add lesson part</a><button data-a="prompts">Get AI prompts</button></div><div id="pr"></div>
+  <div class="row"><a class="btn pri" href="#/lessons/author/${id}">+ Author interactive lesson</a><a class="btn" href="#/lessons/${id}/new">Upload HTML</a><button data-a="prompts">Get legacy AI prompts</button></div><div id="pr"></div>
   <h2>Lesson parts (${parts.length})</h2>
   ${parts.length ? `<div class="card scroll"><table><tr><th>Code</th><th>Title</th><th>Slides</th><th>Concepts</th><th>Status</th><th></th></tr>${parts.map((p, i) => `<tr><td><b>${esc(p.code || "")}</b></td><td>${esc(p.title)}</td><td>${p.n_slides == null ? "" : p.n_slides}</td><td>${(p.concepts || []).map((c) => `<span class="pill">${esc(c)}</span>`).join("")}</td>
    <td><span class="pill ${p.status === "published" ? "" : "w"}">${p.status === "published" ? "Published" : "Draft"}</span>${p.checks && p.checks.ok === false ? '<span class="pill b">Has errors</span>' : ""}</td>
-   <td style="white-space:nowrap"><a class="btn" href="#/lessons/${id}/edit/${p.id}">Open</a><button data-a="${p.status === "published" ? "unpub" : "pub"}" data-id="${p.id}">${p.status === "published" ? "Unpublish" : "Publish"}</button><button data-a="up" data-id="${p.id}" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button data-a="down" data-id="${p.id}" ${i === parts.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button><button class="danger" data-a="del" data-id="${p.id}">Delete</button></td></tr>`).join("")}</table></div>` : '<div class="card empty">No lesson parts yet. Use "Get AI prompts" to plan the chapter, then add each part you build.</div>'}
+   <td style="white-space:nowrap"><a class="btn" href="${p.checks?.engine_version ? `#/lessons/author/${id}/${p.id}` : `#/lessons/${id}/edit/${p.id}`}">Open</a><button data-a="${p.status === "published" ? "unpub" : "pub"}" data-id="${p.id}">${p.status === "published" ? "Unpublish" : "Publish"}</button><button data-a="up" data-id="${p.id}" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button data-a="down" data-id="${p.id}" ${i === parts.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button><button class="danger" data-a="del" data-id="${p.id}">Delete</button></td></tr>`).join("")}</table></div>` : '<div class="card empty">No lesson parts yet. Use "Get AI prompts" to plan the chapter, then add each part you build.</div>'}
   <h2>Concepts (${concepts.length})</h2><p class="mut small">Concepts are the topics your performance reports are grouped by. Tag every lesson part and question with them.</p>
   <div class="card">${concepts.length ? concepts.map((c) => `<div class="row" style="padding:4px 0"><span class="grow">${esc(c.name)}</span><button data-a="rn" data-id="${c.id}">Rename</button><button data-a="mg" data-id="${c.id}">Merge into…</button><button class="danger" data-a="dc" data-id="${c.id}">Delete</button></div>`).join("") : '<p class="mut small">No concepts yet.</p>'}
    <label for="nc" style="margin-top:12px">Add concepts, one per line</label><textarea id="nc" style="min-height:70px" placeholder="Balancing equations&#10;Types of reactions"></textarea><button class="pri" data-a="addc">Add concepts</button></div>`);
@@ -1016,7 +1116,7 @@ async function editor(chId, partId) {
       const fresh = $("#nw").value.split(",").map((x) => x.trim()).filter(Boolean); if (fresh.length) await addConcepts(S.sb, chId, fresh);
       const names = [...$$(".cb:checked").map((x) => x.value), ...fresh.filter((n) => !$$(".cb:checked").some((x) => x.value.toLowerCase() === n.toLowerCase()))];
       const docText = strip(html);
-      const row = { code, title, html, slide_texts: res.slides.length ? slideTexts(res.slides) : (docText ? [docText.slice(0, 12000)] : []), concepts: names, checks: { ok: res.ok, issues: res.issues, stats: res.stats }, updated_at: new Date().toISOString() };
+      const row = { code, title, html, slide_texts: res.slides.length ? slideTexts(res.slides) : (docText ? [docText.slice(0, 12000)] : []), concepts: names, checks: { ...(part?.checks?.generated && html===oldHtml ? part.checks : {}), ok: res.ok, issues: res.issues, stats: res.stats }, updated_at: new Date().toISOString() };
       if (publish || (part && part.status === "published")) { row.status = "published"; if (!part || part.status !== "published") row.published_at = new Date().toISOString(); } else if (!part) row.status = "draft";
       if (part) { if (html !== oldHtml) need(await S.sb.from("part_versions").insert({ part_id: part.id, html: oldHtml })); need(await S.sb.from("parts").update(row).eq("id", part.id)); }
       else need(await S.sb.from("parts").insert({ ...row, chapter_id: chId, position: Math.max(0, ...sibs.map((p) => p.position || 0)) + 1 }));
@@ -1321,7 +1421,8 @@ async function runner() {
   };
   $("#nx").onclick = () => { R.i++; keep(); runner(); scrollTo(0, 0); };
   $("#fin").onclick = async () => { if (await confirmBox("Finish now? Questions you have not answered will not count.", "Finish")) { R.i = n; keep(); runner(); } };
-  $("#bd").onclick = () => { $("#dp").innerHTML = `<div class="card" style="background:var(--bg)"><label for="dt">What is your doubt about this question?</label><textarea id="dt" style="min-height:70px"></textarea><button class="pri" id="ds">Ask</button><div id="da"></div></div>`; $("#dt").focus(); $("#ds").onclick = async () => { const text = $("#dt").value.trim(); if (text.length < 3) return toast("Write your doubt first.", "bad"); $("#ds").disabled = true; try { const r = await api("doubt", { question_id: q.id, text }); $("#da").innerHTML = `<p style="white-space:pre-wrap">${esc(r.text)}</p><button id="flag-question-teacher" class="sun">🙋 Ask my teacher to explain this</button>`; $("#flag-question-teacher").onclick = async () => { try { await api("doubt_flag", { doubt_id: r.id }); $("#flag-question-teacher").textContent = "Sent to your teacher ✓"; $("#flag-question-teacher").disabled = true; } catch (err) { toast(err.message, "bad"); } }; } catch (err) { toast(err.message, "bad"); } $("#ds").disabled = false; }; };
+  window.AimersChatPanel.setContext({question_id:q.id,label:"Current practice question"});
+  $("#bd").onclick=()=>window.AimersChatPanel.open({question_id:q.id,label:"Current practice question"});
   v.onclick = async (e) => { if (e.target.dataset.rp) { const why = await askBox("What is wrong with this question?", "Tell your teacher in a few words", { ok: "Send report" }); if (!why) return; try { need(await S.sb.from("question_reports").insert({ user_id: S.user.id, question_id: q.id, reason: why })); toast("Thanks. Your teacher will check it."); } catch (err) { toast(err.message, "bad"); } } };
 }
 function feedback(q, r, val) {
@@ -2071,7 +2172,7 @@ if (isTeacher()) { lessons.register(); questions.register(); practiceLibrary.reg
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();
 const render = async () => { const p = here(); if (isTeacher() && !S.studentMode && /^\/(home|learn|practice|mytests|progress)(\/|$)/.test(p)) return go("/today"); if (isTeacher() && S.studentMode && /^\/(today|lessons|questions|practice-library|tests|calendar|tracker|doubts|students|settings)(\/|$)/.test(p)) return go("/home"); markNav(); await runRoute(() => soon("Not found", "That page does not exist. Use the menu.")); document.title = "Aimers"; $("#view").focus({ preventScroll: true }); };
-  const renderTracked = async () => { if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
+  const renderTracked = async () => { window.AimersChatPanel.setWorkspace(null); const section=here().split("/")[1],pageNames={home:"Dashboard",learn:"Lessons",practice:"Practice",mytests:"Tests",progress:"My progress",activity:"My activity",board:"Leaderboard",today:"Teacher dashboard",lessons:"Lesson management",questions:"Question library",settings:"Settings"}; window.AimersChatPanel.setContext(pageNames[section]?{page:section,label:pageNames[section]}:null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
   addEventListener("hashchange", renderTracked); renderTracked();
 }
 boot().then(() => clearTimeout(window.__aimersWatchdog)).catch((e) => { clearTimeout(window.__aimersWatchdog); console.error(e); fatal("Aimers could not start: " + (e.message || e)); });
