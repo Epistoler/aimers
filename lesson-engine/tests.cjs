@@ -30,4 +30,40 @@ test("compiled HTML roundtrips to identical JSON",()=>{const d=demo();same(E.ext
 test("compiled script parses and source strings cannot inject markup",()=>{const d=demo();d.title="</script><img src=x onerror=alert(1)>";const html=E.compile(d);assert(!html.includes(d.title));assert(html.includes("connect-src 'none'"));same(E.extract(html),d);const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];same(scripts.length,1);new Function(scripts[0][1])});
 test("author preview starts at selected slide only",()=>{const h=E.compile(demo(),{startSlide:3});assert(h.includes('class="slide on" data-i="3"'));assert(h.includes("const START_SLIDE=3"));assert(E.compile(demo()).includes("const START_SLIDE=0"))});
 test("AI contract covers every component",()=>{const p=C.prompt("source sample");for(const k of E.TYPES)assert(p.includes(k+":"));assert(p.includes("source sample"));assert(p.includes("strict JSON"))});
+
+const A=globalThis.AimersSubjectTools;
+const approx=(a,b)=>assert(Math.abs(a-b)<1e-8,a+" != "+b);
+test("19 tools and named historical presets",()=>{same(E.TYPES.length,19);assert(["gandhi","newton","curie","napoleon","ashoka","akbar","lakshmibai","kalam"].every(p=>A.presets[p]))});
+test("series resistance and drops",()=>{const r=A.circuitValues("series",12,[2,4]);same([r.equivalent,r.current],[6,2]);same(r.drops,[4,8])});
+test("parallel branch currents and drops",()=>{const r=A.circuitValues("parallel",12,[6,6]);same([r.equivalent,r.current],[3,4]);same(r.branches,[2,2]);same(r.drops,[12,12])});
+test("open switch stops current",()=>{const r=A.circuitValues("parallel",12,[6,6],false);same(r.current,0);same(r.branches,[0,0])});
+test("constant acceleration from rest",()=>same(A.physicsValues("motion",{mass:2,force:10,time:2}),{acceleration:5,velocity:10,displacement:10}));
+test("incline resolves gravity",()=>{const r=A.physicsValues("incline",{mass:2,angle:30});approx(r.parallel,9.8);approx(Math.hypot(r.parallel,r.normal),r.weight)});
+test("ideal pulley acceleration and tension",()=>{const r=A.physicsValues("pulley",{mass1:2,mass2:3});approx(r.acceleration,1.96);approx(r.tension,23.52)});
+test("optical real and virtual images",()=>{same(A.physicsValues("lens",{focal:20,distance:40}),{imageDistance:40,magnification:-1});same(A.physicsValues("mirror",{focal:20,distance:10}),{imageDistance:-20,magnification:2});assert(A.physicsValues("lens",{focal:20,distance:20}).imageDistance===Infinity)});
+test("reject invalid new tool properties",()=>{for(const [type,props] of [["math_block",{lines:[{tokens:[{kind:"script",code:"alert(1)"}]}]}],["geometry",{points:[{name:"A",x:10,y:10},{name:"B",x:20,y:20},{name:"C",x:30,y:30}]}],["physics_scene",{parameters:{mass:0,force:10}}],["circuit",{resistors:[0]}],["bio_diagram",{preset:"invented"}],["map",{source:""}],["process_flow",{steps:[]}],["table",{rows:[["wrong width"]]}],["character",{preset:"invented"}],["character_scene",{characters:[{name:"Bad",pose:"invented"}]}]]){const d=demo();d.slides[2].components.push({...C.copy(C.templates[type]),...props});reject(d)}});
+test("reject impossible gating on read-only components",()=>{for(const type of ["math_block","map","table","character"]){const d=demo();d.slides[2].components.push({...C.copy(C.templates[type]),required:true});reject(d)}});
+test("geographic map validates coordinate bounds",()=>{const m={type:"map",projection:"geographic",bounds:[70,10,90,30],source:"Teacher supplied sample coordinates",outlines:[{points:[[75,15],[85,15],[80,25]]}],markers:[{name:"A",x:80,y:20}]};same(A.validate(m),[]);m.markers[0].x=100;assert(A.validate(m).length>0)});
+test("historical presets and custom stick figures can share scene",()=>{const d=demo();d.slides[1].components[0].characters=[{preset:"gandhi",animation:"walk"},{name:"Student",style:"stick",pose:"reading",props:["book"]}];same(E.validate(d),[]);same(E.extract(E.compile(d)),d)});
+test("character attributes reject unsafe values",()=>{const d=demo();d.slides[1].components[0].characters=[{name:"Bad",clothing_color:"url(https://evil.example)"}];reject(d)});
+test("all new tools compile and roundtrip in one lesson",()=>{const d=demo();d.slides[2].components.push(...A.types.map(k=>C.copy(C.templates[k])));same(E.validate(d),[]);const html=E.compile(d);same(E.extract(html),d);new Function([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1])});
+test("subject renderer DOM smoke tests and controls",()=>{
+ const old=globalThis.document,oldMedia=globalThis.matchMedia;
+ class Node{
+  constructor(tag,text=""){this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.textContent=text;this.className="";this.classList={add:()=>{},remove:()=>{}}}
+  append(...x){this.children.push(...x)}
+  replaceChildren(...x){this.children=x}
+  setAttribute(k,v){this.attrs[k]=String(v)}
+  animate(){}
+ }
+ globalThis.document={createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),createTextNode:t=>new Node("#text",t)};
+ globalThis.matchMedia=()=>({matches:true});
+ const walk=(n,tag)=>[...(n.tagName===tag?[n]:[]),...n.children.flatMap(c=>walk(c,tag))];
+ try{
+  for(const type of A.types){const h=new Node("div"),c=C.copy(C.templates[type]);let completed=0;A.mount(c,h,()=>completed++,()=>{});assert(h.children.length>0,type+" mounted no output");for(const input of walk(h,"input")){input.value=input.max;input.oninput?.()}for(const b of walk(h,"button"))for(let i=0;i<12&&!b.disabled;i++)b.onclick?.();if(c.required)assert(completed>0,type+" gate did not unlock")}
+  for(const [mode,parameters] of [["incline",{mass:2,angle:30}],["pulley",{mass1:2,mass2:3}],["lens",{focal:20,distance:40}],["mirror",{focal:20,distance:10}]]){const h=new Node("div");A.mount({type:"physics_scene",mode,parameters},h,()=>{},()=>{});assert(walk(h,"svg").length>0,mode)}
+  for(const preset of Object.keys(A.bio)){const h=new Node("div");A.mount({type:"bio_diagram",preset,quiz:true},h,()=>{},()=>{});assert(walk(h,"svg").length>0,preset)}
+ }finally{globalThis.document=old;globalThis.matchMedia=oldMedia}
+});
+
 console.log(passed+" tests passed.");
