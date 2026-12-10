@@ -508,7 +508,7 @@ function analyze(html, o = {}) {
 // Small script added when a student opens a lesson (it is never stored in the file).
 // It tells the shell which slide is showing and gives lessons window.aimers.answer(correct, concept).
 const BRIDGE = `(function(){var cur=0,tot=0;function send(m){try{parent.postMessage(m,'*')}catch(e){}}
-window.aimers={answer:function(ok,concept){send({type:'aimers:answer',correct:!!ok,concept:String(concept||''),slide:cur||1})},done:function(){send({type:'aimers:done',slide:cur||1})}};
+window.aimers={answer:function(ok,concept){send({type:'aimers:answer',correct:!!ok,concept:String(concept||''),slide:where()||cur||1})},done:function(){send({type:'aimers:done',slide:cur||1})}};
 function vis(el){var s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden}
 function where(){var L=[].slice.call(document.querySelectorAll('section.slide'));if(!L.length)return 0;var best=-1,bo=-1,h=innerHeight;
 for(var k=0;k<L.length;k++){if(!vis(L[k]))continue;var r=L[k].getBoundingClientRect(),ov=Math.min(r.bottom,h)-Math.max(r.top,0);if(ov>bo){bo=ov;best=k}}
@@ -682,7 +682,8 @@ async function player(chId, partId) {
   activity("lesson_opened", { chapter_id: chId, part_id: partId, metadata: { title: part.title } });
   const old = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id).eq("part_id", partId).maybeSingle());
   let cur = 1, total = part.n_slides || (part.checks && part.checks.stats && part.checks.stats.slides) || 0, resumed = false, done = !!(old && old.done), secs = (old && old.seconds) || 0, t0 = Date.now(), slideStartedAt = Date.now(), saveT = null, pq = null;
-  const startAt = old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
+  const generated = part.checks?.generated === true;
+  const startAt = !generated && old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
   const v = view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
    <iframe id="lf" title="${esc(part.title)}"></iframe>
    <div class="row" style="margin-top:8px"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button></div><div id="pn"></div></div>`);
@@ -697,11 +698,11 @@ async function player(chId, partId) {
     if (d.type === "aimers:slide") {
       if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); cur = d.slide; total = d.total || total; slideStartedAt = Date.now(); activity("slide_viewed", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { total_slides: total } }); $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
       if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { f.contentWindow.postMessage({ type: "aimers:goto", slide: startAt }, "*"); $("#nt").innerHTML = `<div class="okb small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { f.contentWindow.postMessage({ type: "aimers:goto", slide: 1 }, "*"); $("#nt").innerHTML = ""; }; } }
-      if (cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") $("#pn").innerHTML = ""; }
+      if (!generated && cur >= total && total > 0 && !done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); } clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") $("#pn").innerHTML = ""; }
     } else if (d.type === "aimers:document_progress") { $("#pos").textContent = "Document · " + d.percent + "% read"; $("#pb").style.width = d.percent + "%"; }
     else if (d.type === "aimers:document_done") { if (!done) { done = true; activity("lesson_completed", { chapter_id: chId, part_id: partId }); save(true); toast("Document finished. Well done!"); } }
     else if (d.type === "aimers:answer") { api("lesson_answer", { part_id: partId, slide_no: d.slide, concept: d.concept, correct: d.correct }).catch(() => {}); }
-    else if (d.type === "aimers:done") { done = true; save(true); toast("Lesson finished. Well done!"); }
+    else if (d.type === "aimers:done") { if(!done) activity("lesson_completed", { chapter_id: chId, part_id: partId, slide_no: cur }); done = true; save(true); toast("Lesson finished. Well done!"); }
   };
   addEventListener("message", onMsg); const tick = setInterval(() => save(false), 60000), leave = () => save(false); addEventListener("pagehide", leave);
   stopListening = () => { if (cur > 0) activity("slide_time", { chapter_id: chId, part_id: partId, slide_no: cur, metadata: { duration_seconds: Math.max(0, Math.round((Date.now()-slideStartedAt)/1000)) } }); removeEventListener("message", onMsg); removeEventListener("pagehide", leave); clearInterval(tick); clearTimeout(saveT); save(false); };
@@ -929,7 +930,7 @@ async function curriculumStudio(){
       '<div class="card"><h2>Generation controls</h2><p class="small mut">Provider allowlist and daily request cap are enforced by the server. No paid fallback. Daily cap: '+info.daily_cap+'</p>'+
       (info.providers.length&&info.daily_cap?'<label>Approved AI<select id="csprovider">'+info.providers.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===provider?'selected':'')+'>'+esc(p.name+" · "+p.model)+'</option>').join("")+'</select></label>':'<div class="wn">No approved free-only provider is configured. Add one in Settings, then configure the server allowlist and budget. No generation can run.</div>')+
       '<label>Subject<select id="csfilter"><option value="all">All subjects</option>'+choices+'</select></label><label>Chapter<select id="cschapter">'+matched.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===selected?'selected':'')+'>'+esc(c.title)+(sources.has(c.id)?' ✓ source ready':' · source missing')+'</option>').join("")+'</select></label>'+
-      '<label>Verified textbook source text<textarea id="cssource" rows="6" placeholder="Paste the complete source text for the selected chapter, checked against its textbook pages."></textarea></label><button data-cs="load-source">Load saved source</button> <button data-cs="source">Save verified source</button><hr><button class="pri" data-cs="queue" '+(!provider||!sources.has(selected)||busy?'disabled':'')+'>Queue chapter</button> <button data-cs="queue-all" '+(!provider||busy?'disabled':'')+'>Queue all source-ready chapters in selection</button></div>'+
+      '<label>Verified textbook source text<textarea id="cssource" rows="6" placeholder="Paste the complete source text for the selected chapter, checked against its textbook pages."></textarea></label><button data-cs="extract">Extract linked textbook PDF</button> <button data-cs="load-source">Load saved source</button> <button data-cs="source">Save verified source</button><hr><button class="pri" data-cs="queue" '+(!provider||!sources.has(selected)||busy?'disabled':'')+'>Queue chapter</button> <button data-cs="queue-all" '+(!provider||busy?'disabled':'')+'>Queue all source-ready chapters in selection</button></div>'+
       '<div class="card"><h2>Generation queue</h2><p class="mut small">One AI call at a time. Keep this page open to run the queue; checkpoints survive closing or refreshing. Stop pauses after the current request. Rejected work stays unpublished.</p><button class="pri" data-cs="run" '+(busy||!pending.length?'disabled':'')+'>Run / resume queue</button> <button data-cs="stop" '+(!busy?'disabled':'')+'>Pause</button><p id="csstatus" role="status">'+(busy?'Processing…':'Idle')+'</p></div>'+
       (jobs.length?jobs.map(j=>{const c=chapters.find(c=>c.id===j.chapter_id);return '<div class="card"><div class="row"><div class="grow"><b>'+esc(c?.title||j.chapter_id)+'</b> <span class="pill">'+esc(j.stage)+'</span><br><span class="mut small">'+j.cursor+' / '+(j.plan?.length||'—')+' nodes reviewed</span></div><button data-cs="inspect" data-id="'+esc(j.id)+'">Inspect plan and drafts</button>'+(j.stage==="ready"?'<button class="pri" data-cs="save" data-id="'+esc(j.id)+'">Save reviewed drafts</button>':'')+'</div>'+(j.error?'<div class="err">'+esc(j.error)+'</div>':'')+'<a href="#/lessons/'+esc(j.chapter_id)+'">Open chapter for preview and publication</a></div>'}).join(""):'<div class="card empty">No generation jobs yet.</div>')+
       '<div id="csinspect"></div>';
@@ -945,6 +946,15 @@ async function curriculumStudio(){
     if(busy)return;
     b.disabled=true;
     try{
+      if(action==="extract"){
+        const {documents}=await call("extract",{chapter_id:selected});
+        if(!documents.length)throw new Error("No linked PDF.");
+        const choice=await dialog('<h3>Extract textbook text</h3><label>Linked PDF<select id="cspdf">'+documents.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title+" · "+d.relation)+'</option>').join("")+'</select></label><p class="mut small">For an embedded unit, enter its exact page range using the PDF viewer page numbers. For a standalone chapter, leave the range blank to extract the whole document.</p><label>First PDF page<input id="csfrom" type="number" min="1"></label><label>Last PDF page<input id="csto" type="number" min="1"></label><div class="row"><button data-act="ok" class="pri">Extract</button><button data-act="no">Cancel</button></div>',{read:d=>({document_id:d.querySelector("#cspdf").value,from:Number(d.querySelector("#csfrom").value)||0,to:Number(d.querySelector("#csto").value)||0})});
+        if(!choice)return;
+        const result=await call("extract",{chapter_id:selected,...choice});
+        el.querySelector("#cssource").value=result.text;
+        toast("Extracted "+result.pages+" pages. Verify equations, diagrams and text before saving.");return;
+      }
       if(action==="load-source"){
         const t=need(await S.sb.from("chapter_text").select("body").eq("chapter_id",selected).maybeSingle());el.querySelector("#cssource").value=t?.body||"";return;
       }
@@ -974,7 +984,7 @@ async function curriculumStudio(){
         }
       }
     }catch(err){toast(err.message,"bad");}
-    finally{busy=false;if(el.isConnected){try{if(action!=="inspect"&&action!=="load-source"){await load();paint()}}catch{}b.disabled=false}}
+    finally{busy=false;if(el.isConnected){try{if(action!=="inspect"&&action!=="load-source"&&action!=="extract"){await load();paint()}}catch{}b.disabled=false}}
   };
 }
 
@@ -1091,7 +1101,7 @@ async function editor(chId, partId) {
       const fresh = $("#nw").value.split(",").map((x) => x.trim()).filter(Boolean); if (fresh.length) await addConcepts(S.sb, chId, fresh);
       const names = [...$$(".cb:checked").map((x) => x.value), ...fresh.filter((n) => !$$(".cb:checked").some((x) => x.value.toLowerCase() === n.toLowerCase()))];
       const docText = strip(html);
-      const row = { code, title, html, slide_texts: res.slides.length ? slideTexts(res.slides) : (docText ? [docText.slice(0, 12000)] : []), concepts: names, checks: { ok: res.ok, issues: res.issues, stats: res.stats }, updated_at: new Date().toISOString() };
+      const row = { code, title, html, slide_texts: res.slides.length ? slideTexts(res.slides) : (docText ? [docText.slice(0, 12000)] : []), concepts: names, checks: { ...(part?.checks?.generated && html===oldHtml ? part.checks : {}), ok: res.ok, issues: res.issues, stats: res.stats }, updated_at: new Date().toISOString() };
       if (publish || (part && part.status === "published")) { row.status = "published"; if (!part || part.status !== "published") row.published_at = new Date().toISOString(); } else if (!part) row.status = "draft";
       if (part) { if (html !== oldHtml) need(await S.sb.from("part_versions").insert({ part_id: part.id, html: oldHtml })); need(await S.sb.from("parts").update(row).eq("id", part.id)); }
       else need(await S.sb.from("parts").insert({ ...row, chapter_id: chId, position: Math.max(0, ...sibs.map((p) => p.position || 0)) + 1 }));
