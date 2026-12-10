@@ -430,6 +430,9 @@ H.doubt = async (c) => {
     const ch=(await c.uc.from("chapters").select("id,title").eq("id",b.chapter_id).maybeSingle()).data;
     if(ch){chapterId=ch.id;ctx+="\nChapter: "+ch.title}
   }
+  const pages={home:"Student dashboard",learn:"Lesson library",subject:"Subject chapters",practice:"Practice",mytests:"Tests overview",progress:"Progress",activity:"Activity",board:"Leaderboard",today:"Teacher dashboard",lessons:"Lesson management",questions:"Question library",settings:"Settings"};
+  if(typeof b.page==="string"&&Object.prototype.hasOwnProperty.call(pages,b.page))ctx+="\nCurrent AIMERS section: "+pages[b.page];
+  if(b.page==="subject"&&typeof b.subject_id==="string"&&b.subject_id.length<=100){const sub=(await c.uc.from("subjects").select("id,name").eq("id",b.subject_id).maybeSingle()).data;if(sub)ctx+="\nSubject: "+sub.name;}
   let sourceAvailable=false;
   if(chapterId){
     const source=(await sv.from("chapter_text").select("body").eq("chapter_id",chapterId).maybeSingle()).data?.body;
@@ -620,9 +623,10 @@ H.chat_send=async c=>{
   // cache, logging and teacher escalation. Never trust browser-provided answer keys.
   const body={text:b.text,answer_mode:b.answer_mode,marks:b.marks};
   if(b.chapter_id)body.chapter_id=b.chapter_id;
+  if(b.page){body.page=b.page;body.subject_id=b.subject_id}
   if(b.question_id)body.question_id=b.question_id;
   else if(b.part_id){body.part_id=b.part_id;body.slide_no=b.slide_no}
-  else if(!b.chapter_id&&b.inherit_context!==false&&past.length){const t=past[past.length-1];if(t.question_id)body.question_id=t.question_id;else if(t.part_id){body.part_id=t.part_id;body.slide_no=t.slide_no}else if(t.chapter_id)body.chapter_id=t.chapter_id}
+  else if(!b.chapter_id&&!b.page&&b.inherit_context!==false&&past.length){const t=past[past.length-1];if(t.question_id)body.question_id=t.question_id;else if(t.part_id){body.part_id=t.part_id;body.slide_no=t.slide_no}else if(t.chapter_id)body.chapter_id=t.chapter_id}
   if(chat.kind==="author"){
    if(!c.T||!b.author||typeof b.author!=="object")bad("Open the teacher lesson editor and attach the current draft.",403);
    const a=b.author;
