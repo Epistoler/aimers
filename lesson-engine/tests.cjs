@@ -1,5 +1,5 @@
 /* Dependency-free engine tests. Run: node lesson-engine/tests.cjs */
-require("./engine.js");require("./catalog.js");
+require("./subject-tools.js");require("./engine.js");require("./catalog.js");
 const E=globalThis.AimersLessonEngine,C=globalThis.AimersLessonCatalog;
 let passed=0;
 function assert(x,msg="assertion failed"){if(!x)throw Error(msg)}
@@ -8,7 +8,7 @@ function test(name,fn){fn();passed++;console.log("PASS "+name)}
 function reject(doc){assert(E.validate(doc).length>0,"Invalid document accepted")}
 const demo=C.demo,mutate=fn=>{const d=demo();fn(d);return d};
 test("reference and starter pass validation",()=>{same(E.validate(demo()),[]);same(E.validate(C.blank()),[])});
-test("all nine component templates pass",()=>{for(const k of E.TYPES){const d=demo();d.slides[2].components.push(C.copy(C.templates[k]));same(E.validate(d),[])}});
+test("all component templates pass",()=>{for(const k of E.TYPES){const d=demo();d.slides[2].components.push(C.copy(C.templates[k]));same(E.validate(d),[])}});
 test("formula parser handles nested groups",()=>{same(E.parseFormula("Al2(SO4)3"),{Al:2,S:3,O:12});same(E.parseFormula("Ca(OH)2"),{Ca:1,O:2,H:2})});
 test("invalid formulas rejected",()=>{for(const f of ["Mg0","O02","Ca(OH","Ca()2","Xx2","2H","H)","H999"]){let thrown=false;try{E.parseFormula(f)}catch{thrown=true}assert(thrown,f)}});
 test("magnesium atom and mass counts",()=>{const r=E.equationState(["Mg","O2"],["MgO"],[1,1,1]);assert(!r.balanced);same([r.massLeft,r.massRight],[56,40]);const b=E.equationState(["Mg","O2"],["MgO"],[2,1,2]);assert(b.simplest);same([b.massLeft,b.massRight],[80,80])});
