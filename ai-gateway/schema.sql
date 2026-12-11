@@ -48,7 +48,7 @@ create table public.ai_gateway_attempts (
  input_reserved integer not null check(input_reserved>=0),
  output_reserved integer not null check(output_reserved>=0),
  units_reserved bigint not null check(units_reserved>=0),
- actual_input integer,actual_output integer,
+ actual_input integer check(actual_input>=0),actual_output integer check(actual_output>=0),
  status text not null default 'reserved' check(status in ('reserved','valid','invalid','rate_limit','auth_error','unavailable')),
  latency_ms integer,
  cooldown_until timestamptz,
@@ -95,19 +95,19 @@ begin
  then return jsonb_build_object('ok',false,'reason','context or output limit'); end if;
  if exists(select 1 from public.ai_gateway_attempts where family=m.family and cooldown_until>t and status='rate_limit')
  then return jsonb_build_object('ok',false,'reason','shared rate limit cooldown'); end if;
- if exists(select 1 from public.ai_gateway_attempts where model_id=m.id and cooldown_until>t)
+ if exists(select 1 from public.ai_gateway_attempts where family=m.family and model=m.model and cooldown_until>t)
  then return jsonb_build_object('ok',false,'reason','model cooldown'); end if;
  u:=case when m.family='cloudflare' then ceil((m.neuron_input*p_input+m.neuron_output*p_output)/1000000*1.15) else 0 end;
  if m.family='cloudflare' and (m.neuron_input<=0 or m.neuron_output<=0 or g.units_daily<=0)
  then return jsonb_build_object('ok',false,'reason','neuron rates not configured');end if;
  select count(*) filter(where created_at>=t-interval '1 minute') rpm,count(*) rpd,
- coalesce(sum(input_reserved+output_reserved) filter(where created_at>=t-interval '1 minute'),0) tpm,
- coalesce(sum(input_reserved+output_reserved),0) tpd,coalesce(sum(units_reserved),0) units
+ coalesce(sum(case when status='valid' and actual_input is not null and actual_output is not null then actual_input+actual_output else input_reserved+output_reserved end) filter(where created_at>=t-interval '1 minute'),0) tpm,
+ coalesce(sum(case when status='valid' and actual_input is not null and actual_output is not null then actual_input+actual_output else input_reserved+output_reserved end),0) tpd,coalesce(sum(units_reserved),0) units
  into a from public.ai_gateway_attempts where family=m.family and created_at>=t-interval '24 hours';
  select count(*) filter(where created_at>=t-interval '1 minute') rpm,count(*) rpd,
- coalesce(sum(input_reserved+output_reserved) filter(where created_at>=t-interval '1 minute'),0) tpm,
- coalesce(sum(input_reserved+output_reserved),0) tpd
- into b from public.ai_gateway_attempts where model_id=m.id and created_at>=t-interval '24 hours';
+ coalesce(sum(case when status='valid' and actual_input is not null and actual_output is not null then actual_input+actual_output else input_reserved+output_reserved end) filter(where created_at>=t-interval '1 minute'),0) tpm,
+ coalesce(sum(case when status='valid' and actual_input is not null and actual_output is not null then actual_input+actual_output else input_reserved+output_reserved end),0) tpd
+ into b from public.ai_gateway_attempts where family=m.family and model=m.model and created_at>=t-interval '24 hours';
  if a.rpm>=g.rpm or a.rpd>=g.rpd or a.tpm+p_input+p_output>g.tpm or a.tpd+p_input+p_output>g.tpd
  or (g.units_daily>0 and a.units+u>g.units_daily)
  then return jsonb_build_object('ok',false,'reason','shared pool budget');end if;
@@ -122,8 +122,8 @@ grant execute on function public.ai_gateway_reserve(uuid,text,integer,integer,nu
 -- Exact local rolling-window aggregate; no raw prompts or API secrets.
 create function public.ai_gateway_usage() returns jsonb language sql stable security invoker set search_path='' as $$
  select jsonb_build_object(
- 'pools',coalesce((select jsonb_agg(to_jsonb(x)) from (select family,count(*)::int calls,coalesce(sum(input_reserved+output_reserved),0) tokens,coalesce(sum(units_reserved),0) units,count(*) filter(where status='valid') valid,max(cooldown_until) cooldown from public.ai_gateway_attempts where created_at>=now()-interval '24 hours' group by family)x),'[]'::jsonb),
- 'models',coalesce((select jsonb_agg(to_jsonb(x)) from (select model_id,count(*)::int calls,coalesce(sum(input_reserved+output_reserved),0) tokens,count(*) filter(where status='valid') valid,max(cooldown_until) cooldown from public.ai_gateway_attempts where created_at>=now()-interval '24 hours' group by model_id)x),'[]'::jsonb),
+ 'pools',coalesce((select jsonb_agg(to_jsonb(x)) from (select family,count(*)::int calls,coalesce(sum(case when status='valid' and actual_input is not null and actual_output is not null then actual_input+actual_output else input_reserved+output_reserved end),0) tokens,coalesce(sum(units_reserved),0) units,count(*) filter(where status='valid') valid,max(cooldown_until) cooldown from public.ai_gateway_attempts where created_at>=now()-interval '24 hours' group by family)x),'[]'::jsonb),
+ 'models',coalesce((select jsonb_agg(to_jsonb(x)) from (select model_id,count(*)::int calls,coalesce(sum(case when status='valid' and actual_input is not null and actual_output is not null then actual_input+actual_output else input_reserved+output_reserved end),0) tokens,count(*) filter(where status='valid') valid,max(cooldown_until) cooldown from public.ai_gateway_attempts where created_at>=now()-interval '24 hours' group by model_id)x),'[]'::jsonb),
  'tasks',coalesce((select jsonb_agg(to_jsonb(x)) from (select a.model_id,a.task,count(*) attempts,count(*) filter(where a.status='valid') valid,count(r.attempt_id) reviewed,count(*) filter(where r.correct) correct,avg(a.latency_ms) latency from public.ai_gateway_attempts a left join public.ai_gateway_reviews r on r.attempt_id=a.id where a.created_at>=now()-interval '30 days' group by a.model_id,a.task)x),'[]'::jsonb)
  );
 $$;
