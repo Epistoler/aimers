@@ -129,3 +129,7 @@ create function public.ai_gateway_usage() returns jsonb language sql stable secu
 $$;
 revoke all on function public.ai_gateway_usage() from public,anon,authenticated;
 grant execute on function public.ai_gateway_usage() to service_role;
+
+-- Associate delivered tutor responses with a reviewable attempt without duplicating private content.
+alter table public.doubt_threads add column gateway_attempt_id uuid references public.ai_gateway_attempts(id) on delete set null;
+create index doubt_gateway_attempt on public.doubt_threads(gateway_attempt_id) where gateway_attempt_id is not null;
