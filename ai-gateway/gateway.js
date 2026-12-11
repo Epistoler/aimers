@@ -97,6 +97,7 @@ export function validate(kind,text,meta={}){
  return JSON.stringify(v);
 }
 const cooldown=(status,retry)=>status===429?Math.max(60,Math.min(86400,number(retry,60))):status===401||status===403?86400:status>=500||status===0?120:status===404?3600:0;
+function resetSeconds(v){if(!v)return 0;const n=Number(v);if(Number.isFinite(n))return Math.max(0,n);let total=0;for(const m of String(v).matchAll(/(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)/g))total+=Number(m[1])*({ms:.001,s:1,m:60,h:3600,d:86400}[m[2]]);return Math.min(86400,Math.ceil(total))}
 function retrySeconds(v){if(!v)return 0;const n=Number(v);if(Number.isFinite(n))return Math.max(0,n);const date=Date.parse(v);return Number.isFinite(date)?Math.max(0,Math.ceil((date-Date.now())/1000)):0}
 function headers(r){const h={};for(const k of ["retry-after","x-ratelimit-limit-requests","x-ratelimit-remaining-requests","x-ratelimit-reset-requests","x-ratelimit-limit-tokens","x-ratelimit-remaining-tokens","x-ratelimit-reset-tokens"]){const v=r.headers.get(k);if(v)h[k]=v.slice(0,100)}return h}
 async function invoke(m,prompt,out,task){
@@ -126,9 +127,11 @@ export async function run(sv,kind,prompt,meta={}){
   try{result=await invoke(m,prompt,m.out,task);valid=validate(kind,result.text,{...meta,structured:task.structured})}catch(e){err=e}
   const http=err?.http??(err&&!result&&!err.invalid?0:200);
   const status=!err?"valid":http===429?"rate_limit":[401,403].includes(http)?"auth_error":http===0||http===404||http>=500?"unavailable":"invalid";
-  const quota=result?.quota||err?.quota||{},secs=cooldown(http,retrySeconds(quota["retry-after"])||60);
+  const quota=result?.quota||err?.quota||{};let secs=cooldown(http,retrySeconds(quota["retry-after"])||60);
+  if(quota["x-ratelimit-remaining-requests"]==="0")secs=Math.max(secs,resetSeconds(quota["x-ratelimit-reset-requests"])||60);
+  if(quota["x-ratelimit-remaining-tokens"]==="0")secs=Math.max(secs,resetSeconds(quota["x-ratelimit-reset-tokens"])||60);
   // Failed/unknown requests retain full reservations. Actual reported usage is telemetry only.
-  const patch={status,latency_ms:Date.now()-t,quota_headers:quota,cooldown_until:secs?new Date(Date.now()+secs*1000).toISOString():null,actual_input:Number.isInteger(result?.usage?.prompt_tokens)?result.usage.prompt_tokens:null,actual_output:Number.isInteger(result?.usage?.completion_tokens)?result.usage.completion_tokens:null};
+  const patch={status,latency_ms:Date.now()-t,quota_headers:quota,cooldown_until:secs?new Date(Date.now()+secs*1000).toISOString():null,actual_input:Number.isInteger(result?.usage?.prompt_tokens)&&result.usage.prompt_tokens>=0?result.usage.prompt_tokens:null,actual_output:Number.isInteger(result?.usage?.completion_tokens)&&result.usage.completion_tokens>=0?result.usage.completion_tokens:null};
   db(await sv.from("ai_gateway_attempts").update(patch).eq("id",id));
   decisions.push({model:m.model,family:m.family,rank:m.score,attempt:id,reason:status});
   if(!err){await event(sv,task,{signals:task.reasons,ranked:ranked.map(x=>({model:x.model,family:x.family,score:x.score})),decisions,selected:m.model});return {text:valid,provider:m.family+" / "+m.model,level:task.level,attempt:id}}
