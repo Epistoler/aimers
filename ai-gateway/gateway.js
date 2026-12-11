@@ -54,7 +54,7 @@ export function rank(models,pools,usage,task,opts={}){
   else if(opts.student&&!(m.student_allowed&&pool.student_allowed))reason="student eligibility not approved";
   else if(opts.only&&m.id!==opts.only)reason="not selected for test";
   else if(task.structured&&!m.structured)reason="structured output not qualified";
-  else if(task.input+out>m.context_tokens||out<Math.min(task.output,256))reason="context/output too small";
+  else if(task.input+out>m.context_tokens||out<task.output)reason="context/output too small";
   else if(m.level<task.level)reason="below required level";
   else if(m.family==="cloudflare"&&(!Number(m.neuron_input)||!Number(m.neuron_output)||!pool.units_daily))reason="neuron rates missing";
   else if(u?.cooldown&&Date.parse(u.cooldown)>Date.now())reason="model cooldown";
@@ -97,12 +97,13 @@ export function validate(kind,text,meta={}){
  return JSON.stringify(v);
 }
 const cooldown=(status,retry)=>status===429?Math.max(60,Math.min(86400,number(retry,60))):status===401||status===403?86400:status>=500||status===0?120:status===404?3600:0;
+function retrySeconds(v){if(!v)return 0;const n=Number(v);if(Number.isFinite(n))return Math.max(0,n);const date=Date.parse(v);return Number.isFinite(date)?Math.max(0,Math.ceil((date-Date.now())/1000)):0}
 function headers(r){const h={};for(const k of ["retry-after","x-ratelimit-limit-requests","x-ratelimit-remaining-requests","x-ratelimit-reset-requests","x-ratelimit-limit-tokens","x-ratelimit-remaining-tokens","x-ratelimit-reset-tokens"]){const v=r.headers.get(k);if(v)h[k]=v.slice(0,100)}return h}
 async function invoke(m,prompt,out,task){
  const body={model:m.model,messages:[{role:"user",content:prompt}],max_tokens:out};
  if(m.family==="openrouter"){
   // Explicit free variant only; no BYOK, paid-model fallback or data-training route.
-  body.provider={allow_fallbacks:false,data_collection:"deny",max_price:{prompt:0,completion:0}};
+  body.provider={allow_fallbacks:false,data_collection:"deny",zdr:true,max_price:{prompt:0,completion:0}};
  }
  const r=await fetch(m.base.replace(/\/$/,"")+"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+m.secret,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000),redirect:"error"});
  const h=headers(r);
@@ -125,7 +126,7 @@ export async function run(sv,kind,prompt,meta={}){
   try{result=await invoke(m,prompt,m.out,task);valid=validate(kind,result.text,{...meta,structured:task.structured})}catch(e){err=e}
   const http=err?.http??(err&&!result&&!err.invalid?0:200);
   const status=!err?"valid":http===429?"rate_limit":[401,403].includes(http)?"auth_error":http===0||http===404||http>=500?"unavailable":"invalid";
-  const quota=result?.quota||err?.quota||{},secs=cooldown(http,quota["retry-after"]);
+  const quota=result?.quota||err?.quota||{},secs=cooldown(http,retrySeconds(quota["retry-after"])||60);
   // Failed/unknown requests retain full reservations. Actual reported usage is telemetry only.
   const patch={status,latency_ms:Date.now()-t,quota_headers:quota,cooldown_until:secs?new Date(Date.now()+secs*1000).toISOString():null,actual_input:Number.isInteger(result?.usage?.prompt_tokens)?result.usage.prompt_tokens:null,actual_output:Number.isInteger(result?.usage?.completion_tokens)?result.usage.completion_tokens:null};
   db(await sv.from("ai_gateway_attempts").update(patch).eq("id",id));
@@ -142,7 +143,7 @@ export async function discover(p){
  const r=await fetch(url,{headers:{Authorization:"Bearer "+p.secret},signal:AbortSignal.timeout(12000),redirect:"error"});
  if(!r.ok)throw stop("Model discovery returned HTTP "+r.status,502);
  const j=await r.json(),a=family==="cloudflare"?(Array.isArray(j.result)?j.result:j.result?.models||[]):j.data||[];
- return a.filter(x=>eligibleName(family,x.id||x.name)&& (family!=="openrouter"||(Number(x.pricing?.prompt)===0&&Number(x.pricing?.completion)===0&&(!x.architecture?.output_modalities||x.architecture.output_modalities.includes("text"))))).map(x=>({model:x.id||x.name,context:x.context_length||x.context_window||null,description:String(x.description||"").slice(0,120)})).slice(0,250);
+ return a.filter(x=>eligibleName(family,family==="cloudflare"?x.name:x.id)&& (family!=="openrouter"||(Number(x.pricing?.prompt)===0&&Number(x.pricing?.completion)===0&&(!x.architecture?.output_modalities||x.architecture.output_modalities.includes("text"))))).map(x=>({model:family==="cloudflare"?x.name:x.id,context:x.context_length||x.context_window||null,description:String(x.description||"").slice(0,120)})).slice(0,250);
 }
 export async function dashboard(sv){
  const r=await registry(sv,false),[a,e,v]=await Promise.all([sv.from("ai_gateway_attempts").select("id,model_id,model,family,task,status,complexity,required_level,rank_score,input_reserved,output_reserved,units_reserved,actual_input,actual_output,latency_ms,cooldown_until,quota_headers,created_at").order("created_at",{ascending:false}).limit(80),sv.from("ai_gateway_events").select("*").order("created_at",{ascending:false}).limit(40),sv.from("ai_gateway_reviews").select("*").order("reviewed_at",{ascending:false}).limit(500)]);
