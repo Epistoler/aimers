@@ -132,7 +132,7 @@ async function ask(sv, kind, prompt, fresh, meta={}) {
   const routeKind=meta.mode||kind, h = await sha("gateway-v1|"+routeKind+"|"+(meta.student===false?"teacher":"student")+"|" + prompt);
   if (!fresh) { const c = (await sv.from("ai_cache").select("response").eq("hash", h).maybeSingle()).data; if (c) {try{return { text: Gateway.validate(routeKind,c.response,meta), cached: true, provider: "cache" }}catch{}} }
   const r = await runBest(sv, routeKind, prompt, 0, meta); await sv.from("ai_cache").upsert({ hash: h, task: kind, response: r.text });
-  return { text: r.text, cached: false, provider: r.provider };
+  return { text: r.text, cached: false, provider: r.provider, attempt:r.attempt };
 }
 const track = (sv, uid, task, cached, ok, provider) => sv.from("ai_log").insert({ user_id: uid, task, cached, ok, provider: provider || null });
 async function limit(c, task, dflt) {
@@ -444,7 +444,7 @@ H.doubt = async (c) => {
   const r = await ask(sv, "doubt", prompt, false,{mode:answerMode==="magic"?"magic":answerMode==="board"?"exam":"doubt",request:text,context:sourceAvailable?(qid?.valueOf()?0.9:pid?.valueOf()?0.8:0.65):qid?.valueOf()?0.7:pid?.valueOf()?0.5:0,marks:knownMarks,student:!c.T,structured:!!c.chat}); await track(sv, user.id, "doubt", r.cached, true, r.provider);
   const parsed = c.chat ? globalThis.AimersChatContract.parseAnswer(r.text) : { text: r.text, visuals: [] };
   if(answerMode==="board"&&!sourceAvailable)parsed.text+="\n\n*Source note: NCERT-aligned explanation; verified chapter text was not available for this answer.*";
-  const ins = await sv.from("doubt_threads").insert({ ...(c.chat ? { conversation_id: c.chat.id, chat_request_id: c.chat.request, chat_visuals: parsed.visuals, chat_mode: answerMode, chat_marks: selectedMarks } : {}), user_id: user.id, question_id: qid, part_id: pid, chapter_id: chapterId, slide_no: no, text, ai_answer: parsed.text, status: "ai_answered" }).select("id").single();
+  const ins = await sv.from("doubt_threads").insert({ ...(c.chat ? { conversation_id: c.chat.id, chat_request_id: c.chat.request, chat_visuals: parsed.visuals, chat_mode: answerMode, chat_marks: selectedMarks } : {}), gateway_attempt_id:r.attempt||null, user_id: user.id, question_id: qid, part_id: pid, chapter_id: chapterId, slide_no: no, text, ai_answer: parsed.text, status: "ai_answered" }).select("id").single();
   if (ins.error) throw new Error(ins.error.message);
   await logActivity(sv, user.id, "ai_doubt_asked", { chapter_id: chapterId, part_id: pid, slide_no: no, question_id: qid });
   return { text: parsed.text, visuals: parsed.visuals, id: ins.data && ins.data.id };
@@ -656,10 +656,12 @@ H.gateway_model_save=async c=>{
  const row=Gateway.validateModel(c.b,p);
  gatewayNeed(await c.sv.from("ai_gateway_models").upsert(row,{onConflict:"connection_id,model"}));return {ok:true};
 };
+H.gateway_review_sample=async c=>{const row=gatewayNeed(await c.sv.from("doubt_threads").select("text,ai_answer,chat_mode,chat_visuals,teacher_reply").eq("gateway_attempt_id",c.b.attempt_id).limit(1).maybeSingle());return {sample:row}};
 H.gateway_review=async c=>{
  if(typeof c.b.correct!=="boolean")bad("Choose a verified outcome.");
  const a=gatewayNeed(await c.sv.from("ai_gateway_attempts").select("id,status").eq("id",c.b.attempt_id).maybeSingle());
  if(!a||a.status!=="valid")bad("Only a delivered, independently inspected output can be reviewed.");
+ const sample=gatewayNeed(await c.sv.from("doubt_threads").select("id").eq("gateway_attempt_id",a.id).limit(1).maybeSingle());if(!sample)bad("No linked tutor output is available for review.");
  gatewayNeed(await c.sv.from("ai_gateway_reviews").upsert({attempt_id:a.id,correct:c.b.correct,reviewed_at:new Date().toISOString()},{onConflict:"attempt_id"}));return {ok:true};
 };
 H.gateway_model_test=async c=>{
@@ -667,7 +669,7 @@ H.gateway_model_test=async c=>{
  const t=Date.now(),r=await Gateway.run(c.sv,"test","Reply with a single word OK.",{request:"Reply OK",student:false,only:c.b.model_id});
  return {text:r.text,provider:r.provider,ms:Date.now()-t};
 };
-const TEACHER = ["gateway_dashboard","gateway_discover","gateway_pool_save","gateway_model_save","gateway_review","gateway_model_test","test_freeze", "test_draw", "test_assign", "test_release", "test_override", "test_sweep", "doubt_resolve", "verify_bank_answer"];
+const TEACHER = ["gateway_dashboard","gateway_discover","gateway_pool_save","gateway_model_save","gateway_review","gateway_review_sample","gateway_model_test","test_freeze", "test_draw", "test_assign", "test_release", "test_override", "test_sweep", "doubt_resolve", "verify_bank_answer"];
 async function assertEditable(sv, testId) { const n = await sv.from("test_assignments").select("id", { count: "exact", head: true }).eq("test_id", testId); if ((n.count || 0) > 0) bad("This test is already assigned, so it cannot be changed. Make a copy instead."); }
 H.test_draw = async (c) => { // fills a test from a blueprint: {chapter_ids, counts:{mcq:10,sa:4,...}}
   const { sv, b } = c; await assertEditable(sv, b.test_id); const counts = b.counts || {}, chs = arr(b.chapter_ids); if (!chs.length) bad("Choose at least one chapter."); const out_ = []; let pos = 1;
