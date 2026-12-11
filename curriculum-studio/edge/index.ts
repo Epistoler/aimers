@@ -5,6 +5,7 @@ import "./subject-tools.js";
 import "./engine.js";
 import "./catalog.js";
 import "./chat-contract.js";
+import * as Gateway from "./gateway.js";
 const env=(k:string)=>Deno.env.get(k)||"";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const out=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -13,26 +14,20 @@ const digest=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.dige
 const allowed=()=>env("CURRICULUM_FREE_PROVIDER_IDS").split(",").map(x=>x.trim()).filter(Boolean);
 const cap=()=>Math.min(500,Math.max(0,Number(env("CURRICULUM_DAILY_CAP")||0)||0));
 const PUBLIC_FIELDS="id,chapter_id,provider_id,stage,plan,cursor,error,lease_until,created_at,updated_at";
-async function ask(sv:any,id:string,prompt:string){
- if(!allowed().includes(id)||!cap())fail("Generation disabled: configure explicitly approved free-only providers and daily cap.",403);
- const p=need(await sv.from("ai_providers").select("id,kind,model,secret,base,active").eq("id",id).maybeSingle());
- if(!p?.active||!p.secret)fail("The selected provider is inactive or missing credentials.");
- let url:string,headers:Record<string,string>,body:any;
- if(p.kind==="gemini"&&/^[\w.-]+$/.test(p.model)){
-  url="https://generativelanguage.googleapis.com/v1beta/models/"+p.model+":generateContent";headers={"x-goog-api-key":p.secret};body={contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",maxOutputTokens:8192}};
- }else if(p.kind==="openai"&&p.base?.replace(/\/$/,"")==="https://openrouter.ai/api/v1"&&p.model.endsWith(":free")){
-  url="https://openrouter.ai/api/v1/chat/completions";headers={Authorization:"Bearer "+p.secret};body={model:p.model,messages:[{role:"user",content:prompt}],max_tokens:8192};
- }else fail("Provider is not supported by the free-only gateway.");
- if(!need(await sv.rpc("curriculum_reserve_call",{p:id,cap:cap()})))fail("Daily generation call limit reached.",429);
- const r=await fetch(url!,{method:"POST",headers:{"Content-Type":"application/json",...headers!},body:JSON.stringify(body),signal:AbortSignal.timeout(85000)});
- if(!r.ok)fail("Provider returned HTTP "+r.status+"; no fallback or paid retry.",r.status===429?429:502);
- const j=await r.json();const raw=p.kind==="gemini"?j.candidates?.[0]?.content?.parts?.map((x:any)=>x.text||"").join(""):j.choices?.[0]?.message?.content;
- if(!raw)fail("Empty provider response.");return parse(raw);
+async function ask(sv:any,id:string,prompt:string,kind="author",meta:any={}){
+ // Every authoring call uses the same registry and quota ledger as the tutor.
+ // The old provider picker is retained for compatibility, not used to force a model.
+ const r=await Gateway.run(sv,kind,prompt,{...meta,student:false,structured:true});
+ return JSON.parse(r.text);
+}
+async function authorOptions(sv:any){
+ const r=await Gateway.registry(sv,false);
+ const enabled=r.models.some((m:any)=>m.active&&m.approved&&r.pools.some((p:any)=>p.family===m.family&&p.approved));
+ return {providers:enabled?[{id:"auto",name:"Intelligence Router",model:"Automatic capability + quota ranking"}]:[],daily_cap:enabled?Math.min(500,r.pools.filter((p:any)=>p.approved).reduce((n:number,p:any)=>n+Number(p.rpd),0)):0};
 }
 async function handle(sv:any,user:any,b:any){
  if(b.action==="author_providers"){
-  const providers=need(await sv.from("ai_providers").select("id,name,kind,model").eq("active",true)).filter((p:any)=>allowed().includes(p.id));
-  return {providers,daily_cap:cap()};
+  return await authorOptions(sv);
  }
  if(b.action==="revise"){
   const E=(globalThis as any).AimersLessonEngine,C=(globalThis as any).AimersChatContract;
@@ -46,16 +41,16 @@ async function handle(sv:any,user:any,b:any){
   const history=Array.isArray(b.history)?b.history.slice(-8).map((h:any)=>({student:String(h?.student||"").slice(0,1000),tutor:String(h?.tutor||"").slice(0,1500)})):[];
   const prompt=C.revisionPrompt({chapter:chapter.title,source:String(src?.body||"").slice(0,30000),sourceStatus:src?.body?"Teacher-saved source excerpt":"No verified textbook source available",request:b.text,selectedSlide:b.slide,selectedComponent:b.component??null,lesson:base,history});
   if(prompt.length>195000)fail("Revision context too large; split the lesson.");
-  const raw=await ask(sv,b.provider_id,prompt),r=C.parseRevision(raw,base);
+  const raw=await ask(sv,b.provider_id,prompt,"revision",{request:b.text,context:src?.body?.length?.valueOf()?0.9:0.6,lesson:base}),r=C.parseRevision(raw,base);
   return {text:r.text,visuals:r.visuals,operations:r.operations,warning:r.warning||null,base_hash:await C.fingerprint(base)};
  }
  if(b.action==="author"){
   if(!str(b.prompt,195000)||b.prompt.length<100)fail("A lesson contract and verified source are required.");
-  const lesson=await ask(sv,b.provider_id,b.prompt);
+  const lesson=await ask(sv,b.provider_id,b.prompt,"author",{request:"Generate a complete interactive lesson",context:0.55});
   if(!lesson||lesson.version!==1||!Array.isArray(lesson.slides)||JSON.stringify(lesson).length>500000)fail("Invalid lesson JSON returned by AI.");
   return {lesson};
  }
- if(["queue","step","save"].includes(b.action)&&env("CURRICULUM_BULK_ENABLED")!=="true")fail("Bulk curriculum generation is paused while the Lesson Engine is tested.",403);
+ if(["queue","step","save"].includes(b.action))fail("Bulk curriculum generation is paused while the Lesson Engine is tested.",403);
 
  if(b.action==="list"){
   const jobs=need(await sv.from("curriculum_jobs").select(PUBLIC_FIELDS).order("created_at",{ascending:false}));
