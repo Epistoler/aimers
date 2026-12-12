@@ -70,7 +70,7 @@ end;
 $$;
 
 create function public.aimers_save_chapter_run(p_id uuid, p_lease uuid, p_parts jsonb)
-returns void language plpgsql security invoker set search_path = '' as $$
+returns void language plpgsql security invoker set search_path = '' as $
 declare
   run public.aimers_chapter_runs;
   part jsonb;
@@ -92,15 +92,15 @@ begin
       concept_position := concept_position + 1;
       insert into public.concepts(chapter_id,name,position) values(run.chapter_id,concept_name,concept_position);
     end if;
-    insert into public.parts(chapter_id,code,title,position,html,slide_texts,n_slides,concepts,checks,status)
+    insert into public.parts(chapter_id,code,title,position,html,slide_texts,concepts,checks,status)
     values(run.chapter_id,'AI-'||run.id::text||'-'||(part->>'ordinal'),part->>'title',part_position,part->>'html',
-      part->'slide_texts',(part->>'n_slides')::integer,jsonb_build_array(concept_name),part->'checks','draft');
+      part->'slide_texts',jsonb_build_array(concept_name),part->'checks','draft');
   end loop;
   update public.aimers_chapter_runs
     set stage='done', lease=null, lease_until=null, error=null, failures=0, updated_at=now()
     where id=p_id and lease=p_lease;
 end;
-$$;
+$;
 
 revoke all on function public.aimers_chapter_worker_authorized(text), public.aimers_claim_chapter_run(),
   public.aimers_save_chapter_run(uuid,uuid,jsonb) from public, anon, authenticated;
