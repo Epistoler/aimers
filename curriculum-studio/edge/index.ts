@@ -146,12 +146,12 @@ Deno.serve(async(req)=>{
  try{
   const body=await req.json();
   const sv=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
-  if(body?.action==="chapter_worker")return out(await chapterWorker(sv,req.headers.get("X-Aimers-Worker"),env));
+  if(body?.action==="chapter_worker")return out(await chapterWorker(sv,req.headers.get("X-Aimers-Worker")));
   const uc=createClient(env("SUPABASE_URL"),env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:req.headers.get("Authorization")||""}},auth:{persistSession:false}});
   const {data:{user}}=await uc.auth.getUser();if(!user)fail("Sign in again.",401);
   if(need(await uc.rpc("is_teacher"))!==true)fail("Teacher access required.",403);
   if(["chapter_status","chapter_models","chapter_create","chapter_run_control"].includes(body?.action)){
-   return out(await chapterAction(sv,user,body,env,(input:any)=>handle(sv,user,input),digest));
+   return out(await chapterAction(sv,user,body,(input:any)=>handle(sv,user,input),digest));
   }
   return out(await handle(sv,user,body));
  }catch(e:any){return out({error:String(e.message||e).slice(0,1600)},e.status||500)}

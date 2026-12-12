@@ -1,4 +1,4 @@
-import { crewProxy } from "./crew-proxy.js";
+import * as Gateway from "./gateway.js";
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), {status}); };
 const need = response => { if (response.error) fail("Chapter database operation failed (" + response.error.code + ").", 500); return response.data; };
@@ -52,11 +52,20 @@ function validateReview(review) {
       review.approved !== (review.issues.length === 0)) fail("Invalid review response.");
 }
 
-export async function chapterAction(sv, user, body, env, extract, digest) {
+async function chapterModels(sv) {
+  const registry = await Gateway.registry(sv,true);
+  return registry.models.filter(model => model.active && model.secret && model.approved &&
+    model.structured && model.level >= 3 && model.output_tokens >= 4096 &&
+    Gateway.eligibleName(model.family,model.model) &&
+    registry.pools.some(pool => pool.family === model.family && pool.approved))
+    .map(model => ({id:model.id,label:model.family+" / "+model.model,level:model.level}))
+    .sort((a,b) => a.level-b.level || a.label.localeCompare(b.label));
+}
+
+export async function chapterAction(sv, user, body, extract, digest) {
   if (!uuid(body.chapter_id)) fail("Select a valid chapter.");
   const chapter = need(await sv.from("chapters").select("id,title,subject_id").eq("id", body.chapter_id).maybeSingle());
   if (!chapter) fail("Chapter not found.",404);
-  const proxy = crewProxy(env);
   const byOwner = () => sv.from("aimers_chapter_runs").select(FIELDS).eq("owner_id", user.id).eq("chapter_id", chapter.id);
   if (body.action === "chapter_status") {
     const [runs, source, links] = await Promise.all([
@@ -67,8 +76,7 @@ export async function chapterAction(sv, user, body, env, extract, digest) {
     return {runs:need(runs), saved_source:Boolean(need(source)), sources:need(links)};
   }
   if (body.action === "chapter_models") {
-    try { return {models:await proxy.models(), connected:proxy.active}; }
-    catch { return {models:[], connected:false, detail:"The Crew Control gateway could not list its approved models."}; }
+    return {models:await chapterModels(sv)};
   }
   if (body.action === "chapter_run_control") {
     if (!uuid(body.id) || !["pause","resume"].includes(body.command)) fail("Choose Pause or Resume.");
@@ -77,7 +85,7 @@ export async function chapterAction(sv, user, body, env, extract, digest) {
     const patch = {paused:true};
     if (body.command === "resume") {
       const selected = typeof body.model === "string" ? body.model : run.model;
-      if (!(await proxy.models()).some(m => selected === "auto" || selected === m.id)) fail("No approved Crew Control model is selected.",503);
+      if (!(await chapterModels(sv)).some(m => selected === "auto" || selected === m.id)) fail("Select an approved structured-output model in the Intelligence Centre.",503);
       const now = new Date().toISOString();
       if (run.lease_until && run.lease_until > now) fail("Wait for the in-flight batch to finish.",409);
       const resumed = need(await sv.from("aimers_chapter_runs").update({
@@ -94,7 +102,7 @@ export async function chapterAction(sv, user, body, env, extract, digest) {
   const model = body.model ?? "auto";
   const instructions = typeof body.instructions === "string" ? body.instructions.trim() : "";
   if (instructions.length > 4000 || typeof model !== "string") fail("Provide up to 4,000 characters of chapter instructions and choose a model.");
-  if (!(await proxy.models()).some(m => model === "auto" || model === m.id)) fail("Connect and approve a Crew Control model before creating a chapter.",503);
+  if (!(await chapterModels(sv)).some(m => model === "auto" || model === m.id)) fail("Configure a chapter-capable model in Settings → Intelligence Centre.",503);
   let source = "", reference = "";
   if (typeof body.text === "string" && body.text.trim()) {
     source = body.text.trim();
@@ -117,7 +125,7 @@ export async function chapterAction(sv, user, body, env, extract, digest) {
   return {id:run.id};
 }
 
-export async function chapterWorker(sv, secret, env) {
+export async function chapterWorker(sv, secret) {
   if (!secret || need(await sv.rpc("aimers_chapter_worker_authorized",{p_secret:secret})) !== true) fail("Worker access required.",403);
   const [run] = need(await sv.rpc("aimers_claim_chapter_run"));
   if (!run) return {idle:true};
@@ -127,18 +135,20 @@ export async function chapterWorker(sv, secret, env) {
     ...patch,lease:null,lease_until:null,updated_at:new Date().toISOString()
   }).eq("id",run.id).eq("lease",run.lease).then(need);
   try {
-    const proxy = crewProxy(env);
     const chunks = splitSource(run.source_text);
     const context = JSON.stringify({chapter:run.chapter_title,subject:run.subject_id,teacherNotes:run.instructions});
     const ask = async (kind, prompt, request, validator) => {
-      const result = await proxy.generate(kind,prompt,{request,context:.85,validator},run.model);
-      return {data:result.data, routing:{last_model:result.model,last_level:result.level,failures:0}};
+      const result = await Gateway.run(sv,kind,prompt,{
+        request,context:.85,validator,structured:true,student:false,
+        only:run.model === "auto" ? undefined : run.model
+      });
+      return {data:JSON.parse(result.text),routing:{last_model:result.provider,last_level:result.level,failures:0}};
     };
     if (run.stage === "plan") {
       const excerpt = chunks[run.source_cursor];
       const prompt = GUIDE + "\nPlan tiny ordered nodes covering the essential ideas, examples and learning objectives in this excerpt. Use distinctive headings and avoid repeating earlier objectives. Return {nodes:[{title,objective,anchor}]} where each anchor quotes 24–550 characters verbatim from this excerpt.\n" +
         context + "\nEarlier nodes: " + JSON.stringify(run.plan.slice(-16).map(n => n.title)) + "\nTEXTBOOK EXCERPT:\n" + excerpt;
-      const {data,routing} = await ask("plan",prompt,run.chapter_title+" "+run.instructions,value => validateBatch(value,excerpt,run.source_cursor));
+      const {data,routing} = await ask("chapter_plan",prompt,run.chapter_title+" "+run.instructions,value => validateBatch(value,excerpt,run.source_cursor));
       const earlier = new Set(run.plan.map(node => node.title.toLowerCase()));
       const nodes = validateBatch(data,excerpt,run.source_cursor).filter(node => !earlier.has(node.title.toLowerCase()));
       const plan = run.plan.concat(nodes);
@@ -149,13 +159,13 @@ export async function chapterWorker(sv, secret, env) {
       const prompt = catalog.prompt(GUIDE + "\n" + context + "\nNODE: " + JSON.stringify(node) +
         "\nSet both title and concept exactly to the node title. Use 5–16 slides, include a choice prediction component on the first slide, and provide meaningful Evaluate questions.\nPrior review issues: " +
         JSON.stringify(run.review_issues) + "\nTEXTBOOK EXCERPT:\n" + chunks[node.sourceIndex]);
-      const {data,routing} = await ask("author",prompt,node.objective+" "+run.instructions,value => validateDraft(value,node,engine));
+      const {data,routing} = await ask("chapter_lesson",prompt,node.objective+" "+run.instructions,value => validateDraft(value,node,engine));
       await finish({...routing,pending:data,stage:"review",error:null});
     } else if (run.stage === "review") {
       const node = run.plan[run.node_cursor];
       const prompt = GUIDE + "\nAudit the lesson's factual accuracy, textbook support, student answer keys, topic coverage and ordered 5E pedagogy. Return {approved:boolean,issues:string[]}. Approve only when issues is empty.\n" +
         context + "\nNODE: " + JSON.stringify(node) + "\nLESSON: " + JSON.stringify(run.pending) + "\nTEXTBOOK EXCERPT:\n" + chunks[node.sourceIndex];
-      const {data,routing} = await ask("review",prompt,node.objective,validateReview);
+      const {data,routing} = await ask("chapter_review",prompt,node.objective,validateReview);
       if (!data.approved) {
         const repairs = run.repairs+1;
         await finish({...routing,repairs,review_issues:data.issues,pending:null,stage:"draft",

@@ -22,7 +22,7 @@
           <h2>New chapter draft</h2>
           <label for="cc-model">Model</label><div class="cc-inline"><select id="cc-model"><option value="auto">Auto</option></select>
             <button type="button" id="cc-refresh">Refresh</button></div>
-          <p id="cc-model-help" class="mut small">Checking Crew Control’s model catalogue…</p>
+          <p id="cc-model-help" class="mut small">Checking AIMERS’ model catalogue…</p>
           <label for="cc-source">Textbook source</label><select id="cc-source"></select><div id="cc-source-fields"></div>
           <label for="cc-instructions">Chapter instructions <span class="mut">(optional)</span></label>
           <textarea id="cc-instructions" rows="5" maxlength="4000" placeholder="For example, use worked examples, emphasize common mistakes, and add a simulation where it fits."></textarea>
@@ -60,11 +60,11 @@
       const result = await call("chapter_models");
       if (closed || !page.isConnected) return;
       model.innerHTML = '<option value="auto">Auto · match capability to each batch</option>' + result.models.map(entry =>
-        `<option value="${esc(entry.id)}">${esc(entry.id)} · Level ${entry.level}</option>`).join("");
+        `<option value="${esc(entry.id)}">${esc(entry.label)} · Level ${entry.level}</option>`).join("");
       if ([...model.options].some(option => option.value === previous)) model.value = previous;
       ready = result.models.length > 0;
       get("#cc-model-help").textContent = ready ? "A selected model stays fixed until you change it on resume." :
-        result.detail || "No approved models are available from the shared Crew Control gateway.";
+        "Configure an approved chapter model in Settings → Intelligence Centre.";
       updateButtons();
     }
     function paintSource() {

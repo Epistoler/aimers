@@ -18,7 +18,7 @@ export function eligibleName(family,model){
  family==="groq"?true:false);
 }
 export function estimate(kind,prompt,meta={}){
- const defaults={doubt:32,magic:52,exam:46,mark:48,generate:48,verify:68,revision:67,author:86,plan:82,review:76,test:15};
+ const defaults={doubt:32,magic:52,exam:46,mark:48,generate:48,verify:68,revision:67,author:86,plan:82,review:76,chapter_lesson:86,chapter_plan:82,chapter_review:76,test:15};
  // Inspect the actual user request, never the giant appended tool contract.
  const q=String(meta.request??"").slice(0,4000), lower=q.toLowerCase();
  let raw=defaults[kind]??50;
@@ -34,14 +34,14 @@ export function estimate(kind,prompt,meta={}){
  const discount=Math.round(Math.min(24,raw*.30*coverage));
  if(discount)reasons.push("relevant context -"+discount);
  const tool=meta.solved===true?12:0;if(tool)reasons.push("verified deterministic solution -12");
- const floor={author:60,plan:60,review:50,revision:40,verify:42,mark:30,generate:30,magic:25,exam:25}[kind]??10;
+ const floor={author:60,plan:60,review:50,chapter_lesson:60,chapter_plan:60,chapter_review:50,revision:40,verify:42,mark:30,generate:30,magic:25,exam:25}[kind]??10;
  const score=clamp(Math.round(Math.max(floor,raw-discount-tool)),0,100);
  const level=score<=25?1:score<=50?2:score<=75?3:4;
  // Bound the reservation by bytes, a conservative upper estimate for common text tokenizers,
  // including extra framing overhead. Output is actually capped in the API request.
  const input=new TextEncoder().encode(String(prompt)).length+256;
- const output={author:8192,plan:8192,revision:4096,review:4096,generate:4096,magic:2400,exam:2200,doubt:1600,verify:1600,mark:700,test:32}[kind]??2048;
- const structured=meta.structured===true||["mark","generate","verify","revision","author","plan","review"].includes(kind);
+ const output={author:8192,plan:8192,revision:4096,review:4096,chapter_lesson:4096,chapter_plan:3072,chapter_review:1024,generate:4096,magic:2400,exam:2200,doubt:1600,verify:1600,mark:700,test:32}[kind]??2048;
+ const structured=meta.structured===true||["mark","generate","verify","revision","author","plan","review","chapter_lesson","chapter_plan","chapter_review"].includes(kind);
  return {kind,score,level,input,output,structured,reasons};
 }
 export function rank(models,pools,usage,task,opts={}){
@@ -52,7 +52,7 @@ export function rank(models,pools,usage,task,opts={}){
   let reason="";
   if(!m.approved||!pool?.approved||!m.active||!m.secret||!eligibleName(m.family,m.model))reason="not approved/connected";
   else if(opts.student&&!(m.student_allowed&&pool.student_allowed))reason="student eligibility not approved";
-  else if(opts.only&&m.id!==opts.only)reason="not selected for test";
+  else if(opts.only&&m.id!==opts.only)reason="another model was selected";
   else if(task.structured&&!m.structured)reason="structured output not qualified";
   else if(task.input+out>m.context_tokens||out<task.output)reason="context/output too small";
   else if(m.level<task.level)reason="below required level";
@@ -85,7 +85,7 @@ function safeJSON(raw){
 }
 export function validate(kind,text,meta={}){
  if(typeof text!=="string"||!text.trim()||text.length>200000)throw Error("empty or oversized output");
- if(!meta.structured&&!["mark","generate","verify","revision","author","plan","review"].includes(kind))return text;
+ if(!meta.structured&&!["mark","generate","verify","revision","author","plan","review","chapter_lesson","chapter_plan","chapter_review"].includes(kind))return text;
  const v=safeJSON(text),E=globalThis.AimersLessonEngine,C=globalThis.AimersChatContract;
  if(kind==="mark"&&(!Number.isInteger(v?.marks)||v.marks<0||v.marks>number(meta.marks,5)||typeof v.right!=="string"||typeof v.missing!=="string"||typeof v.confidence!=="number"||v.confidence<0||v.confidence>1))throw Error("invalid marks structure");
  if(kind==="generate"&&(!Array.isArray(v)||!v.length||!v.every(q=>q&&typeof q.q==="string"&&typeof q.type==="string")))throw Error("invalid questions");

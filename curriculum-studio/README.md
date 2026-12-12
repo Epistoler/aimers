@@ -1,7 +1,7 @@
 # Chapter creation
 
 Open **Lessons → Subject → Chapter** in teacher mode. Pick Auto or one approved
-Crew Control alias, choose the linked textbook or paste the source, optionally add
+AIMERS model, choose the linked textbook or paste the source, optionally add
 chapter instructions, and select **Create chapter**. A database schedule starts the
 run and checkpoints each source section, lesson draft and review. It continues
 after the browser closes. In-flight requests finish when you pause. Resume with
@@ -14,43 +14,26 @@ the entire extracted chapter, in source order, with quoted anchors for each
 node. Automated review can flag issues or request a rewrite and is followed by
 teacher review before publication.
 
-## Shared Crew Control gateway
+## AIMERS Intelligence Centre
 
-The chapter worker talks to the same native LiteLLM deployment Crew Control uses,
-via `GET /v1/models` and `POST /v1/chat/completions`. Crew Control and AIMERS must
-point at one shared HTTPS deployment for shared quotas. The default Crew Control
-desktop proxy is reachable only on its host. When using a hosted instance, set
-`CC_GATEWAY_EXTERNAL=1` and the external gateway settings in Crew Control.
-Give AIMERS its own model-scoped virtual key on the same deployment. Provider
-keys (including a teacher-only Gemini connection) stay in LiteLLM. Keep teacher
-authoring aliases out of student-access keys. Configure provider/project ceilings,
-free allowances and any allowed fallback centrally in LiteLLM. Approve only
-explicit free authoring aliases unless the owner chooses to permit paid use.
-Reuse aliases/pools and provider accounts deliberately so both apps draw from
-the same quotas.
+The chapter worker uses the AIMERS gateway. Configure a provider connection and
+approve the provider pool and model in **Settings → Intelligence Centre**. The
+chapter picker lists approved, connected models supporting structured output,
+level 3 or 4, and at least 4,096 output tokens. Auto can also use eligible
+models with smaller output limits for smaller requests. Actual eligibility is evaluated for
+each batch, including its input context size and output requirements.
 
-Set these in the Supabase Edge Function secrets configuration:
+Auto ranks eligible models by measured quality, capability fit, available
+quota, reliability and speed. It reserves quota atomically before inference,
+skips exhausted or cooling-down models, and makes at most three eligible
+attempts. A pinned model gets at most one attempt per batch pass. The model
+and pool retain their free-only settings. Chapter requests run in the teacher
+workflow, and student eligibility continues to be controlled independently.
+Use **Intelligence Centre** to see usage and routing decisions.
 
-- `AIMERS_CREW_LITELLM_URL` — authenticated HTTPS base ending in `/v1`.
-- `AIMERS_CREW_LITELLM_KEY` — AIMERS' scoped virtual key.
-- `AIMERS_CREW_LITELLM_MODELS` — JSON mapping exact alias to its verified level
-  (1–4), context window and maximum output, both in tokens. For example,
-  `{"authoring-small":{"level":3,"context":32768,"output":4096},"authoring-strong":{"level":4,"context":65536,"output":8192}}`.
-  Aliases must also be advertised to the key by `/models`. Use fully
-  configured aliases whose models and data policies are approved for teacher content.
-
-Auto selects the smallest tier capable of the residual task, after accounting
-for source context and enough output capacity. It tries up to three eligible
-aliases on gateway or structured-output failure. A pinned alias remains pinned
-and must meet the same minimum requirements. LiteLLM owns actual provider
-availability, shared quota enforcement and usage logs. The chapter runs show the
-latest successful alias and difficulty level.
-
-Deploy `edge/index.ts` with `chapter-run.js`, `crew-proxy.js`, `lesson.ts`,
+Deploy `edge/index.ts` with `chapter-run.js`, `lesson.ts`,
 `ai-gateway/gateway.js` renamed to `gateway.js`, and
 `lesson-engine/{subject-tools,engine,catalog,chat-contract}.js`. Keep JWT
-verification enabled. Apply `chapter-creation.sql`, then configure the private
-scheduler row with the function URL and the project's legacy public anon JWT.
-The DB generates and retains its own worker credential. The gateway secrets are
-independent of the cron credential. Existing tutor and per-lesson authoring
-continue to use the AIMERS gateway.
+verification enabled. Apply `chapter-creation.sql` on new installations, then
+configure the private scheduler row with the function URL and the project's
+legacy public anon JWT. The database generates the worker credential.
