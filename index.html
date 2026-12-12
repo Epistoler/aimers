@@ -100,6 +100,21 @@ svg .b-s{fill:var(--teal)}svg .b-d{fill:var(--sun)}svg .b-r{fill:var(--bad)}svg 
 .boot-skeleton{display:grid;grid-template-columns:150px 1fr;gap:18px;margin-top:44px;opacity:.72}.boot-skeleton aside,.boot-skeleton article{border:1px solid #243650;background:#101e33;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px}.boot-skeleton b,.boot-skeleton article div i{display:block;height:11px;border-radius:8px;background:linear-gradient(90deg,#1c304b,#29415f,#1c304b);background-size:200% 100%;animation:boot-shimmer 1.5s linear infinite}.boot-skeleton aside b{width:80%}.boot-skeleton article b:first-child{width:45%;height:17px}.boot-skeleton article b:nth-child(2){width:75%}.boot-skeleton article b:nth-child(3){width:60%}.boot-skeleton article div{display:flex;gap:12px;margin-top:10px}.boot-skeleton article div i{height:76px;flex:1}.boot-foot{font-size:12px;color:#7188a5;text-align:center}
 @keyframes boot-progress{from{transform:translateX(-35%)}to{transform:translateX(165%)}}@keyframes boot-shimmer{to{background-position:-200% 0}}
 @media(max-width:520px){.boot-screen{padding:24px 18px}.boot-skeleton{grid-template-columns:1fr 2fr;gap:10px}.boot-skeleton aside,.boot-skeleton article{padding:12px}.boot-skeleton article div i{height:54px}}
+/* The presentation and tutor share a layout. The iframe stays mounted as the tutor opens. */
+.lesson-stage .stage-workspace{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0}
+.lesson-stage.immersive .stage-workspace{flex:1}
+.lesson-stage .stage-workspace:has(.stage-tutor:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(340px,36vw,510px)}
+.lesson-stage .stage-workspace>#lf{display:block;width:100%;min-width:0}
+.lesson-stage.immersive .stage-workspace>#lf{height:100%}
+.lesson-stage .stage-tutor{min-height:0;min-width:0;border-left:1px solid var(--line)}
+.lesson-stage:not(.immersive) .stage-tutor{height:clamp(440px,69dvh,920px)}
+body:has(.lesson-stage.immersive) #aimers-global-ai{display:none}
+.player.immersive.lesson-stage .stage-header{padding-right:12px}
+@media(max-width:820px){
+ .lesson-stage .stage-workspace:has(.stage-tutor:not([hidden])){grid-template-columns:minmax(0,1fr)}
+ .lesson-stage.immersive .stage-workspace:has(.stage-tutor:not([hidden])){grid-template-rows:minmax(0,2fr) minmax(0,3fr)}
+ .lesson-stage .stage-tutor{border-left:0;border-top:1px solid var(--line)}
+}
 </style>
 <link rel="stylesheet" href="./curriculum-studio/chapter-creator.css">
 </head>
@@ -138,7 +153,7 @@ window.addEventListener("error", function(e) {
 <script src="./lesson-engine/authoring.js"></script>
 <script src="./curriculum-studio/chapter-creator.js"></script>
 <script src="./lesson-engine/chat-contract.js"></script>
-<script src="./ai-chat/panel.js"></script>
+<script src="./ai-chat/panel.js?v=slide-sidebar"></script>
 <script type="module">
 let createClient;
 try {
@@ -208,8 +223,8 @@ function dialog(html, onMount) {
     const d = document.createElement("dialog"); d.innerHTML = html; document.body.append(d);
     const done = (v) => { if (d.open) d.close(); d.remove(); res(v); };
     d.addEventListener("cancel", () => done(null)); d.addEventListener("close", () => { d.remove(); res(null); });
-    d.addEventListener("click", (e) => { const a = e.target.closest("[data-act]"); if (a) done(a.dataset.act === "ok" ? (onMount && onMount.read ? onMount.read(d) : true) : null); });
-    d.showModal(); const f = d.querySelector("input,textarea,select"); if (f) f.focus();
+    d.addEventListener("click", (e) => { const a = e.target.closest("[data-act]"); if (!a) return; if (a.dataset.act === "ok" && onMount?.validate && !onMount.validate(d)) return; done(a.dataset.act === "ok" ? (onMount?.read ? onMount.read(d) : true) : null); });
+    onMount?.init?.(d); d.showModal(); const f = d.querySelector("input,textarea,select"); if (f) f.focus();
   });
 }
 const confirmBox = (msg, yes = "Yes") => dialog(`<h3>${esc(msg)}</h3><div class="row" style="margin-top:14px"><button class="pri" data-act="ok">${esc(yes)}</button><button data-act="no">Cancel</button></div>`);
@@ -709,10 +724,11 @@ async function player(chId, partId) {
   const declarative=engine?engine.extract(part.html):null;
   const generated = !!declarative || part.checks?.generated === true;
   const startAt = !generated && old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
-  const v = view(`<div class="player immersive"><div class="stage-header"><a class="btn" href="#/learn/${chId}">← Back</a><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span><button id="stage-mode" title="Toggle full screen">Window</button></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
-   <iframe id="lf" title="${esc(part.title)}"></iframe>
-   <div class="stage-actions"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button><button id="slide-magic">✦ Magic</button><button id="stage-exam">Exam mode</button><button id="close-practice" hidden>Close practice</button></div><div id="pn"></div></div>`);
+  const v = view(`<div class="player immersive lesson-stage"><div class="stage-header"><a class="btn" href="#/learn/${chId}">← Back</a><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span><button id="stage-mode" title="Toggle full screen">Window</button></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
+   <div class="stage-workspace"><iframe id="lf" title="${esc(part.title)}"></iframe><div class="stage-tutor" hidden></div></div>
+   <div class="stage-actions"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd" aria-controls="aimers-chat-host" aria-expanded="false">Ask AI</button><button id="slide-magic">✦ Magic</button><button id="stage-exam">Exam mode</button><button id="close-practice" hidden>Close practice</button></div><div id="pn"></div></div>`);
   const f = $("#lf"); f.setAttribute("sandbox", declarative ? "allow-scripts" : FRAME.sandbox); f.srcdoc = injectBridge(declarative ? engine.compile(declarative) : part.html); if (!total) $("#bp").hidden = true;
+  window.AimersChatPanel.setDock(v.querySelector(".stage-tutor"),v.querySelector("#bd"));
   let tab = ""; window.AimersChatPanel.setContext({part_id:partId,slide_no:cur,label:part.title+" · slide "+cur});
   async function save(final) {
     secs += Math.round((Date.now() - t0) / 1000); t0 = Date.now();
@@ -1928,15 +1944,50 @@ async function gwModelForm(g,m,connection,model,context){
  const select='<label>Connection<select data-gw="connection_id" '+(m?'disabled':'')+'>'+g.connections.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x.connection_id?'selected':'')+'>'+esc(p.name)+'</option>').join("")+'</select></label>';
  return dialog('<h3>'+(m?"Configure":"Register")+" model"+'</h3><div style="max-height:66vh;overflow:auto">'+select+'<label>Exact model identifier<input data-gw="model" value="'+esc(x.model)+'" '+(m?'readonly':'')+'></label>'+gwNumber("level","Provisional intelligence level (1–4)",x.level)+gwNumber("context_tokens","Context window tokens",x.context_tokens)+gwNumber("output_tokens","Maximum output tokens",x.output_tokens)+gwNumber("rpm","Requests/minute",x.rpm)+gwNumber("rpd","Requests/day",x.rpd)+gwNumber("tpm","Combined tokens/minute",x.tpm)+gwNumber("tpd","Combined tokens/day",x.tpd)+gwNumber("neuron_input","Cloudflare neurons per million input tokens (0 for others)",x.neuron_input,"0.01")+gwNumber("neuron_output","Cloudflare neurons per million output tokens (0 for others)",x.neuron_output,"0.01")+gwCheck("structured","Qualified for structured JSON / interactive tool output",x.structured)+gwCheck("approved","I verified exact model is available on my free plan, and these caps/context are accurate",x.approved)+gwCheck("student_allowed","I verified this specific model is eligible for student data, privacy and age requirements",x.student_allowed)+'<p class="mut small">All new approvals are explicit. OpenRouter requires an exact :free model. Cloudflare requires current neuron rates. Estimates are not official provider quotas.</p></div><div class="row"><button class="pri" data-act="ok">Save model</button><button data-act="no">Cancel</button></div>',{read:d=>gwRead(d)});
 }
+const providerBases = {groq:"https://api.groq.com/openai/v1",openrouter:"https://openrouter.ai/api/v1"};
+const cloudflareBase = account => "https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/v1";
 async function provForm(p) {
-  const html = `<h3>${p ? "Edit" : "Add"} an AI</h3><div style="max-height:64vh;overflow:auto"><label>Name<input id="pn" value="${esc(p ? p.name : "")}" placeholder="Groq / OpenRouter / Cloudflare"></label>
-   <label>Type<select id="pk">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${p && p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-   <label>Model name<input id="pm" value="${esc(p ? p.model : "")}" placeholder="Optional default model"></label><p class="mut small" style="margin-top:-8px">The connection is shared across registered models. Discover models from Intelligence Centre.</p>
-   <label>Web address (OpenAI-compatible only, e.g. https://api.openai.com/v1; for Vertex, the location such as us-central1)<input id="pb" value="${esc(p && p.base ? p.base : "")}"></label>
-   <label>API key${p ? " (leave empty to keep the saved one)" : ""}<textarea id="ps" style="min-height:70px" autocomplete="off" placeholder="${p ? "••••" : "Paste the key. For Vertex, the service-account JSON."}"></textarea></label>
-   <label>Strength<select id="pl">${[1, 2, 3].map((l) => `<option value="${l}" ${(p ? p.level : 2) === l ? "selected" : ""}>${l} · ${LEVEL[l]}</option>`).join("")}</select></label><label>Note<input id="po" value="${esc(p && p.note ? p.note : "")}"></label></div>
-   <div class="row" style="margin-top:10px"><button class="pri" data-act="ok">Save</button><button data-act="no">Cancel</button></div>`;
-  return dialog(html, { read: (d) => ({ name: d.querySelector("#pn").value.trim(), kind: d.querySelector("#pk").value, model: d.querySelector("#pm").value.trim(), base: d.querySelector("#pb").value.trim() || null, secret: d.querySelector("#ps").value.trim(), level: +d.querySelector("#pl").value, note: d.querySelector("#po").value.trim() || null }) });
+  const base = String(p?.base||"").replace(/\/$/,"");
+  const cf = base.match(/^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/([a-f0-9]{32})\/ai\/v1$/);
+  const oldFamily = cf ? "cloudflare" : Object.keys(providerBases).find(family => providerBases[family] === base);
+  const choices = [["groq","Groq"],["openrouter","OpenRouter"],["cloudflare","Cloudflare Workers AI"]];
+  const selected = oldFamily || (p ? "existing" : "openrouter");
+  const html = `<h3>${p ? "Edit provider connection" : "Connect a provider"}</h3>
+    <p class="mut small">Use a key from your provider account. AIMERS sends requests directly to that provider and tracks its own budget.</p>
+    <label for="pk">Provider</label><select id="pk">${choices.map(([id,label]) => `<option value="${id}" ${id===selected?"selected":""}>${label}</option>`).join("")}${selected==="existing"?'<option value="existing" selected>Existing connection</option>':""}</select>
+    <label for="pn">Connection name</label><input id="pn" value="${esc(p?.name || "")}" placeholder="For example, OpenRouter for AIMERS">
+    <label for="cf" id="cf-label">Cloudflare account ID</label><input id="cf" value="${esc(cf?.[1]||"")}" maxlength="32" autocomplete="off">
+    <label for="ps">API key${p ? " (optional when unchanged)" : ""}</label><input id="ps" type="password" autocomplete="new-password" spellcheck="false">
+    <p class="mut small">After saving, discover and approve specific models and configure the provider pool in Intelligence Centre.</p>
+    <div id="provider-error" class="err" role="alert" hidden></div>
+    <div class="row"><button class="pri" data-act="ok">Save connection</button><button data-act="no">Cancel</button></div>`;
+  return dialog(html,{
+    init:d=>{
+      const kind=d.querySelector("#pk"),account=d.querySelector("#cf"),label=d.querySelector("#cf-label");
+      const sync=()=>{const show=kind.value==="cloudflare";account.hidden=!show;label.hidden=!show;};
+      kind.addEventListener("change",sync);sync();
+    },
+    validate:d=>{
+      const family=d.querySelector("#pk").value;
+      const account=d.querySelector("#cf").value.trim().toLowerCase();
+      const secret=d.querySelector("#ps").value.trim();
+      const endpoint=family==="cloudflare"?cloudflareBase(account):providerBases[family];
+      const error=d.querySelector("#provider-error");
+      error.textContent=family==="cloudflare"&&!/^[a-f0-9]{32}$/.test(account)?"Enter your 32-character Cloudflare account ID.":
+        p&&family!=="existing"&&(family!==oldFamily||endpoint!==base)?"Add a separate connection for a different provider or account.":
+        !p&&!secret?"Enter your provider API key.":"";
+      error.hidden=!error.textContent;
+      return error.hidden;
+    },
+    read:d=>{
+      const family=d.querySelector("#pk").value;
+      const account=d.querySelector("#cf").value.trim().toLowerCase();
+      const secret=d.querySelector("#ps").value.trim();
+      const endpoint=family==="cloudflare"?cloudflareBase(account):family==="existing"?p?.base:providerBases[family];
+      return {name:d.querySelector("#pn").value.trim()||p?.name||choices.find(x=>x[0]===family)?.[1],
+        kind:family==="existing"?p.kind:"openai",base:endpoint,secret,level:p?.level||2,model:p?.model||"connection",note:p?.note||null};
+    }
+  });
 }
 // ---------- limits and usage ----------
 function limits(D) {
@@ -2134,7 +2185,7 @@ if (isTeacher()) { lessons.register(); questions.register(); practiceLibrary.reg
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();
 const render = async () => { const p = here(); if (isTeacher() && !S.studentMode && /^\/(home|learn|practice|mytests|progress)(\/|$)/.test(p)) return go("/today"); if (isTeacher() && S.studentMode && /^\/(today|lessons|questions|practice-library|tests|calendar|tracker|doubts|students|settings)(\/|$)/.test(p)) return go("/home"); markNav(); await runRoute(() => soon("Not found", "That page does not exist. Use the menu.")); document.title = "Aimers"; $("#view").focus({ preventScroll: true }); };
-  const renderTracked = async () => { window.AimersChatPanel.setWorkspace(null); const section=here().split("/")[1],pageNames={home:"Dashboard",learn:"Lessons",practice:"Practice",mytests:"Tests",progress:"My progress",activity:"My activity",board:"Leaderboard",today:"Teacher dashboard",lessons:"Lesson management",questions:"Question library",settings:"Settings"}; window.AimersChatPanel.setContext(pageNames[section]?{page:section,label:pageNames[section]}:null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
+  const renderTracked = async () => { window.AimersChatPanel.setDock(null); window.AimersChatPanel.setWorkspace(null); const section=here().split("/")[1],pageNames={home:"Dashboard",learn:"Lessons",practice:"Practice",mytests:"Tests",progress:"My progress",activity:"My activity",board:"Leaderboard",today:"Teacher dashboard",lessons:"Lesson management",questions:"Question library",settings:"Settings"}; window.AimersChatPanel.setContext(pageNames[section]?{page:section,label:pageNames[section]}:null); if (!isTeacher()) activity("page_opened", { metadata: { page: location.hash.slice(2).split("?")[0] || "home" } }); await render(); };
   addEventListener("hashchange", renderTracked); renderTracked();
 }
 boot().then(() => clearTimeout(window.__aimersWatchdog)).catch((e) => { clearTimeout(window.__aimersWatchdog); console.error(e); fatal("Aimers could not start: " + (e.message || e)); });
