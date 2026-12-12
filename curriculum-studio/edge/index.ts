@@ -6,6 +6,7 @@ import "./engine.js";
 import "./catalog.js";
 import "./chat-contract.js";
 import * as Gateway from "./gateway.js";
+import {chapterAction,chapterWorker} from "./chapter-run.js";
 const env=(k:string)=>Deno.env.get(k)||"";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const out=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -143,10 +144,15 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out({error:"POST required."},405);
  try{
+  const body=await req.json();
+  const sv=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+  if(body?.action==="chapter_worker")return out(await chapterWorker(sv,req.headers.get("X-Aimers-Worker"),env));
   const uc=createClient(env("SUPABASE_URL"),env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:req.headers.get("Authorization")||""}},auth:{persistSession:false}});
   const {data:{user}}=await uc.auth.getUser();if(!user)fail("Sign in again.",401);
   if(need(await uc.rpc("is_teacher"))!==true)fail("Teacher access required.",403);
-  const sv=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
-  return out(await handle(sv,user,await req.json()));
+  if(["chapter_status","chapter_models","chapter_create","chapter_run_control"].includes(body?.action)){
+   return out(await chapterAction(sv,user,body,env,(input:any)=>handle(sv,user,input),digest));
+  }
+  return out(await handle(sv,user,body));
  }catch(e:any){return out({error:String(e.message||e).slice(0,1600)},e.status||500)}
 });
