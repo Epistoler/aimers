@@ -39,7 +39,8 @@ Object.assign(templates,{
  process_flow:{type:"process_flow",label:"Water cycle",steps:[{title:"Evaporation",detail:"Liquid water changes to vapour."},{title:"Condensation",detail:"Water vapour cools and forms droplets."},{title:"Precipitation",detail:"Water falls from clouds."}],required:true},
  table:{type:"table",label:"Compare physical and chemical changes",headers:["Property","Physical","Chemical"],rows:[["New substance","Usually none","New substances form"],["Example","Melting ice","Rusting iron"]]},
  character:{type:"character",preset:"gandhi",role:"Historical figure",style:"enhanced",x:300,y:250,scale:1.25,animation:"walk"},
- character_scene:{type:"character_scene",label:"Classroom discussion",background:"classroom",characters:[{preset:"teacher",name:"Teacher",pose:"pointing",x:175,y:250,animation:"point"},{name:"Student",style:"stick",pose:"raising_hand",props:["book"],x:410,y:250,animation:"raise_hand"}],caption:"A teacher invites a student to explain an observation.",required:true}
+ character_scene:{type:"character_scene",label:"Classroom discussion",background:"classroom",characters:[{preset:"teacher",name:"Teacher",pose:"pointing",x:175,y:250,animation:"point"},{name:"Student",style:"stick",pose:"raising_hand",props:["book"],x:410,y:250,animation:"raise_hand"}],caption:"A teacher invites a student to explain an observation.",required:true},
+ viewport_3d:{type:"viewport_3d",label:"Explore 3D Trigonometry",mode:"trig_helix",angle:45,depth:1,required:true}
 });
 Object.assign(descriptions,{
  math_block:"Structured maths without LaTeX execution. lines:[{tokens:[string or nested token],note?}]. Token kinds fraction:{top:[],bottom:[]}, power/subscript:{base:[],exponent:[]}, root:{value:[]}. Combine literal Unicode operators with structured tokens. No arbitrary TeX, HTML or JS.",
@@ -51,7 +52,8 @@ Object.assign(descriptions,{
  process_flow:"Ordered steps with title/detail; progressive reveal, optional required. Combine with order/choice for scored understanding.",
  table:"headers: 1–6 text strings; rows: 1–15 arrays of same-length text strings. Read-only comparison tool.",
  character:"Reusable stylised vector character, not a portrait. preset optional or custom name required. Presets: "+Object.keys(root.AimersSubjectTools.presets).join(", ")+". style stick/enhanced; role label; outfit "+root.AimersSubjectTools.outfits.join(", ")+"; pose "+root.AimersSubjectTools.poses.join(", ")+"; props up to 3 from "+root.AimersSubjectTools.props.join(", ")+"; hair bald/short/long/bun; beard none/short/long; headwear none/crown/turban/cap/bicorne; accessories glasses/round_glasses; expression calm/happy/serious/surprised; facing left/right; skin_tone/clothing_color hex colors; x:0–600 y:0–340 scale:0.25–2; showLabel boolean; animation none/walk/point/raise_hand/pulse/fade_in. Historical presets are stylised approximations; verify context and appearance.",
- character_scene:"Compose 1–12 characters using character properties with background plain/classroom/court/laboratory/city_gate/field/street. Optional caption, required only when an animation is present. Existing scene tool also accepts characters:[character properties] to overlay figures on custom SVG shapes."
+ character_scene:"Compose 1–12 characters using character properties with background plain/classroom/court/laboratory/city_gate/field/street. Optional caption, required only when an animation is present. Existing scene tool also accepts characters:[character properties] to overlay figures on custom SVG shapes.",
+ viewport_3d:"Interactive zero-CDN 3D perspective Canvas component with orbit drag and parameter sliders. mode: trig_helix | surface | solid | molecule, angle: 5–85, depth: 0–2."
 });
 descriptions.scene+=" Optional characters:[character properties] to place reusable vector figures inside a scene; their preset animations can be triggered by scene controls.";
 

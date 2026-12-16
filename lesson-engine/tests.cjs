@@ -33,7 +33,7 @@ test("AI contract covers every component",()=>{const p=C.prompt("source sample")
 
 const A=globalThis.AimersSubjectTools;
 const approx=(a,b)=>assert(Math.abs(a-b)<1e-8,a+" != "+b);
-test("19 tools and named historical presets",()=>{same(E.TYPES.length,19);assert(["gandhi","newton","curie","napoleon","ashoka","akbar","lakshmibai","kalam"].every(p=>A.presets[p]))});
+test("20 tools and named historical presets",()=>{same(E.TYPES.length,20);assert(["gandhi","newton","curie","napoleon","ashoka","akbar","lakshmibai","kalam"].every(p=>A.presets[p]))});
 test("series resistance and drops",()=>{const r=A.circuitValues("series",12,[2,4]);same([r.equivalent,r.current],[6,2]);same(r.drops,[4,8])});
 test("parallel branch currents and drops",()=>{const r=A.circuitValues("parallel",12,[6,6]);same([r.equivalent,r.current],[3,4]);same(r.branches,[2,2]);same(r.drops,[12,12])});
 test("open switch stops current",()=>{const r=A.circuitValues("parallel",12,[6,6],false);same(r.current,0);same(r.branches,[0,0])});
@@ -85,5 +85,6 @@ test("teacher can ask a question without an edit proposal",()=>{const r=Chat.par
 test("Magic prompt requires invisible complete 5E cycle",()=>{for(const word of ["engage","explore","explain","elaborate","evaluate"])assert(Chat.magicRules.includes(word));assert(Chat.magicRules.includes("without displaying 5E labels"))});
 test("Exam prompt preserves depth targets without invented points",()=>{for(const s of ["2 marks","4 distinct","3 marks","6;","5 marks","12 substantial","not official CBSE","do not invent"])assert(Chat.examRules.includes(s),s)});
 test("teacher prompt uses full tool contract and bounded operation vocabulary",()=>{const p=Chat.revisionPrompt({selectedSlide:2,selectedComponent:0,lesson:demo()});assert(p.includes("replace_component"));assert(p.includes("move_slide"));assert(p.includes("selectedSlide"));for(const k of E.TYPES)assert(p.includes(k+":"))});
+test("viewport_3d validates bounds and compiles safely into offline lesson HTML",()=>{same(E.validateWidget({type:"viewport_3d",mode:"trig_helix",angle:60,depth:1}),[]);assert(E.validateWidget({type:"viewport_3d",mode:"trig_helix",angle:180}).length>0);const h=E.compileWidget({type:"viewport_3d",mode:"trig_helix",angle:45,depth:1});assert(h.includes("Interactive 3D"));for(const s of h.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(s[1]);});
 
 console.log(passed+" tests passed.");
