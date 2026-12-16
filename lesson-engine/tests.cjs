@@ -46,7 +46,7 @@ test("reject impossible gating on read-only components",()=>{for(const type of [
 test("geographic map validates coordinate bounds",()=>{const m={type:"map",projection:"geographic",bounds:[70,10,90,30],source:"Teacher supplied sample coordinates",outlines:[{points:[[75,15],[85,15],[80,25]]}],markers:[{name:"A",x:80,y:20}]};same(A.validate(m),[]);m.markers[0].x=100;assert(A.validate(m).length>0)});
 test("historical presets and custom stick figures can share scene",()=>{const d=demo();d.slides[1].components[0].characters=[{preset:"gandhi",animation:"walk"},{name:"Student",style:"stick",pose:"reading",props:["book"]}];same(E.validate(d),[]);same(E.extract(E.compile(d)),d)});
 test("character attributes reject unsafe values",()=>{const d=demo();d.slides[1].components[0].characters=[{name:"Bad",clothing_color:"url(https://evil.example)"}];reject(d)});
-test("all new tools compile and roundtrip in one lesson",()=>{const d=demo();d.slides[2].components.push(...A.types.map(k=>C.copy(C.templates[k])));same(E.validate(d),[]);const html=E.compile(d);same(E.extract(html),d);new Function([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1])});
+test("all new tools compile and roundtrip in one lesson",()=>{const d=demo();d.slides[2].components.push(...A.types.slice(0,10).map(k=>C.copy(C.templates[k])));d.slides[1].components.push(...A.types.slice(10).map(k=>C.copy(C.templates[k])));same(E.validate(d),[]);const html=E.compile(d);same(E.extract(html),d);new Function([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1])});
 test("subject renderer DOM smoke tests and controls",()=>{
  const old=globalThis.document,oldMedia=globalThis.matchMedia;
  class Node{
