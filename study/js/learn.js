@@ -1,7 +1,10 @@
 // Student screens: Home, the lesson library, and the lesson player with "Practice this slide" and "Ask a doubt".
-import { S, esc, need, api, toast, askBox, route, go, $, $$ } from "./core.js";
+import { S, esc, need, api, toast, route, query, $ } from "./core.js";
 import { view } from "./shell.js";
 import { injectBridge, FRAME } from "./lessonlib.js";
+import { doubtAvailability } from "./study-room.js";
+const requestedSlide = () => Math.max(0, Math.floor(Number(query().get("slide")) || 0));
+const seekSlide = (frame, slide) => frame.contentWindow.postMessage({type: "aimers:goto", slide}, "*");
 
 export function register() {
   route(/^\/home$/, home);
@@ -9,6 +12,30 @@ export function register() {
   route(/^\/learn\/subject\/([\w-]+)$/, (m) => library(m[1]));
   route(/^\/learn\/([\w-]+)$/, (m) => chapterParts(m[1]));
   route(/^\/learn\/([\w-]+)\/([\w-]+)$/, (m) => player(m[1], m[2]));
+}
+
+export function registerReadOnlyPreview() {
+  route(/^\/preview\/learn$/, () => library(undefined, true));
+  route(/^\/preview\/learn\/subject\/([\w-]+)$/, match => library(match[1], true));
+  route(/^\/preview\/learn\/([\w-]+)$/, match => chapterParts(match[1], true));
+  route(/^\/preview\/learn\/([\w-]+)\/([\w-]+)$/, async match => {
+    const routeAtStart = location.hash;
+    const part = need(await S.sb.from("parts").select("title,html").eq("id", match[2])
+      .eq("chapter_id", match[1]).eq("status", "published").maybeSingle());
+    if (location.hash !== routeAtStart) return;
+    if (!part) throw Error("Only published lessons are available in preview.");
+    view(`<section class="lesson-shelf">
+      <a class="study-back" href="#/preview/learn/${match[1]}" aria-label="Back to lesson parts">←</a>
+      <p class="study-eyebrow">Read-only student preview</p><h1>${esc(part.title)}</h1>
+      <iframe class="scene-lesson-frame" id="preview-lesson" title="Published lesson"></iframe>
+    </section>`);
+    const frame = $("#preview-lesson");
+    frame.setAttribute("sandbox", FRAME.sandbox);
+    frame.setAttribute("csp", FRAME.csp);
+    const slide = requestedSlide();
+    if (slide > 1) frame.addEventListener("load", () => seekSlide(frame, slide), {once: true});
+    frame.srcdoc = injectBridge(part.html);
+  });
 }
 let stopListening = null; const stop = () => { if (stopListening) { stopListening(); stopListening = null; } };
 const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
@@ -36,53 +63,99 @@ async function home() {
 }
 
 // ---------- library ----------
-async function library(subjectId) {
+async function library(subjectId, preview = false) {
   stop(); view('<p class="mut">Loading…</p>');
+  const routeAtStart = location.hash;
+  const prefix = preview ? "/preview" : "";
   const [subjects, chapters, parts, progress] = (await Promise.all([
     S.sb.from("subjects").select("id,name").order("position"),
     S.sb.from("chapters").select("id,subject_id,number,title").order("number"),
     S.sb.from("parts").select("id,chapter_id").eq("status", "published"),
-    S.sb.from("part_progress").select("part_id,done").eq("user_id", S.user.id),
+    preview ? {data: []} : S.sb.from("part_progress").select("part_id,done").eq("user_id", S.user.id),
   ])).map(need);
+  if (location.hash !== routeAtStart) return;
   const available = new Set(parts.map(part => part.chapter_id));
   const subject = subjects.find(row => row.id === subjectId);
-  const choices = subject ? chapters.filter(chapter => chapter.subject_id === subjectId && available.has(chapter.id)) : subjects;
+  const choices = subject ? chapters.filter(chapter => chapter.subject_id === subjectId) : subjects;
   const done = new Set(progress.filter(part => part.done).map(part => part.part_id));
-  view(`<section class="study-focus" aria-label="Lessons">
-    ${subject ? '<a class="study-back" href="#/learn">← All subjects</a>' : '<p class="study-eyebrow">Lessons</p>'}
+  view(`<section class="study-focus lesson-shelf" aria-label="Lessons">
+    ${subject ? `<a class="study-back" href="#${prefix}/learn" aria-label="All subjects">←</a>` : ""}
+    ${preview ? '<p class="study-eyebrow">Read-only student preview</p>' : ""}
     <h1>${subject ? esc(subject.name) : "Choose a subject"}</h1>
-    <div class="study-options">${choices.map(choice => {
+    <div class="study-options study-shelf">${choices.map(choice => {
       if (!subject) {
         const count = chapters.filter(chapter => chapter.subject_id === choice.id && available.has(chapter.id)).length;
-        return `<a class="study-choice" href="#/learn/subject/${encodeURIComponent(choice.id)}"><strong>${esc(choice.name)}</strong><span>${count ? plural(count, "chapter") : "No published lessons yet"}</span><b aria-hidden="true">↗</b></a>`;
+        return `<a class="study-choice" href="#${prefix}/learn/subject/${encodeURIComponent(choice.id)}"><strong>${esc(choice.name)}</strong><span>${count ? plural(count, "chapter") : "No published lessons yet"}</span><b aria-hidden="true">↗</b></a>`;
       }
       const chapterParts = parts.filter(part => part.chapter_id === choice.id);
       const completed = chapterParts.filter(part => done.has(part.id)).length;
-      return `<a class="study-choice" href="#/learn/${encodeURIComponent(choice.id)}"><strong>${esc(choice.title)}</strong><span>Chapter ${esc(choice.number)} · ${completed} of ${plural(chapterParts.length, "lesson part")} complete</span><b aria-hidden="true">↗</b></a>`;
+      const summary = !chapterParts.length ? "Awaiting publication" : preview ? plural(chapterParts.length, "lesson part") : `${completed} of ${plural(chapterParts.length, "lesson part")} complete`;
+      return `<a class="study-choice" href="#${prefix}/learn/${encodeURIComponent(choice.id)}"><strong>${esc(choice.title)}</strong><span>Chapter ${esc(choice.number)} · ${summary}</span><b aria-hidden="true">↗</b></a>`;
     }).join("")}</div>
     ${choices.length ? "" : '<p class="mut">Your teacher has not published lessons here yet.</p>'}
   </section>`);
 }
-async function chapterParts(id) {
+async function chapterParts(id, preview = false) {
   stop(); view('<p class="mut">Loading…</p>');
-  const ch = need(await S.sb.from("chapters").select("*").eq("id", id).maybeSingle()); if (!ch) throw new Error("Chapter not found.");
-  const parts = need(await S.sb.from("parts").select("id,code,title,position,n_slides,concepts").eq("chapter_id", id).eq("status", "published").order("position")), prog = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id));
-  view(`<p class="small"><a href="#/learn/subject/${encodeURIComponent(ch.subject_id)}">← Back to subject</a></p><h1>${esc(ch.title)}</h1>${parts.length ? parts.map((p) => { const pr = prog.find((r) => r.part_id === p.id), [t, cls] = status(pr, p);
-    return `<div class="card row"><div class="grow"><b>${esc(p.code || "")}</b> ${esc(p.title)}<br><span class="pill ${cls}">${esc(t)}</span>${(p.concepts || []).map((c) => `<span class="pill">${esc(c)}</span>`).join("")}</div><a class="btn ${pr && pr.done ? "" : "pri"}" href="#/learn/${id}/${p.id}">${!pr ? "Start" : pr.done ? "Review" : "Continue"}</a></div>`; }).join("") : '<div class="card empty">No lessons in this chapter yet.</div>'}`);
+  const routeAtStart = location.hash;
+  const prefix = preview ? "/preview" : "";
+  const [chapter, parts, prog, concepts, levels] = (await Promise.all([
+    S.sb.from("chapters").select("title,subject_id").eq("id", id).maybeSingle(),
+    S.sb.from("parts").select("id,title,position,n_slides,slide_texts").eq("chapter_id", id).eq("status", "published").order("position"),
+    preview ? {data: []} : S.sb.from("part_progress").select("part_id,last_slide,done").eq("user_id", S.user.id),
+    S.sb.from("concepts").select("id,name").eq("chapter_id", id).order("position"),
+    preview ? {data: []} : S.sb.from("v_concept_level").select("concept_id,level,pct").eq("user_id", S.user.id),
+  ])).map(need);
+  if (location.hash !== routeAtStart) return;
+  if (!chapter) throw Error("Chapter not found.");
+  const progressByPart = new Map(prog.map(row => [row.part_id, row]));
+  const levelByConcept = new Map(levels.map(row => [row.concept_id, row]));
+  const completed = parts.filter(part => progressByPart.get(part.id)?.done).length;
+  const topics = concepts.map(concept => {
+    const recorded = levelByConcept.get(concept.id);
+    const level = recorded?.pct != null ? esc(recorded.level) + " · " + esc(recorded.pct) + "%" : "No assessment data yet";
+    return "<li>" + esc(concept.name) + (preview ? "" : "<small>" + level + "</small>") + "</li>";
+  }).join("");
+  const lessons = parts.map((part, index) => {
+    const recorded = progressByPart.get(part.id);
+    const slideTexts = Array.isArray(part.slide_texts) ? part.slide_texts : [];
+    const slideCount = Math.max(1, Number(part.n_slides) || slideTexts.length);
+    const link = "#" + prefix + "/learn/" + id + "/" + encodeURIComponent(part.id);
+    const slides = Array.from({length: slideCount}, (_, i) => {
+      const number = i + 1;
+      const title = String(slideTexts[i] || "").trim().split("\n")[0];
+      const name = title && title.length <= 90 ? " · " + esc(title) : "";
+      const lastOpened = recorded?.last_slide === number ? "<small>Last opened</small>" : "";
+      return '<li><a href="' + link + "?slide=" + number + '">Slide ' + number + name + "</a>" + lastOpened + "</li>";
+    }).join("");
+    const completion = preview ? plural(slideCount, "slide") : esc(status(recorded, part)[0]);
+    return "<li><details" + (index === 0 ? " open" : "") + "><summary>" + esc(part.title) +
+      "<small>" + completion + "</small></summary><ul>" + slides + "</ul></details></li>";
+  }).join("");
+  const back = "#" + prefix + "/learn/subject/" + encodeURIComponent(chapter.subject_id);
+  const tally = !preview && parts.length ? '<p class="mut">' + completed + " of " + plural(parts.length, "lesson part") + " complete</p>" : "";
+  const topicBranch = topics ? "<li><details><summary>Topic levels</summary><ul>" + topics + "</ul></details></li>" : "";
+  const lessonBranch = lessons ? "<ul>" + lessons + "</ul>" : '<p class="mut">No published lessons in this chapter yet.</p>';
+  view('<section class="study-focus lesson-shelf"><a class="study-back" href="' + back +
+    '" aria-label="Back to subject">←</a><h1>' + esc(chapter.title) + "</h1>" + tally +
+    '<ul class="chapter-tree">' + topicBranch + "<li>Published lessons" + lessonBranch + "</li></ul></section>");
 }
 
 // ---------- the player ----------
 async function player(chId, partId) {
   stop(); view('<p class="mut">Loading…</p>');
-  const part = need(await S.sb.from("parts").select("*").eq("id", partId).maybeSingle()); if (!part) throw new Error("This lesson is not available.");
+  const routeAtStart = location.hash;
+  const part = need(await S.sb.from("parts").select("*").eq("id", partId).eq("chapter_id", chId).eq("status", "published").maybeSingle()); if (!part) throw new Error("This lesson is not available.");
   const old = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id).eq("part_id", partId).maybeSingle());
-  let cur = 1, total = part.n_slides || 0, resumed = false, done = !!(old && old.done), secs = (old && old.seconds) || 0, t0 = Date.now(), saveT = null, pq = null;
-  const startAt = old && !old.done && old.last_slide > 1 ? old.last_slide : 1;
-  const v = view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
+  if (location.hash !== routeAtStart) return;
+  let cur = 1, total = part.n_slides || 0, resumed = false, done = !!(old && old.done), secs = (old && old.seconds) || 0, t0 = Date.now(), saveT = null;
+  const selectedSlide = requestedSlide();
+  const startAt = selectedSlide || (old && !old.done && old.last_slide > 1 ? old.last_slide : 1);
+  view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
+   <details class="lesson-helper"><summary>AIMERS AI</summary><p>${doubtAvailability}</p></details>
    <iframe id="lf" title="${esc(part.title)}"></iframe>
-   <div class="row" style="margin-top:8px"><button id="bp" class="pri">✏️ Practice this slide</button><button id="bd">💬 Ask a doubt</button></div><div id="pn"></div></div>`);
+   <div class="row" style="margin-top:8px"><a class="flow-action" href="#/practice?chapter=${encodeURIComponent(chId)}&amp;mode=practice" aria-label="Practise this chapter">✎</a></div></div>`);
   const f = $("#lf"); f.setAttribute("sandbox", FRAME.sandbox); f.setAttribute("csp", FRAME.csp); f.srcdoc = injectBridge(part.html);
-  const doubts = []; let tab = "";
   async function save(final) {
     secs += Math.round((Date.now() - t0) / 1000); t0 = Date.now();
     try { need(await S.sb.from("part_progress").upsert({ user_id: S.user.id, part_id: partId, last_slide: cur, done, seconds: secs, updated_at: new Date().toISOString() }, { onConflict: "user_id,part_id" })); } catch (e) { if (final) toast("Your progress could not be saved.", "bad"); }
@@ -91,35 +164,14 @@ async function player(chId, partId) {
     if (e.source !== f.contentWindow || !e.data || typeof e.data.type !== "string") return; const d = e.data;
     if (d.type === "aimers:slide") {
       cur = d.slide; total = d.total || total; $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
-      if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { f.contentWindow.postMessage({ type: "aimers:goto", slide: startAt }, "*"); $("#nt").innerHTML = `<div class="okb small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { f.contentWindow.postMessage({ type: "aimers:goto", slide: 1 }, "*"); $("#nt").innerHTML = ""; }; } }
-      if (cur >= total && total > 0) done = true; clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); if (pq && pq.slide !== cur) { pq = null; if (tab === "p") $("#pn").innerHTML = ""; }
+      if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { seekSlide(f, startAt); if (!selectedSlide) { $("#nt").innerHTML = `<div class="small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { seekSlide(f, 1); $("#nt").innerHTML = ""; }; } } }
+      if (!selectedSlide && cur >= total && total > 0) done = true;
+      clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200);
     } else if (d.type === "aimers:answer") { api("lesson_answer", { part_id: partId, slide_no: d.slide, concept: d.concept, correct: d.correct }).catch(() => {}); }
     else if (d.type === "aimers:done") { done = true; save(true); toast("Lesson finished. Well done!"); }
   };
   addEventListener("message", onMsg); const tick = setInterval(() => save(false), 60000), leave = () => save(false); addEventListener("pagehide", leave);
-  stopListening = () => { removeEventListener("message", onMsg); removeEventListener("pagehide", leave); clearInterval(tick); clearTimeout(saveT); save(false); };
-
-  // Practice this slide: AI questions made from the slide the student is looking at
-  const qCard = (q, k) => { const a = pq.ans[q.id]; return `<div class="card"><b>${k + 1}. ${esc(q.q)}</b>${(q.options || []).map((o, i) => `<button class="opt ${a ? (String(i) === String(a.reveal.answer) ? "g" : i === a.pick ? "x" : "") : ""}" ${a ? "disabled" : ""} data-q="${q.id}" data-i="${i}">${esc(o)}</button>`).join("")}${a ? `<div class="${a.correct ? "okb" : "err"}"><b>${a.correct ? "Correct." : "Not quite."}</b> ${esc(a.reveal.explain || "")}</div><button class="small" data-rp="${q.id}">Report a problem</button>` : ""}</div>`; };
-  function drawPractice() {
-    const got = Object.values(pq.ans).filter((a) => a.correct).length, all = pq.qs.length === Object.keys(pq.ans).length;
-    $("#pn").innerHTML = `<div class="card"><h3>Practice: slide ${pq.slide}</h3>${pq.qs.map(qCard).join("")}${all ? `<p><b>You got ${got} of ${pq.qs.length}.</b></p>` : ""}<button id="pm">New questions</button> <span class="mut small">Made by AI from this slide. If something looks wrong, use Report a problem.</span></div>`;
-  }
-  async function startPractice(fresh) {
-    tab = "p"; $("#pn").innerHTML = `<div class="card"><label for="pc">How many questions?</label><select id="pc" style="width:auto"><option>3</option><option>5</option><option>1</option></select><button class="pri" id="pg">Make questions</button></div>`;
-    $("#pg").onclick = async () => { const n = +$("#pc").value; $("#pn").innerHTML = '<div class="card mut">Writing questions from this slide…</div>'; try { const r = await api("practice_slide", { part_id: partId, slide_no: cur, n, fresh: !!fresh }); pq = { slide: cur, qs: r.questions, ans: {}, n, t: Date.now() }; drawPractice(); } catch (err) { $("#pn").innerHTML = `<div class="err">${esc(err.message)}</div>`; } };
-  }
-  $("#bp").onclick = () => startPractice(false);
-  $("#bd").onclick = () => { tab = "d"; drawDoubt(); };
-  function drawDoubt() {
-    $("#pn").innerHTML = `<div class="card"><h3>Ask a doubt about slide ${cur}</h3><label for="dt">What is confusing you?</label><textarea id="dt" placeholder="Write it in your own words"></textarea><button class="pri" id="ds">Ask</button>
-     ${doubts.map((d) => `<div class="card" style="background:var(--bg)"><b>Slide ${d.slide}: ${esc(d.q)}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(d.a)}</p></div>`).join("")}</div>`;
-    $("#ds").onclick = async () => { const text = $("#dt").value.trim(); if (text.length < 3) return toast("Write your doubt first.", "bad"); $("#ds").disabled = true; try { const r = await api("doubt", { part_id: partId, slide_no: cur, text }); doubts.unshift({ slide: cur, q: text, a: r.text }); drawDoubt(); } catch (err) { toast(err.message, "bad"); $("#ds").disabled = false; } };
-  }
-  v.addEventListener("click", async (e) => {
-    const o = e.target.closest("[data-q]"), r = e.target.closest("[data-rp]");
-    if (o && pq) { const q = pq.qs.find((x) => x.id === o.dataset.q); if (pq.ans[q.id]) return; const pick = +o.dataset.i; try { const res = await api("answer", { question_id: q.id, answer: String(pick), seconds: Math.round((Date.now() - pq.t) / 1000) }); pq.ans[q.id] = { pick, correct: res.correct, reveal: res.reveal }; drawPractice(); } catch (err) { toast(err.message, "bad"); } }
-    else if (e.target.id === "pm") startPractice(true);
-    else if (r) { const why = await askBox("What is wrong with this question?", "Tell your teacher in a few words", { ok: "Send report" }); if (!why) return; try { need(await S.sb.from("question_reports").insert({ user_id: S.user.id, question_id: r.dataset.rp, reason: why })); toast("Thanks. Your teacher will check it."); } catch (err) { toast(err.message, "bad"); } }
-  });
+  const leaveSlide = () => { if (location.hash !== routeAtStart) stop(); };
+  addEventListener("hashchange", leaveSlide);
+  stopListening = () => { removeEventListener("message", onMsg); removeEventListener("pagehide", leave); removeEventListener("hashchange", leaveSlide); clearInterval(tick); clearTimeout(saveT); save(false); };
 }

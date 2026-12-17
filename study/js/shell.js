@@ -3,6 +3,7 @@ import { $, S, esc, diag, isTeacher, toast, dialog } from "./core.js";
 
 const TEACHER_NAV = [
   ["Create and review", [
+    ["/create", "Create a chapter", "Choose a chapter and open Curriculum Studio"],
     ["/command/ask", "Ask AIMERS", "Give guidance and review an AI proposal"],
     ["/lessons", "Lessons", "Open chapters and edit teaching materials"],
     ["/command/production", "Production queue", "Schedule and track content jobs"],
@@ -18,6 +19,7 @@ const TEACHER_NAV = [
     ["/tracker", "Tracker", "Follow performance trends"],
     ["/students", "Students", "Manage students and classes"],
     ["/settings", "Settings", "Manage AIMERS preferences and connections"],
+    ["/preview", "Student preview", "Explore the student room and published lessons"],
   ]],
 ];
 
@@ -25,6 +27,7 @@ const STUDENT_NAV = [
   ["Study", [
     ["/learn", "Subjects and lessons", "Choose a subject and open a lesson"],
     ["/exams", "Exam prep", "Find practice and assigned tests"],
+    ["/help", "Doubt help", "Check student AI availability"],
     ["/atlas", "Curriculum atlas", "Explore how topics fit together"],
   ]],
   ["Your work", [
@@ -51,13 +54,13 @@ function mountStudyShell(groups, home) {
   $("#app").innerHTML = `
     <div class="study-shell" data-role="${home === "/command" ? "teacher" : "student"}">
       <header class="study-header">
-        <a class="study-wordmark" href="#${home}" aria-label="AIMERS study room">AIMERS<span>.</span></a>
-        <button class="study-workspace-link" type="button" data-workspace-open aria-haspopup="dialog">Workspace</button>
+        <a class="study-wordmark" href="#${home}" aria-label="AIMERS study room" title="Return to your room">A<span>.</span></a>
+        <button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">⌘</button>
       </header>
       <main id="view" class="study-view" tabindex="-1"></main>
     </div>
     <dialog id="study-tools" class="study-tools" aria-labelledby="study-tools-title">
-      <div class="study-tools-head"><h2 id="study-tools-title">Workspace</h2><form method="dialog"><button type="submit" aria-label="Close workspace">Close</button></form></div>
+      <div class="study-tools-head"><h2 id="study-tools-title">Workspace</h2><form method="dialog"><button type="submit" class="scene-icon" aria-label="Close workspace">×</button></form></div>
       <label class="study-sr" for="study-search">Find a tool</label>
       <input id="study-search" type="search" placeholder="Find a tool…" autocomplete="off" autofocus>
       ${groups.map(([group, items]) => `<section class="study-tool-group" aria-label="${group}">
