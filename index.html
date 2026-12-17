@@ -307,6 +307,7 @@ const STUDENT_NAV = [["/home", "🏠", "Home"], ["/learn", "📖", "Lessons"], [
 function mountShell() {
   const nav = isTeacher() && !S.studentMode ? TEACHER_NAV : STUDENT_NAV, p = here();
   $("#app").innerHTML = `<div class="frame"><nav class="side" aria-label="Main"><div class="logo">Aim<b>ers</b></div>
+   <a href="./study/"><span class="ic" aria-hidden="true">◈</span>Study room</a>
    ${nav.map(([path, ic, t]) => `<a href="#${path}" ${p === path || p.startsWith(path + "/") ? 'aria-current="page"' : ""}><span class="ic" aria-hidden="true">${ic}</span>${t}</a>`).join("")}
    <a href="#/" id="sm" class="lo2" role="button" ${isTeacher() ? "" : "hidden"}><span class="ic" aria-hidden="true">🎓</span>${S.studentMode ? "Teacher" : "Student mode"}</a>
    <a href="#/" id="rp2" class="lo2" role="button"><span class="ic" aria-hidden="true">🐞</span>Report</a>
