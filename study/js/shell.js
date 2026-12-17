@@ -1,5 +1,6 @@
 // Spatial Glassmorphic OS Shell: minimal unified navigation for students and Educator Command nav.
 import { $, S, esc, diag, isTeacher, toast, dialog } from "./core.js";
+import { icon } from "./icons.js";
 
 const TEACHER_NAV = [
   ["Create and review", [
@@ -55,17 +56,17 @@ function mountStudyShell(groups, home) {
     <div class="study-shell" data-role="${home === "/command" ? "teacher" : "student"}">
       <header class="study-header">
         <a class="study-wordmark" href="#${home}" aria-label="AIMERS study room" title="Return to your room">A<span>.</span></a>
-        <button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">⌘</button>
+        <button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">${icon("command")}</button>
       </header>
       <main id="view" class="study-view" tabindex="-1"></main>
     </div>
     <dialog id="study-tools" class="study-tools" aria-labelledby="study-tools-title">
-      <div class="study-tools-head"><h2 id="study-tools-title">Workspace</h2><form method="dialog"><button type="submit" class="scene-icon" aria-label="Close workspace">×</button></form></div>
+      <div class="study-tools-head"><h2 id="study-tools-title">Workspace</h2><form method="dialog"><button type="submit" class="scene-icon" aria-label="Close workspace">${icon("x")}</button></form></div>
       <label class="study-sr" for="study-search">Find a tool</label>
       <input id="study-search" type="search" placeholder="Find a tool…" autocomplete="off" autofocus>
       ${groups.map(([group, items]) => `<section class="study-tool-group" aria-label="${group}">
         <h3>${group}</h3>
-        ${items.map(([href, name, detail]) => `<a class="study-tool" href="#${href}"><span><strong>${name}</strong><small>${detail}</small></span><span aria-hidden="true">↗</span></a>`).join("")}
+        ${items.map(([href, name, detail]) => `<a class="study-tool" href="#${href}"><span><strong>${name}</strong><small>${detail}</small></span><span>${icon("arrow-up-right")}</span></a>`).join("")}
       </section>`).join("")}
       <p id="study-no-tools" hidden>No tools match that search.</p>
       <div class="study-account"><a href="../" class="study-action secondary">Classic AIMERS</a><button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-diag">Diagnostics</button><button type="button" id="study-signout">Sign out</button></div>

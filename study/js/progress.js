@@ -2,6 +2,7 @@
 import { S, esc, need, api, route, $, $$ } from "./core.js";
 import { view } from "./shell.js";
 import * as T from "./tracklib.js";
+import { loadRewards } from "./rewards.js";
 
 export const register = () => route(/^\/progress$/, screen);
 const st = { period: "30", subject: "" };
@@ -26,6 +27,7 @@ async function screen() {
   const cn = (k) => (cons.find((x) => x.id === k) || {}), chOf = T.groupBy([...lvls].map(([k, r]) => ({ id: k, ch: (cn(k).chapter_id) || "x", ...T.sum(r) })), (x) => x.ch), ty = [...T.groupBy(cur, (r) => r.qtype)].map(([k, r]) => ({ k, ...T.sum(r) })).sort((a, b) => b.n - a.n);
   const v = view(`<section class="progress-flow flow-heading"><h1>My progress</h1>
   <p>${lessonActivity.filter(lesson => lesson.done).length} of ${published.length} published lesson parts complete · ${tot.n} questions answered in the selected period</p>
+  <details class="student-moments" hidden></details>
   <details><summary>Lesson activity</summary>
     ${lessonActivity.length ? `<ul class="chapter-tree">${lessonActivity.map(lesson =>
       `<li><a href="#/learn/${encodeURIComponent(lesson.chapter_id)}/${encodeURIComponent(lesson.id)}">${esc(lesson.title)}</a>
@@ -39,5 +41,6 @@ async function screen() {
   ${rv.length ? `<h2>Retests due</h2><div class="card">${rv.map((r) => `<div class="row"><span class="grow">${esc(cn(r.concept_id).name || "A topic")}</span><span class="pill ${r.due_on <= t ? "b" : "w"}">${r.due_on <= t ? "due now" : "due " + r.due_on}</span><a class="btn" href="#/practice?c=${r.concept_id}">Practise</a></div>`).join("")}</div>` : ""}
   ${tests.length ? `<h2>Test results</h2><div class="card">${tests.map((x) => x.attempts.filter((a) => a.released).map((a) => `<div class="row" style="padding:3px 0"><span class="grow">${esc(x.title)}</span>${pill(T.sum([{ n: 1, marks: a.score, max_marks: a.total }]))}<a class="btn" href="#/mytests/result/${a.id}">View</a></div>`).join("")).join("")}</div>` : ""}
   ${sess.length ? `<h2>Recent practice</h2><div class="card">${sess.map((s) => `<div class="row" style="padding:3px 0"><span class="grow small">${new Date(s.started_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · ${s.mode === "test" ? "Test" : "Practice"} · ${s.n_questions || 0} questions</span>${s.total ? pill(T.sum([{ n: 1, marks: s.score, max_marks: s.total }])) : '<span class="pill w">not finished</span>'}</div>`).join("")}</div>` : ""}</details></section>`);
+  loadRewards(v.querySelector(".student-moments"));
   $$("[data-p]").forEach((b) => (b.onclick = () => { st.period = b.dataset.p; screen(); })); $("#ps").onchange = (e) => { st.subject = e.target.value; screen(); };
 }

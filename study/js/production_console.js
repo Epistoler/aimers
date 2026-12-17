@@ -1,6 +1,7 @@
 // Remote Academic Production Host, Persistent AIMERS AI Assistant & Production Calendar.
 // Docked inside the unified Spatial Glassmorphic Educator Command Centre (#/command).
 import { $, S, esc, toast, api } from "./core.js";
+import { icon } from "./icons.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -63,7 +64,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
         <div id="aiPlanProposalCard" class="okb small" style="margin-bottom:10px" hidden></div>
         <div class="row" style="gap:8px">
           <input id="aiChatInput" type="text" class="grow" placeholder="What should we prepare, and for when?" aria-label="Message AIMERS AI">
-          <button class="scene-icon" id="btnAiSend" type="button" aria-label="Send" title="Send">↑</button>
+          <button class="scene-icon" id="btnAiSend" type="button" aria-label="Send" title="Send">${icon("arrow-up")}</button>
         </div>
       </div>
 

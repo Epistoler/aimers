@@ -2,7 +2,8 @@
 // The server marks every answer (rules for choice and number, AI for written answers) and saves it.
 import { S, esc, need, api, toast, askBox, confirmBox, route, go, query, $, $$ } from "./core.js";
 import { view } from "./shell.js";
-import { doubtAvailability } from "./study-room.js";
+import { tutorMarkup, mountTutor } from "./tutor.js";
+import { icon } from "./icons.js";
 
 export function register() { route(/^\/practice$/, builder); route(/^\/practice\/run$/, runner); }
 const KEY = "aimers_run";
@@ -33,8 +34,9 @@ async function builder() {
   const preset = Boolean(item);
   let step = preset ? 3 : subjectIds.size ? 2 : 1;
   let pending = false;
+  let source = ["static", "ai", "mixed"].includes(settings.source) ? settings.source : "static";
   const screen = view(`<section class="flow-heading">
-    <a class="study-back" href="#/exams" aria-label="Choose practice or test">←</a>
+    <a class="study-back" href="#/exams" aria-label="Choose practice or test">${icon("arrow-left")}</a>
     <h1>${mode === "test" ? "Self-test" : "Practice"}</h1>
     ${preset ? `<p>From your class calendar · ${esc(item.title)}</p>` : ""}
     <div id="practice-step"></div>
@@ -60,16 +62,20 @@ async function builder() {
         <button class="flow-action" data-step="3" ${picked.size && picked.size <= 30 ? "" : "disabled"}>Set options →</button></div>`;
       if (picked.size > 30) status.textContent = "Choose up to 30 chapters per set.";
     } else {
-      body.innerHTML = `<h2 tabindex="-1">Your set</h2><p>${plural(picked.size, "chapter")} · Teacher-approved questions</p>
+      body.innerHTML = `<h2 tabindex="-1">Your set</h2><p>${plural(picked.size, "chapter")}</p>
         <label for="practice-size">Questions</label><input id="practice-size" type="number" min="1" max="40" value="${Number(settings.n) || 10}">
-        <p class="mut">Fresh AI questions need a provider and model approved for Class 10 students.</p>
+        <label for="practice-source">Questions from</label><select id="practice-source">
+          <option value="static">Teacher-approved questions</option><option value="ai">Fresh AIMERS questions</option><option value="mixed">Teacher questions first, then AIMERS</option>
+        </select>
         <div class="flow-strip">${preset ? "" : '<button class="flow-action" data-step="2">← Chapters</button>'}
         <button class="flow-action" data-start ${picked.size ? "" : "disabled"}>Start ${mode === "test" ? "self-test" : "practice"} →</button></div>`;
+      body.querySelector("#practice-source").value = source;
     }
     if (focus) body.querySelector("h2").focus();
   }
   body.onchange = event => {
     const choice = event.target;
+    if (choice.id === "practice-source") source = choice.value;
     if (choice.dataset.subject) {
       if (choice.checked) subjectIds.add(choice.dataset.subject);
       else {
@@ -105,7 +111,7 @@ async function builder() {
       const result = await api("start_session", {
         mode, chapter_ids: [...picked], concept_ids: settings.concept_ids ||
           (concept && picked.has(concept.chapter_id) ? [concept.id] : []),
-        qtypes: types, n, source: "static", calendar_item_id: item?.id,
+        qtypes: types, n, source, calendar_item_id: item?.id,
       });
       R = {owner: S.user.id, sid: result.session_id, mode: result.mode, qs: result.questions, i: 0, done: {}};
       keep();
@@ -131,8 +137,9 @@ async function runner() {
    <div>${q.passage ? `<p>${esc(q.passage)}</p>` : ""}<h1>${esc(q.q)}</h1>
    ${CH.includes(q.qtype) ? (q.options || []).map((o, i) => `<button class="opt" data-i="${i}"><b>${"ABCD"[i]}.</b> ${esc(o)}</button>`).join("") : q.qtype === "num" ? `<label for="ans">Your answer${q.unit ? " (in " + esc(q.unit) + ")" : ""}</label><input id="ans" inputmode="decimal" autocomplete="off" style="max-width:240px">` : `<label for="ans">Write your answer</label><textarea id="ans" style="min-height:${q.qtype === "la" ? 220 : 140}px"></textarea>`}
    <div class="row"><button class="flow-action" id="sub" ${CH.includes(q.qtype) ? "disabled" : ""}>${pm ? "Check answer" : "Save answer"}</button></div><div id="fb" role="status"></div></div>
-   ${pm ? `<details class="lesson-helper"><summary>AIMERS AI</summary><p>${doubtAvailability}</p></details>` : ""}
+   ${pm ? tutorMarkup() : ""}
    <div class="row"><button class="flow-action" id="nx" hidden>${R.i === n - 1 ? "Finish" : "Next →"}</button></div></section>`);
+  if (pm) mountTutor(v.querySelector(".lesson-helper"), () => ({question_id: q.id, page: "practice", label: "Current practice question"}));
   $$(".opt").forEach((b) => (b.onclick = () => { if (answered) return; sel = +b.dataset.i; $$(".opt").forEach((x) => x.classList.toggle("g", x === b)); $("#sub").disabled = false; }));
   $("#sub").onclick = async () => {
     const val = CH.includes(q.qtype) ? String(sel) : ($("#ans").value || "").trim(); if (val === "" || val === "null") return toast("Write or choose an answer first.", "bad");

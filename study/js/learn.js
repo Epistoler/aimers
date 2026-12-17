@@ -1,10 +1,10 @@
 // Student screens: Home, the lesson library, and the lesson player with "Practice this slide" and "Ask a doubt".
 import { S, esc, need, api, toast, route, query, $ } from "./core.js";
 import { view } from "./shell.js";
-import { injectBridge, FRAME } from "./lessonlib.js";
-import { doubtAvailability } from "./study-room.js";
+import { setReader, seekReader } from "./reader.js";
+import { tutorMarkup, mountTutor } from "./tutor.js";
+import { icon } from "./icons.js";
 const requestedSlide = () => Math.max(0, Math.floor(Number(query().get("slide")) || 0));
-const seekSlide = (frame, slide) => frame.contentWindow.postMessage({type: "aimers:goto", slide}, "*");
 
 export function register() {
   route(/^\/home$/, home);
@@ -20,21 +20,11 @@ export function registerReadOnlyPreview() {
   route(/^\/preview\/learn\/([\w-]+)$/, match => chapterParts(match[1], true));
   route(/^\/preview\/learn\/([\w-]+)\/([\w-]+)$/, async match => {
     const routeAtStart = location.hash;
-    const part = need(await S.sb.from("parts").select("title,html").eq("id", match[2])
+    const part = need(await S.sb.from("parts").select("id,title,html,slide_texts").eq("id", match[2])
       .eq("chapter_id", match[1]).eq("status", "published").maybeSingle());
     if (location.hash !== routeAtStart) return;
     if (!part) throw Error("Only published lessons are available in preview.");
-    view(`<section class="lesson-shelf">
-      <a class="study-back" href="#/preview/learn/${match[1]}" aria-label="Back to lesson parts">←</a>
-      <p class="study-eyebrow">Read-only student preview</p><h1>${esc(part.title)}</h1>
-      <iframe class="scene-lesson-frame" id="preview-lesson" title="Published lesson"></iframe>
-    </section>`);
-    const frame = $("#preview-lesson");
-    frame.setAttribute("sandbox", FRAME.sandbox);
-    frame.setAttribute("csp", FRAME.csp);
-    const slide = requestedSlide();
-    if (slide > 1) frame.addEventListener("load", () => seekSlide(frame, slide), {once: true});
-    frame.srcdoc = injectBridge(part.html);
+    openReader(part, match[1], null, true);
   });
 }
 let stopListening = null; const stop = () => { if (stopListening) { stopListening(); stopListening = null; } };
@@ -79,18 +69,18 @@ async function library(subjectId, preview = false) {
   const choices = subject ? chapters.filter(chapter => chapter.subject_id === subjectId) : subjects;
   const done = new Set(progress.filter(part => part.done).map(part => part.part_id));
   view(`<section class="study-focus lesson-shelf" aria-label="Lessons">
-    ${subject ? `<a class="study-back" href="#${prefix}/learn" aria-label="All subjects">←</a>` : ""}
+    ${subject ? `<a class="study-back" href="#${prefix}/learn" aria-label="All subjects">${icon("arrow-left")}</a>` : ""}
     ${preview ? '<p class="study-eyebrow">Read-only student preview</p>' : ""}
     <h1>${subject ? esc(subject.name) : "Choose a subject"}</h1>
     <div class="study-options study-shelf">${choices.map(choice => {
       if (!subject) {
         const count = chapters.filter(chapter => chapter.subject_id === choice.id && available.has(chapter.id)).length;
-        return `<a class="study-choice" href="#${prefix}/learn/subject/${encodeURIComponent(choice.id)}"><strong>${esc(choice.name)}</strong><span>${count ? plural(count, "chapter") : "No published lessons yet"}</span><b aria-hidden="true">↗</b></a>`;
+        return `<a class="study-choice" href="#${prefix}/learn/subject/${encodeURIComponent(choice.id)}"><strong>${esc(choice.name)}</strong><span>${count ? plural(count, "chapter") : "No published lessons yet"}</span><b>${icon("arrow-up-right")}</b></a>`;
       }
       const chapterParts = parts.filter(part => part.chapter_id === choice.id);
       const completed = chapterParts.filter(part => done.has(part.id)).length;
       const summary = !chapterParts.length ? "Awaiting publication" : preview ? plural(chapterParts.length, "lesson part") : `${completed} of ${plural(chapterParts.length, "lesson part")} complete`;
-      return `<a class="study-choice" href="#${prefix}/learn/${encodeURIComponent(choice.id)}"><strong>${esc(choice.title)}</strong><span>Chapter ${esc(choice.number)} · ${summary}</span><b aria-hidden="true">↗</b></a>`;
+      return `<a class="study-choice" href="#${prefix}/learn/${encodeURIComponent(choice.id)}"><strong>${esc(choice.title)}</strong><span>Chapter ${esc(choice.number)} · ${summary}</span><b>${icon("arrow-up-right")}</b></a>`;
     }).join("")}</div>
     ${choices.length ? "" : '<p class="mut">Your teacher has not published lessons here yet.</p>'}
   </section>`);
@@ -121,14 +111,17 @@ async function chapterParts(id, preview = false) {
     const slideTexts = Array.isArray(part.slide_texts) ? part.slide_texts : [];
     const slideCount = Math.max(1, Number(part.n_slides) || slideTexts.length);
     const link = "#" + prefix + "/learn/" + id + "/" + encodeURIComponent(part.id);
+    if (slideCount === 1) return `<li><a href="${link}">${esc(part.title)}</a>${
+      preview ? "" : `<small>${esc(status(recorded, part)[0])}</small>`
+    }</li>`;
     const slides = Array.from({length: slideCount}, (_, i) => {
       const number = i + 1;
       const title = String(slideTexts[i] || "").trim().split("\n")[0];
       const name = title && title.length <= 90 ? " · " + esc(title) : "";
       const lastOpened = recorded?.last_slide === number ? "<small>Last opened</small>" : "";
-      return '<li><a href="' + link + "?slide=" + number + '">Slide ' + number + name + "</a>" + lastOpened + "</li>";
+      return '<li><a href="' + link + "?slide=" + number + '">Topic ' + number + name + "</a>" + lastOpened + "</li>";
     }).join("");
-    const completion = preview ? plural(slideCount, "slide") : esc(status(recorded, part)[0]);
+    const completion = preview ? plural(slideCount, "topic") : esc(status(recorded, part)[0]);
     return "<li><details" + (index === 0 ? " open" : "") + "><summary>" + esc(part.title) +
       "<small>" + completion + "</small></summary><ul>" + slides + "</ul></details></li>";
   }).join("");
@@ -137,41 +130,133 @@ async function chapterParts(id, preview = false) {
   const topicBranch = topics ? "<li><details><summary>Topic levels</summary><ul>" + topics + "</ul></details></li>" : "";
   const lessonBranch = lessons ? "<ul>" + lessons + "</ul>" : '<p class="mut">No published lessons in this chapter yet.</p>';
   view('<section class="study-focus lesson-shelf"><a class="study-back" href="' + back +
-    '" aria-label="Back to subject">←</a><h1>' + esc(chapter.title) + "</h1>" + tally +
+    '" aria-label="Back to subject">' + icon("arrow-left") + "</a><h1>" + esc(chapter.title) + "</h1>" + tally +
     '<ul class="chapter-tree">' + topicBranch + "<li>Published lessons" + lessonBranch + "</li></ul></section>");
 }
 
-// ---------- the player ----------
 async function player(chId, partId) {
   stop(); view('<p class="mut">Loading…</p>');
-  const routeAtStart = location.hash;
-  const part = need(await S.sb.from("parts").select("*").eq("id", partId).eq("chapter_id", chId).eq("status", "published").maybeSingle()); if (!part) throw new Error("This lesson is not available.");
-  const old = need(await S.sb.from("part_progress").select("*").eq("user_id", S.user.id).eq("part_id", partId).maybeSingle());
-  if (location.hash !== routeAtStart) return;
-  let cur = 1, total = part.n_slides || 0, resumed = false, done = !!(old && old.done), secs = (old && old.seconds) || 0, t0 = Date.now(), saveT = null;
-  const selectedSlide = requestedSlide();
-  const startAt = selectedSlide || (old && !old.done && old.last_slide > 1 ? old.last_slide : 1);
-  view(`<div class="player"><p class="small"><a href="#/learn/${chId}">← Back</a></p><div class="row"><h1 class="grow" style="font-size:20px;margin:0">${esc(part.title)}</h1><span id="pos" class="mut small"></span></div><div class="prog"><i id="pb" style="width:0"></i></div><div id="nt"></div>
-   <details class="lesson-helper"><summary>AIMERS AI</summary><p>${doubtAvailability}</p></details>
-   <iframe id="lf" title="${esc(part.title)}"></iframe>
-   <div class="row" style="margin-top:8px"><a class="flow-action" href="#/practice?chapter=${encodeURIComponent(chId)}&amp;mode=practice" aria-label="Practise this chapter">✎</a></div></div>`);
-  const f = $("#lf"); f.setAttribute("sandbox", FRAME.sandbox); f.setAttribute("csp", FRAME.csp); f.srcdoc = injectBridge(part.html);
-  async function save(final) {
-    secs += Math.round((Date.now() - t0) / 1000); t0 = Date.now();
-    try { need(await S.sb.from("part_progress").upsert({ user_id: S.user.id, part_id: partId, last_slide: cur, done, seconds: secs, updated_at: new Date().toISOString() }, { onConflict: "user_id,part_id" })); } catch (e) { if (final) toast("Your progress could not be saved.", "bad"); }
+  const origin = location.hash;
+  const [part, previous] = (await Promise.all([
+    S.sb.from("parts").select("id,title,html,slide_texts").eq("id", partId).eq("chapter_id", chId).eq("status", "published").maybeSingle(),
+    S.sb.from("part_progress").select("last_slide,done,seconds").eq("user_id", S.user.id).eq("part_id", partId).maybeSingle(),
+  ])).map(need);
+  if (location.hash !== origin) return;
+  if (!part) throw new Error("This lesson is not available.");
+  openReader(part, chId, previous);
+}
+
+function openReader(part, chapterId, previous, preview = false) {
+  const prefix = preview ? "/preview" : "";
+  const destination = requestedSlide() || previous?.last_slide || 1;
+  let index = 1, total = 1, topic = "", excerpt = "", reported = false, started = false;
+  let done = Boolean(previous?.done), seconds = previous?.seconds || 0, lastTime = Date.now(), saveTimer;
+  const routeAtOpen = location.hash;
+  const root = view(`<section class="lesson-reader">
+    <header class="reader-chrome">
+      <div class="reader-line">
+        <a href="#${prefix}/learn/${encodeURIComponent(chapterId)}" aria-label="Back to chapter">${icon("arrow-left")}</a>
+        <h1>${esc(part.title)}</h1>
+        <label class="study-sr" for="reader-topics">Jump to topic</label>
+        <select id="reader-topics" hidden><option>Topics</option></select>
+        ${preview ? '<span class="reader-preview">Preview</span>' : `<button id="reader-done" class="scene-icon" aria-label="Mark lesson complete" title="Mark lesson complete">${icon("check")}</button>`}
+      </div>
+      <progress id="reader-progress" aria-label="Reading position" value="1" max="1"></progress>
+    </header>
+    <div class="reader-stage">
+      <aside class="reader-margin" aria-label="Lesson conversation">${tutorMarkup(preview)}</aside>
+      <iframe id="reader-frame" title="${esc(part.title)}"></iframe>
+    </div>
+  </section>`).firstElementChild;
+  const shell = root.closest(".study-shell");
+  shell.classList.add("reading");
+  const frame = $("#reader-frame", root);
+  const meter = $("#reader-progress", root);
+  const outline = $("#reader-topics", root);
+  const finish = $("#reader-done", root);
+  const tutor = mountTutor(root.querySelector(".lesson-helper"), () => ({
+    part_id: part.id, slide_no: index, page: "learn",
+    label: topic || part.title,
+  }), () => part.slide_texts?.length >= total && part.slide_texts[index - 1] ? "" : excerpt);
+  outline.onchange = () => { if (outline.value) seekReader(frame, Number(outline.value)); };
+  if (finish) { finish.disabled = done; finish.classList.toggle("lesson-complete", done); finish.onclick = () => complete(); }
+
+  async function save(showError = false) {
+    if (preview || !reported) return false;
+    const now = Date.now();
+    seconds += Math.round((now - lastTime) / 1000);
+    lastTime = now;
+    try {
+      need(await S.sb.from("part_progress").upsert({
+        user_id: S.user.id, part_id: part.id, last_slide: index, done, seconds, updated_at: new Date().toISOString(),
+      }, {onConflict: "user_id,part_id"}));
+      return true;
+    } catch {
+      if (showError) toast("Your progress could not be saved.", "bad");
+      return false;
+    }
   }
-  const onMsg = async (e) => {
-    if (e.source !== f.contentWindow || !e.data || typeof e.data.type !== "string") return; const d = e.data;
-    if (d.type === "aimers:slide") {
-      cur = d.slide; total = d.total || total; $("#pos").textContent = "Slide " + cur + " of " + total; $("#pb").style.width = (cur / total) * 100 + "%";
-      if (!resumed) { resumed = true; if (startAt > 1 && startAt <= total) { seekSlide(f, startAt); if (!selectedSlide) { $("#nt").innerHTML = `<div class="small">Continuing from slide ${startAt}. <button id="so">Start from slide 1</button></div>`; $("#so").onclick = () => { seekSlide(f, 1); $("#nt").innerHTML = ""; }; } } }
-      if (!selectedSlide && cur >= total && total > 0) done = true;
-      clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200);
-    } else if (d.type === "aimers:answer") { api("lesson_answer", { part_id: partId, slide_no: d.slide, concept: d.concept, correct: d.correct }).catch(() => {}); }
-    else if (d.type === "aimers:done") { done = true; save(true); toast("Lesson finished. Well done!"); }
+
+  async function complete() {
+    if (done || !reported || preview) return;
+    done = true;
+    finish.disabled = true;
+    clearTimeout(saveTimer);
+    if (await save(true)) {
+      finish.classList.add("lesson-complete");
+      toast("Lesson complete");
+    } else {
+      done = false;
+      if (finish.isConnected) finish.disabled = false;
+    }
+  }
+
+  function receive(event) {
+    const data = event.data;
+    if (event.source !== frame.contentWindow || !data || typeof data.type !== "string") return;
+    if (data.type === "aimers:outline" && Array.isArray(data.topics)) {
+      outline.replaceChildren(new Option("Topics", ""), ...data.topics.slice(0, 160)
+        .map((name, i) => new Option(String(name || "Topic " + (i + 1)).slice(0, 130), String(i + 1))));
+      outline.hidden = outline.options.length < 3;
+    } else if (data.type === "aimers:location" && Number.isInteger(data.index) && Number.isInteger(data.total) &&
+        data.index > 0 && data.index <= data.total && data.total <= 500) {
+      const changed = index !== data.index;
+      index = data.index;
+      total = data.total;
+      topic = String(data.topic || "").slice(0, 130);
+      excerpt = String(data.excerpt || "").slice(0, 820);
+      meter.max = total;
+      meter.value = index;
+      meter.title = `Topic ${index} of ${total}`;
+      if (!outline.hidden) outline.value = String(index);
+      tutor();
+      if (!started) {
+        started = true;
+        if (destination > 1 && destination <= total) { seekReader(frame, destination); return; }
+      }
+      if (!preview && (changed || !reported)) {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => save(), 700);
+      }
+      reported = true;
+    } else if (!preview && data.type === "aimers:answer") {
+      api("lesson_answer", {part_id: part.id, slide_no: index, concept: String(data.concept).slice(0, 160), correct: data.correct === true}).catch(() => {});
+    } else if (!preview && data.type === "aimers:done") complete();
+  }
+  function onLeave() {
+    if (location.hash !== routeAtOpen) stop();
+  }
+  const onPageHide = () => save();
+  addEventListener("message", receive);
+  addEventListener("pagehide", onPageHide);
+  addEventListener("hashchange", onLeave);
+  stopListening = () => {
+    removeEventListener("message", receive);
+    removeEventListener("pagehide", onPageHide);
+    removeEventListener("hashchange", onLeave);
+    clearTimeout(saveTimer);
+    shell.classList.remove("reading");
+    save();
   };
-  addEventListener("message", onMsg); const tick = setInterval(() => save(false), 60000), leave = () => save(false); addEventListener("pagehide", leave);
-  const leaveSlide = () => { if (location.hash !== routeAtStart) stop(); };
-  addEventListener("hashchange", leaveSlide);
-  stopListening = () => { removeEventListener("message", onMsg); removeEventListener("pagehide", leave); removeEventListener("hashchange", leaveSlide); clearInterval(tick); clearTimeout(saveT); save(false); };
+  setReader(frame, part.html);
 }

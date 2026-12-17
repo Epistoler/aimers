@@ -2,6 +2,7 @@
 import { S, esc, need, toast, dialog, confirmBox, route, query, $, $$ } from "./core.js";
 import { view } from "./shell.js";
 import { buildPlan, allCodes, titleOf, SUBJECT, LESSONS } from "./plan.js";
+import { icon } from "./icons.js";
 
 export const register = () => route(/^\/calendar$/, screen);
 const st = { cls: "", month: "", sel: "" };
@@ -27,7 +28,7 @@ async function screen() {
     cells.push(`<button class="cell ${cls} ${iso === today ? "today" : ""} ${iso === st.sel ? "sel" : ""}" data-day="${iso}" aria-label="${nice(iso)}: ${its.length} items${sm && sm.assigned && past ? ", " + sm.pct_done + "% done" : ""}"><b>${d}</b><span class="chips">${its.slice(0, 4).map((x) => (x.kind === "lesson" && x.config && x.config.code ? `<i class="cd">${esc(x.config.code)}</i>` : ICON[x.kind])).join("")}</span>${sm && past && sm.assigned ? `<span class="cp">${sm.pct_done}%</span>` : ""}</button>`); }
   const monthName = new Date(from + "T00:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const v = view(`<section class="teacher-calendar"><h1>Calendar</h1><div class="flow-strip"><a href="#/command/production" class="flow-action">Production calendar ↗</a><a href="#/command/ask" class="flow-action">Talk to AIMERS ✦</a></div><div class="row"><div class="grow"><label for="cc">Class</label><select id="cc">${classes.map((c) => `<option value="${c.id}" ${c.id === st.cls ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
-   <div style="display:flex;gap:4px;align-items:flex-end"><button data-a="prev" aria-label="Previous month">←</button><b style="min-width:150px;text-align:center;padding:10px 0">${monthName}</b><button data-a="next" aria-label="Next month">→</button><button data-a="now">Today</button></div></div>
+   <div style="display:flex;gap:4px;align-items:flex-end"><button data-a="prev" aria-label="Previous month">${icon("arrow-left")}</button><b style="min-width:150px;text-align:center;padding:10px 0">${monthName}</b><button data-a="next" aria-label="Next month">${icon("arrow-right")}</button><button data-a="now">Today</button></div></div>
    <div class="calg" role="grid" aria-label="${monthName}">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((x) => `<div class="mut small" style="text-align:center">${x}</div>`).join("")}${cells.join("")}</div>
    <p class="mut small">Green: most of the class did it. Amber: about half. Red: few did. Days still ahead have no colour.</p><div id="dd"></div>
    <details class="flow-unboxed" id="pt"><summary style="cursor:pointer">Curriculum plan</summary>${planTools(chs, subs, map, classes)}</details></section>`);

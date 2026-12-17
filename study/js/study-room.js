@@ -1,15 +1,18 @@
 import { $, S, esc, here, route } from "./core.js";
 import { view } from "./shell.js";
+import { tutorMarkup, mountTutor } from "./tutor.js";
+import { loadRewards } from "./rewards.js";
+import { icon } from "./icons.js";
 
 const destinations = entries => `<nav class="focus-path">${entries.map(([url, symbol, title, detail]) => `
-  <a href="#${url}"><i aria-hidden="true">${symbol}</i><span>${title}</span><small>${detail}</small></a>`).join("")}</nav>`;
+  <a href="#${url}"><i aria-hidden="true">${icon(symbol)}</i><span>${title}</span><small>${detail}</small></a>`).join("")}</nav>`;
 
 export function openTeacherRoom() {
   view(`<section class="welcome-flow">
     <h1 class="study-sr">Teacher workspace</h1>
     ${destinations([
-      ["/calendar", "▦", "Calendar", "Class activities and production dates"],
-      ["/command/ask", "✦", "Talk to AIMERS", "Plan lessons, questions and assessments"],
+      ["/calendar", "calendar-days", "Calendar", "Class activities and production dates"],
+      ["/command/ask", "sparkles", "Talk to AIMERS", "Plan lessons, questions and assessments"],
     ])}
   </section>`);
 }
@@ -23,10 +26,10 @@ function openStudentRoom(preview = false) {
       <span class="signal-light" aria-hidden="true"></span><span>Welcome</span>
     </button>
     <div id="welcome-paths" hidden>${destinations([
-      [`${prefix}/learn`, "◇", "Study", "Open a subject and follow its chapter tree"],
-      [`${prefix}/exams`, "✎", "Practice", "Build a set or open a scheduled test"],
-      [`${prefix}/progress`, "↗", "Check progress", "See completion and results"],
-    ])}</div>
+      [`${prefix}/learn`, "book-open-text", "Study", "Open a subject and follow its chapter tree"],
+      [`${prefix}/exams`, "pencil-line", "Practice", "Build a set or open a scheduled test"],
+      [`${prefix}/progress`, "chart-no-axes-combined", "Check progress", "See completion and results"],
+    ])}${prefix ? "" : '<details class="student-moments" hidden></details>'}</div>
   </section>`);
   const signal = $(".welcome-signal");
   signal.onclick = () => {
@@ -35,6 +38,7 @@ function openStudentRoom(preview = false) {
     const paths = $("#welcome-paths");
     paths.hidden = false;
     paths.querySelector("a").focus();
+    loadRewards(paths.querySelector(".student-moments"));
   };
 }
 
@@ -43,13 +47,11 @@ function examRoom(preview = false) {
   view(`<section class="welcome-flow">
     <h1 class="study-sr">Choose practice or test</h1>
     ${destinations([
-      [`${prefix}/practice?mode=practice`, "✎", "Practice", "Get feedback as you go"],
-      [`${prefix}/practice?mode=test`, "◷", "Test", "Build a self-test or open a teacher-scheduled test"],
+      [`${prefix}/practice?mode=practice`, "pencil-line", "Practice", "Get feedback as you go"],
+      [`${prefix}/practice?mode=test`, "timer", "Test", "Build a self-test or open a teacher-scheduled test"],
     ])}
   </section>`);
 }
-
-export const doubtAvailability = "AI doubt help is paused until a free provider and model are approved for Class 10 students.";
 
 async function createRoom() {
   const container = view(`<section class="study-focus study-chapter">
@@ -58,7 +60,7 @@ async function createRoom() {
     <form id="scene-create">
       <label for="scene-chapter">Chapter</label>
       <select id="scene-chapter" required disabled><option value="">Loading chapters…</option></select>
-      <button class="scene-icon" type="submit" aria-label="Open chapter studio" title="Open chapter studio" disabled>↗</button>
+      <button class="scene-icon" type="submit" aria-label="Open chapter studio" title="Open chapter studio" disabled>${icon("arrow-up-right")}</button>
     </form>
     <p id="scene-models" role="status"></p>
     <details id="scene-model-detail" hidden><summary>Chapter models</summary><ul></ul></details>
@@ -123,7 +125,12 @@ async function createRoom() {
 export function registerStudentRoom() {
   route(/^\/(workspace|home)$/, openStudentRoom);
   route(/^\/exams$/, examRoom);
-  route(/^\/help$/, () => view(`<section class="study-focus study-chapter"><h1>Doubt help</h1><p>${doubtAvailability}</p><a class="study-back" href="#/learn">Open published lessons ↗</a></section>`));
+  route(/^\/help$/, () => {
+    const parent = view(`<section class="study-focus study-chapter"><h1>Doubt help</h1>${tutorMarkup()}<a class="study-back" href="#/learn">Open published lessons ↗</a></section>`);
+    const helper = parent.querySelector(".lesson-helper");
+    helper.open = true;
+    mountTutor(helper, () => ({page: "learn", label: "Class 10 learning help"}));
+  });
 }
 
 export function registerTeacherPreview() {
