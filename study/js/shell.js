@@ -1,6 +1,7 @@
 // Spatial Glassmorphic OS Shell: minimal unified navigation for students and Educator Command nav.
 import { $, S, esc, diag, isTeacher, toast, dialog } from "./core.js";
 import { icon } from "./icons.js";
+import { mountStudyAudio, soundControls } from "./study-audio.js";
 
 const TEACHER_NAV = [
   ["Create and review", [
@@ -58,7 +59,7 @@ function mountStudyShell(groups, home) {
     <div class="study-shell" data-role="${home === "/command" ? "teacher" : "student"}">
       <header class="study-header">
         <a class="study-wordmark" href="#${home}" aria-label="AIMERS study room" title="Return to your room">A<span>.</span></a>
-        <button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">${icon("command")}</button>
+        <div class="study-header-tools">${soundControls()}<button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">${icon("command")}</button></div>
       </header>
       <main id="view" class="study-view" tabindex="-1"></main>
     </div>
@@ -73,6 +74,7 @@ function mountStudyShell(groups, home) {
       <p id="study-no-tools" hidden>No tools match that search.</p>
       <div class="study-account">${home === "/command" ? '<a href="../classic.html#/lessons" class="study-action secondary">Advanced curriculum tools</a>' : ""}<button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-diag">Diagnostics</button><button type="button" id="study-signout">Sign out</button></div>
     </dialog>`;
+  mountStudyAudio($("#app"));
 
   const tools = $("#study-tools");
   const search = $("#study-search");

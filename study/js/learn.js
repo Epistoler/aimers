@@ -3,6 +3,7 @@ import { S, esc, need, api, toast, route, query, $ } from "./core.js";
 import { view } from "./shell.js";
 import { setReader, seekReader } from "./reader.js";
 import { tutorMarkup, mountTutor } from "./tutor.js";
+import { soundControls, studyCue } from "./study-audio.js";
 import { icon } from "./icons.js";
 const requestedSlide = () => Math.max(0, Math.floor(Number(query().get("slide")) || 0));
 
@@ -159,6 +160,7 @@ function openReader(part, chapterId, previous, preview = false) {
         <h1>${esc(part.title)}</h1>
         <label class="study-sr" for="reader-topics">Jump to topic</label>
         <select id="reader-topics" hidden><option>Topics</option></select>
+        ${soundControls()}
         ${preview ? '<span class="reader-preview">Preview</span>' : `<button id="reader-done" class="scene-icon" aria-label="Mark lesson complete" title="Mark lesson complete">${icon("check")}</button>`}
       </div>
       <progress id="reader-progress" aria-label="Reading position" value="1" max="1"></progress>
@@ -204,6 +206,7 @@ function openReader(part, chapterId, previous, preview = false) {
     clearTimeout(saveTimer);
     if (await save(true)) {
       finish.classList.add("lesson-complete");
+      studyCue("finish");
       toast("Lesson complete");
     } else {
       done = false;
@@ -240,6 +243,7 @@ function openReader(part, chapterId, previous, preview = false) {
       }
       reported = true;
     } else if (!preview && data.type === "aimers:answer") {
+      studyCue(data.correct === true ? "clear" : "retry");
       api("lesson_answer", {part_id: part.id, slide_no: index, concept: String(data.concept).slice(0, 160), correct: data.correct === true}).catch(() => {});
     } else if (!preview && data.type === "aimers:done") complete();
   }

@@ -49,7 +49,17 @@ async function boot() {
   for (const p of want) route(new RegExp("^" + p + "(/.*)?$"), () => soon(...LATER[p]));
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();
-  const render = async () => { updateRoomFrame(); await runRoute(() => soon("Not found", "Open Workspace to choose a tool.")); document.title = "AIMERS"; $("#view").focus({ preventScroll: true }); };
+  let lastPath;
+  const render = async () => {
+    const path = here();
+    if (path !== lastPath) window.scrollTo(0, 0);
+    lastPath = path;
+    updateRoomFrame();
+    await runRoute(() => soon("Not found", "Open Workspace to choose a tool."));
+    if (path !== here()) return;
+    document.title = "AIMERS";
+    $("#view").focus({preventScroll: true});
+  };
   addEventListener("hashchange", render); render();
 }
 boot().catch((e) => { console.error(e); fatal("Aimers could not start: " + (e.message || e)); });
