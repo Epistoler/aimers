@@ -55,6 +55,10 @@ const reactions = [
 
 const chemistry = {
   scheme:scienceScheme,
+  units:[
+    {title:"Atoms and equations",steps:[0,1]},
+    {title:"Types of reactions",steps:[2]},
+  ],
   stops:[
     {title:"Read the formula", visual:"3H₂O", note:"The number in front counts the entire formula. A subscript counts atoms inside one formula unit.",
       question:attempt => {
@@ -85,6 +89,10 @@ const chemistry = {
 
 const quadratics = {
   scheme:mathsScheme,
+  units:[
+    {title:"Write and solve",steps:[0,1]},
+    {title:"What the roots tell us",steps:[2]},
+  ],
   stops:[
     {title:"Read standard form", visual:"ax² + bx + c = 0", note:"Once the equation is in standard form, the signs belong to the coefficients. The coefficient of x² must be nonzero.",
       question:attempt => {

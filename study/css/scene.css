@@ -106,6 +106,112 @@
   margin: .35em 0 .24em;
 }
 .guided-map .guided-status { color: var(--guide-muted); }
+.lesson-trail {
+  list-style: none;
+  padding: 0;
+  margin: clamp(2rem, 4vw, 3.5rem) auto;
+  max-width: 48rem;
+  position: relative;
+}
+.lesson-trail > li {
+  --bend: clamp(1rem, 8vw, 5.5rem);
+  position: relative;
+  padding: .3rem 0 1.85rem var(--bend);
+}
+.lesson-trail > li:nth-child(4n + 1),
+.lesson-trail > li:nth-child(4n + 3) { --bend: clamp(1rem, 17vw, 11rem); }
+.lesson-trail > li:nth-child(4n + 2) { --bend: clamp(1rem, 24vw, 15.5rem); }
+.lesson-trail > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 3rem auto -1.95rem calc(var(--bend) + 1.75rem);
+  width: clamp(2rem, 8vw, 6rem);
+  border: solid #6c989d75;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 1rem;
+}
+.lesson-trail a, .lesson-trail button {
+  color: var(--guide-ink);
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  text-align: start;
+}
+.trail-unit {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: .9rem;
+  padding: 0;
+}
+.trail-orb {
+  width: clamp(3rem, 8vw, 4.4rem);
+  flex-shrink: 0;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid #6bbfb1;
+  border-radius: 50%;
+  color: #d9fff6;
+  font-size: 1.35rem;
+  background: radial-gradient(circle at 37% 30%, #355e64 0%, #16353e 65%, #101c25);
+  box-shadow: 0 .25rem 0 #0c222a, 0 0 1.2rem #65dcca23;
+}
+.trail-unit:is(a,button):is(:hover,:focus-visible) .trail-orb {
+  box-shadow: 0 .25rem 0 #0c222a, 0 0 1.7rem #65dcca65;
+}
+.trail-unit strong { font-size: clamp(1rem, 2.6vw, 1.35rem); }
+.lesson-trail small { display: block; color: #c8c4b9; margin-block-start: .25rem; }
+.trail-steps {
+  position: relative;
+  list-style: none;
+  margin: .55rem 0 0 1.45rem;
+  padding: 0;
+}
+.trail-steps li { margin: .18rem 0 0; }
+.trail-steps li:nth-child(even) { padding-inline-start: 1.25rem; }
+.trail-steps :is(a,button) { display: flex; gap: .65rem; align-items: center; min-height: 44px; padding-inline: .2rem; }
+.trail-dot {
+  display: grid;
+  width: .85rem;
+  height: .85rem;
+  flex: 0 0 .85rem;
+  border: 1px solid #95c6c0;
+  border-radius: 50%;
+  background: #0b1922;
+}
+.trail-steps [aria-current="step"] .trail-dot { background: #94e2d1; box-shadow: 0 0 .8rem #94e2d1a1; }
+.trail-steps :is(.done,.last-read) .trail-dot { background: #f9c782; border-color: #f9c782; }
+.trail-unit.done .trail-orb { color: #ffdfac; border-color: #f9c782; }
+.lesson-trail button:disabled { opacity: .54; }
+.trail-rewards { width: fit-content; margin: .35rem 0 1.2rem; }
+.guided-stage .guided-scene { margin-top: 1.5rem; padding-top: 1rem; }
+.guided-scene > [data-back-trail] { display: flex; max-width: fit-content; }
+.guided-stage .guided-checkpoint {
+  max-width: 33rem;
+  margin-inline: auto;
+  text-align: start;
+}
+.guided-stage .guided-checkpoint h3 { color: var(--guide-teal); }
+.guided-marking .flow-action { color: #f8d3a1; }
+.guided-stage .guided-checkpoint [data-marking] ul { padding-inline-start: 1.15rem; }
+.guided-tutor:has(details:not([open])) { padding: 0; border-radius: 50%; }
+.guided-tutor details:not([open]) { padding: 0; }
+.guided-tutor details:not([open]) summary { display: grid; width: 48px; height: 48px; place-items: center; padding: 0; }
+.guided-tutor details:not([open]) .tutor-name {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.guided-tutor .tutor-turns { max-height: 27dvh; overflow: auto; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-trail { animation: scene-arrive .4s ease both; }
+  .trail-steps .done .trail-dot, .trail-unit.done .trail-orb { animation: checkpoint-glow .55s ease-out; }
+}
+@media (max-width: 500px) {
+  .lesson-trail > li:nth-child(n) { --bend: 1rem; }
+  .lesson-trail > li:nth-child(even) { --bend: 2.4rem; }
+  .trail-unit { gap: .65rem; }
+}
 .guided-route { list-style: none; padding: 0; margin-block: 2rem; }
 .guided-route li { position: relative; padding-block: .28rem; margin-inline-start: 1rem; }
 .guided-route li:not(:last-child)::before {
