@@ -443,20 +443,39 @@
   100% { scale: 1; opacity: 1; }
 }
 .reader-margin .tutor-providers { color: #e6cdb5; }
-.study-view #prodConsoleRoot .sg-chat-log { max-height: min(54dvh, 33rem); }
+.study-view #prodConsoleRoot[data-console-view="ask"] { max-width: 45rem; }
+#prodConsoleRoot[data-console-view="ask"] h1 {
+  font: 500 clamp(2rem, 5vw, 3.15rem)/1.05 Lexend, system-ui, sans-serif;
+  letter-spacing: -.06em;
+  margin: 0 0 1.35rem;
+}
+#prodConsoleRoot .study-chat-start { color: #bfced8; margin: 0 0 .8rem; }
+.study-view #prodConsoleRoot .sg-chat-log {
+  max-height: min(55dvh, 33rem);
+  padding: .2rem .45rem .55rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: #54707c transparent;
+  gap: .7rem;
+}
 .study-view #prodConsoleRoot .sg-chat-bubble {
   width: fit-content;
-  max-width: 85%;
-  padding: .7rem 1rem;
-  margin: .6rem 0;
-  border-radius: .9rem;
-  background: #13222c;
+  max-width: min(88%, 36rem);
+  flex-shrink: 0;
+  padding: .35rem 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
   color: #ecf5f6;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.study-view #prodConsoleRoot .sg-chat-bubble.user { margin-inline-start: auto; background: #255052; }
-.study-view #prodConsoleRoot .study-chat textarea { border-radius: .75rem; border: 1px solid #4d6e78; padding: .65rem .85rem; resize: vertical; }
+#prodConsoleRoot .chat-author { display: block; color: #adc6ce; margin-bottom: .16rem; font-size: .73rem; }
+#prodConsoleRoot .chat-message { white-space: pre-wrap; }
+.study-view #prodConsoleRoot .sg-chat-bubble.user { margin-inline-start: auto; padding: .5rem .75rem; background: #17333b; }
+.study-view #prodConsoleRoot .study-chat textarea { border-radius: .7rem; border: 1px solid #4d6e78; padding: .65rem .85rem; resize: vertical; min-width: 0; }
+#aiPlanProposalCard { border-top: 1px solid #49636d !important; padding: .65rem 0; }
+#aiPlanProposalCard h2 { font-size: 1.13rem; margin: .25rem 0 .55rem; }
+#aiPlanProposalCard ul { padding-inline-start: 1.15rem; }
+#aiPlanProposalCard .flow-action + .flow-action { margin-inline-start: .8rem; }
 
 .study-home .study-header {
   position: absolute;

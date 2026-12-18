@@ -3,6 +3,7 @@
 import { $, S, esc, toast, api } from "./core.js";
 import { icon } from "./icons.js";
 import { studioLinks } from "./studio.js";
+import { makeProductionPlan, wantsPlan } from "./production-plan.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -20,7 +21,7 @@ export const JOB_KINDS = [
 function defaultState() {
   return {
     hosts: [], jobs: [], artifacts: [], connected: false,
-    chat: [{ role: "assistant", content: "Tell me what to prepare. Name a chapter or say “all chapters”, then choose the date before queuing." }],
+    chat: [],
     conversation_id: null,
   };
 }
@@ -43,8 +44,8 @@ async function runtimeCall(path, method = "GET", body = null) {
 export function renderProductionConsoleHtml(focus = "ask") {
   const title = {ask: "Talk to AIMERS", production: "Production queue", review: "Review drafts"}[focus];
   return `
-  <section class="study-focus flow-heading" id="prodConsoleRoot" aria-label="${title}">
-    ${studioLinks()}
+  <section class="study-focus flow-heading" id="prodConsoleRoot" aria-label="${title}" data-console-view="${focus}">
+    ${focus === "ask" ? "" : studioLinks()}
     <h1>${title}</h1>
     <div class="row study-connection" ${focus === "production" ? "" : "hidden"}>
       <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
@@ -62,10 +63,11 @@ export function renderProductionConsoleHtml(focus = "ask") {
     <div>
       <!-- Persistent AIMERS AI Assistant -->
       <div class="study-panel study-chat" ${focus === "ask" ? "" : "hidden"}>
+        <p class="study-chat-start" id="aiChatStart">What would you like to prepare?</p>
         <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
         <div id="aiPlanProposalCard" class="okb small" style="margin-bottom:10px" hidden></div>
         <div class="row" style="gap:8px">
-          <textarea id="aiChatInput" rows="2" maxlength="2000" class="grow" placeholder="What should we prepare, and for when?" aria-label="Message AIMERS AI"></textarea>
+          <textarea id="aiChatInput" rows="2" maxlength="2000" class="grow" placeholder="Try: Prepare Maths Ch 1" aria-label="Message AIMERS AI"></textarea>
           <button class="scene-icon" id="btnAiSend" type="button" aria-label="Send" title="Send">${icon("arrow-up")}</button>
         </div>
       </div>
@@ -158,9 +160,13 @@ export async function mountProductionConsole() {
     if (log) {
       log.innerHTML = state.chat.map((t) => `
         <div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
-          <div class="small mut" style="margin-bottom:2px">${t.role === "user" ? "Educator" : "AIMERS AI"}</div>
-          <div>${esc(t.content)}</div>
+          <small class="chat-author">${t.role === "user" ? "You" : "AIMERS"}</small>
+          <div class="chat-message">${esc(t.content)}</div>
+          ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
         </div>`).join("");
+      log.hidden = !state.chat.length;
+      const start = $("#aiChatStart");
+      if (start) start.hidden = state.chat.length > 0;
       log.scrollTop = log.scrollHeight;
     }
 
@@ -175,8 +181,8 @@ export async function mountProductionConsole() {
           <label for="ai-plan-when">Start (IST)</label>
           <input id="ai-plan-when" type="datetime-local" value="${esc(proposed.when)}" ${proposed.locked ? "disabled" : ""}>
           <details ${proposed.items.length <= 5 ? "open" : ""}><summary>${proposed.items.length} jobs</summary>
-          <ul>${proposed.items.map(item => `<li>${esc(item.chapter_code)} · ${esc(JOB_KINDS.find(([id]) => id === item.job_kind)?.[1] || item.job_kind)}</li>`).join("")}</ul></details>
-          <button class="flow-action" id="btnApproveAiPlan" type="button">Approve ${proposed.items.length} jobs →</button>
+          <ul>${proposed.items.map(item => `<li>${esc(item.label)} · ${esc(JOB_KINDS.find(([id]) => id === item.job_kind)?.[1] || item.job_kind)}</li>`).join("")}</ul></details>
+          <button class="flow-action" id="btnApproveAiPlan" type="button">${proposed.items.length === 1 ? "Approve and queue" : `Approve ${proposed.items.length} jobs`} ${icon("arrow-right")}</button>
           <a class="flow-action" href="#/command/production">View production calendar ↗</a>`;
         const when = $("#ai-plan-when");
         when.oninput = () => { proposed.when = when.value; };
@@ -285,31 +291,10 @@ export async function mountProductionConsole() {
 
   let sending = false, queueing = false;
 
-  async function planFromMessage(message, responsePlan, id) {
-    const all = /\ball (?:chapters|units)\b/i.test(message);
-    const codes = [...new Set(message.toUpperCase().match(/\b(?:MATH|SCI|SST|ENG)-10-[A-Z0-9]+\b/g) || [])];
-    if (!all && !codes.length && !responsePlan?.items?.length && !/\b(?:schedule|prepare|create|upload|generate|set)\b/i.test(message)) return null;
+  async function planFromMessage(message, id) {
     const known = await S.sb.from("curriculum_backlog").select("chapter_code,chapter_title,status").order("chapter_code");
     if (known.error) throw Error("The curriculum scope could not be verified.");
-    const units = (known.data || []).filter(unit => unit.status !== "deleted_rationalised");
-    const catalogue = new Set(units.map(unit => unit.chapter_code));
-    const words = text => " " + String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
-    const named = units.filter(unit => unit.chapter_title && words(message).includes(words(unit.chapter_title)));
-    const matches = named.filter(unit => !named.some(other =>
-      other !== unit && words(other.chapter_title) !== words(unit.chapter_title) && words(other.chapter_title).includes(words(unit.chapter_title))
-    ));
-    const selected = all ? [...catalogue] : codes.length ? codes : matches.map(unit => unit.chapter_code);
-    if (!selected.length || selected.some(code => !catalogue.has(code))) throw Error("Name a current chapter or say “all chapters”.");
-    const kinds = [];
-    if (/\b(?:test|assessment|quiz|exam)s?\b/i.test(message)) kinds.push("assessment_creation");
-    if (/\b(?:question|practice)s?\b/i.test(message)) kinds.push("question_generation");
-    if (/\b(?:chapter|lesson|content|slides?|upload)s?\b/i.test(message) && (!kinds.length || /\b(?:lesson|content|slide|upload)s?\b/i.test(message))) kinds.push("chapter_creation");
-    if (!kinds.length) throw Error("Say whether to prepare chapter content, practice questions or a test draft.");
-    const supplied = message.match(/\b(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})\b/);
-    return {
-      id, when: supplied ? supplied[1] + "T" + supplied[2] : "",
-      items: selected.flatMap(chapter_code => kinds.map(job_kind => ({chapter_code, job_kind, priority: 3}))),
-    };
+    return makeProductionPlan(message, known.data || [], id);
   }
 
   async function sendChat() {
@@ -321,20 +306,36 @@ export async function mountProductionConsole() {
     const submit = $("#btnAiSend");
     if (submit) submit.disabled = true;
     try {
-      const request = {message, request_id, conversation_id: state.conversation_id, timezone_name: "Asia/Kolkata"};
-      const rt = await runtimeCall("/api/v1/educator/assistant/chat", "POST", request);
-      const result = rt || await api("educator_chat", request);
-      const reply = result?.reply || result?.turn?.text;
-      if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
-      state.conversation_id = result.conversation_id;
-      state.chat.push({role: "user", content: message}, {role: "assistant", content: reply});
-      try {
-        pendingProposal = await planFromMessage(message, result.proposed_plan, request_id);
-        if (pendingProposal) state.chat.push({role: "assistant", content: "Review the jobs and confirm the IST start time. Completed drafts go to review. Teaching guidance stays in this conversation."});
-      } catch (error) {
-        pendingProposal = null;
-        state.chat.push({role: "assistant", content: error.message});
+      const planning = wantsPlan(message);
+      if (planning) {
+        try {
+          pendingProposal = await planFromMessage(message, request_id);
+        } catch (error) {
+          pendingProposal = null;
+          state.chat.push({role:"user",content:message}, {role:"assistant",content:error.message});
+          if (input.value.trim() === message) input.value = "";
+          renderAll();
+          return;
+        }
       }
+      let reply = "";
+      try {
+        const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata"};
+        const rt = await runtimeCall("/api/v1/educator/assistant/chat", "POST", request);
+        const result = rt || await api("educator_chat", request);
+        reply = String(result?.reply || result?.turn?.text || "").trim();
+        if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
+        state.conversation_id = result.conversation_id;
+      } catch (error) {
+        if (!planning) throw error;
+      }
+      const statusReply = /^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply);
+      const turn = planning
+        ? {content:`I found ${pendingProposal.scope}. ${pendingProposal.when ? "Review the start time and approve when ready." : "Choose a start time in IST, then approve to queue the work."}`}
+        : statusReply
+          ? {content:"You can prepare a schedule here. If you need open-ended AI help, check your approved models in API connections.", connections:true}
+          : {content:reply};
+      state.chat.push({role:"user",content:message},{role:"assistant",...turn});
       if (!root.isConnected) return;
       if (input.value.trim() === message) input.value = "";
       renderAll();
