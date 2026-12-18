@@ -1,10 +1,11 @@
-import { api, esc } from "./core.js";
+import { S, api, esc, need } from "./core.js";
 import { icon } from "./icons.js";
 
 export function tutorMarkup(preview = false) {
   return `<details class="lesson-helper"><summary title="AIMERS AI">${icon("sparkles")}<span class="tutor-name">AIMERS AI</span><span class="tutor-dismiss">${icon("minus")}</span></summary>
     ${preview ? "<p>Students can ask about the current topic from their own account.</p>" : `
       <p class="tutor-context"></p>
+      <p class="tutor-providers" role="status"></p>
       <div class="tutor-turns" role="log" aria-label="Conversation"></div>
       <form><label class="study-sr" for="tutor-question">Your question</label>
         <input id="tutor-question" placeholder="Ask about this topic…" required minlength="3" maxlength="500" autocomplete="off">
@@ -25,6 +26,23 @@ export function mountTutor(helper, context, excerpt = () => "") {
   let conversationId;
   let sending = false;
   let request;
+  const providers = helper.querySelector(".tutor-providers");
+  let checking = false;
+  async function showProviders() {
+    if (!helper.open || checking) return;
+    checking = true;
+    try {
+      const eligible = need(await S.sb.rpc("aimers_approved_student_providers"));
+      const names = {groq: "Groq", cloudflare: "Cloudflare", openrouter: "OpenRouter"};
+      const approved = eligible.map(row => names[row.provider]).filter(Boolean);
+      if (helper.isConnected) providers.textContent = approved.length ? "Approved for students · " + approved.join(", ") :
+        "No AI provider is currently approved for student questions.";
+    } catch {
+      if (helper.isConnected) providers.textContent = "The approved provider list is temporarily unavailable.";
+    } finally { checking = false; }
+  }
+  helper.addEventListener("toggle", showProviders);
+  showProviders();
   describe();
   helper.addEventListener("keydown", event => {
     if (event.key !== "Escape" || !helper.open) return;

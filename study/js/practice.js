@@ -34,7 +34,6 @@ async function builder() {
   const preset = Boolean(item);
   let step = preset ? 3 : subjectIds.size ? 2 : 1;
   let pending = false;
-  let source = ["static", "ai", "mixed"].includes(settings.source) ? settings.source : "static";
   const screen = view(`<section class="flow-heading">
     <a class="study-back" href="#/exams" aria-label="Choose practice or test">${icon("arrow-left")}</a>
     <h1>${mode === "test" ? "Self-test" : "Practice"}</h1>
@@ -64,18 +63,14 @@ async function builder() {
     } else {
       body.innerHTML = `<h2 tabindex="-1">Your set</h2><p>${plural(picked.size, "chapter")}</p>
         <label for="practice-size">Questions</label><input id="practice-size" type="number" min="1" max="40" value="${Number(settings.n) || 10}">
-        <label for="practice-source">Questions from</label><select id="practice-source">
-          <option value="static">Teacher-approved questions</option><option value="ai">Fresh AIMERS questions</option><option value="mixed">Teacher questions first, then AIMERS</option>
-        </select>
+        <p>Questions come from the teacher-approved bank.</p>
         <div class="flow-strip">${preset ? "" : '<button class="flow-action" data-step="2">← Chapters</button>'}
         <button class="flow-action" data-start ${picked.size ? "" : "disabled"}>Start ${mode === "test" ? "self-test" : "practice"} →</button></div>`;
-      body.querySelector("#practice-source").value = source;
     }
     if (focus) body.querySelector("h2").focus();
   }
   body.onchange = event => {
     const choice = event.target;
-    if (choice.id === "practice-source") source = choice.value;
     if (choice.dataset.subject) {
       if (choice.checked) subjectIds.add(choice.dataset.subject);
       else {
@@ -111,7 +106,7 @@ async function builder() {
       const result = await api("start_session", {
         mode, chapter_ids: [...picked], concept_ids: settings.concept_ids ||
           (concept && picked.has(concept.chapter_id) ? [concept.id] : []),
-        qtypes: types, n, source, calendar_item_id: item?.id,
+        qtypes: types, n, source: "static", calendar_item_id: item?.id,
       });
       R = {owner: S.user.id, sid: result.session_id, mode: result.mode, qs: result.questions, i: 0, done: {}};
       keep();

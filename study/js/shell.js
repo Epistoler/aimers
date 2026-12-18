@@ -4,6 +4,8 @@ import { icon } from "./icons.js";
 
 const TEACHER_NAV = [
   ["Create and review", [
+    ["/studio", "Curriculum", "See chapter coverage and review exact lesson drafts"],
+    ["/studio/activity", "Provider activity", "See the models and tasks recorded by the gateway"],
     ["/create", "Create a chapter", "Choose a chapter and open Curriculum Studio"],
     ["/command/ask", "Ask AIMERS", "Give guidance and review an AI proposal"],
     ["/lessons", "Lessons", "Open chapters and edit teaching materials"],

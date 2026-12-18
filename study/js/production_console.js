@@ -2,6 +2,7 @@
 // Docked inside the unified Spatial Glassmorphic Educator Command Centre (#/command).
 import { $, S, esc, toast, api } from "./core.js";
 import { icon } from "./icons.js";
+import { studioLinks } from "./studio.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -43,6 +44,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
   const title = {ask: "Talk to AIMERS", production: "Production queue", review: "Review drafts"}[focus];
   return `
   <section class="study-focus flow-heading" id="prodConsoleRoot" aria-label="${title}">
+    ${studioLinks()}
     <h1>${title}</h1>
     <div class="row study-connection" ${focus === "production" ? "" : "hidden"}>
       <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
@@ -60,10 +62,10 @@ export function renderProductionConsoleHtml(focus = "ask") {
     <div>
       <!-- Persistent AIMERS AI Assistant -->
       <div class="study-panel study-chat" ${focus === "ask" ? "" : "hidden"}>
-        <div class="sg-chat-log" id="aiChatLog" aria-live="polite"></div>
+        <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
         <div id="aiPlanProposalCard" class="okb small" style="margin-bottom:10px" hidden></div>
         <div class="row" style="gap:8px">
-          <input id="aiChatInput" type="text" class="grow" placeholder="What should we prepare, and for when?" aria-label="Message AIMERS AI">
+          <textarea id="aiChatInput" rows="2" maxlength="2000" class="grow" placeholder="What should we prepare, and for when?" aria-label="Message AIMERS AI"></textarea>
           <button class="scene-icon" id="btnAiSend" type="button" aria-label="Send" title="Send">${icon("arrow-up")}</button>
         </div>
       </div>
@@ -249,15 +251,12 @@ export async function mountProductionConsole() {
               <span class="pill">${esc(a.provenance_kind)} · ${esc(a.review_status)}</span>
             </div>
             <div class="small mut">${esc(a.chapter_code)} · ${esc(a.source_reference)} · SymPy/Checks: ${passed ? "Passed" : "Rejected / Held"}</div>
-            ${a.published ? '<div class="small" style="color:var(--sg-emerald);margin-top:4px">Published to AIMERS Academic Library</div>' :
-              passed ? `<div style="margin-top:6px"><button class="pri small" data-art-pub="${esc(a.id)}" type="button">Approve &amp; Publish Verified Content</button></div>` :
+            ${a.published ? '<p>Recorded as approved in the production queue. Check Curriculum for student-visible lessons.</p>' :
+              passed ? '<p>Queue artifact ready for review. Open Curriculum to preview and publish a saved lesson.</p><a href="#/studio">Open Curriculum</a>' :
               '<div class="small" style="color:var(--sg-coral);margin-top:4px">Blocked from publication until repaired (verification gate failed).</div>'}
           </div>`;
       }).join("") : '<div class="small mut">No staged artifacts yet.</div>';
 
-      aEl.querySelectorAll("button[data-art-pub]").forEach((btn) => {
-        btn.onclick = () => approveArtifact(btn.dataset.artPub);
-      });
     }
   }
 
@@ -280,16 +279,6 @@ export async function mountProductionConsole() {
       const saved = rt?.job || rt || (await api("prod_control", {job_id: jobId, action})).job;
       if (saved?.id !== jobId) throw Error("The server did not confirm this change.");
       state.jobs = state.jobs.map(row => row.id === jobId ? saved : row);
-      renderAll();
-    } catch (error) { toast(error.message, "bad"); }
-  }
-
-  async function approveArtifact(artId) {
-    try {
-      const rt = await runtimeCall(`/api/v1/educator/production/artifacts/${encodeURIComponent(artId)}/review`, "POST", { approve: true });
-      const saved = rt?.artifact || rt || (await api("prod_artifact_review", {artifact_id: artId, approve: true})).artifact;
-      if (saved?.id !== artId) throw Error("The server did not confirm the artifact review.");
-      state.artifacts = state.artifacts.map(row => row.id === artId ? saved : row);
       renderAll();
     } catch (error) { toast(error.message, "bad"); }
   }
@@ -359,7 +348,7 @@ export async function mountProductionConsole() {
 
   if ($("#btnAiSend")) $("#btnAiSend").onclick = sendChat;
   if ($("#aiChatInput")) {
-    $("#aiChatInput").onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); sendChat(); } };
+    $("#aiChatInput").onkeydown = (ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); sendChat(); } };
   }
   if ($("#btnAddProdJob")) {
     $("#btnAddProdJob").onclick = async (event) => {
