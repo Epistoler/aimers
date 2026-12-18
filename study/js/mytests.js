@@ -2,6 +2,7 @@
 import { S, esc, api, toast, confirmBox, route, go, $, $$ } from "./core.js";
 import { view } from "./shell.js";
 import { QTYPES } from "./qlib.js";
+import { studyCue } from "./study-audio.js";
 
 export function register() { route(/^\/mytests$/, list); route(/^\/mytests\/run\/([\w-]+)$/, (m) => run(m[1])); route(/^\/mytests\/result\/([\w-]+)$/, (m) => result(m[1])); }
 let cleanup = null; const stop = () => { if (cleanup) { cleanup(); cleanup = null; } };
@@ -30,7 +31,7 @@ async function run(asgId) {
   let sec = ""; const body = qs.map((q, i) => { const h = q.section && q.section !== sec ? `<h2>Section ${esc(q.section)}</h2>` : ""; sec = q.section || sec; const val = ans[q.position] == null ? "" : String(ans[q.position]);
     return h + `<div class="card" id="q${q.position}"><div class="row"><b class="grow">Question ${i + 1}</b><span class="pill">${QTYPES[q.qtype]}</span><span class="pill">${plural(q.marks, "mark")}</span></div>${q.passage ? `<div class="card" style="background:var(--bg)">${esc(q.passage)}</div>` : ""}<p style="font-size:18px">${esc(q.q)}</p>
      ${CH.includes(q.qtype) ? q.options.map((o, k) => `<button class="opt ${val === String(k) ? "g" : ""}" data-p="${q.position}" data-i="${k}"><b>${"ABCD"[k]}.</b> ${esc(o)}</button>`).join("") : q.qtype === "num" ? `<input class="ai" data-p="${q.position}" inputmode="decimal" autocomplete="off" value="${esc(val)}" style="max-width:240px" aria-label="Answer to question ${i + 1}">${q.unit ? " " + esc(q.unit) : ""}` : `<textarea class="ai" data-p="${q.position}" aria-label="Answer to question ${i + 1}" style="min-height:${q.qtype === "la" ? 220 : 140}px">${esc(val)}</textarea>`}</div>`; }).join("");
-  const v = view(`<div style="position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b class="grow">${esc(r.test.title)}</b><span id="sv" class="mut small" role="status">Saved</span><b id="tm" style="font-size:22px">${fmt(remain())}</b><button class="pri" id="sb">Submit</button></div>
+  const v = view(`<div data-quiet-study style="position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b class="grow">${esc(r.test.title)}</b><span id="sv" class="mut small" role="status">Saved</span><b id="tm" style="font-size:22px">${fmt(remain())}</b><button class="pri" id="sb">Submit</button></div>
    <div class="small mut"><span id="pg">${answered()}</span> of ${qs.length} answered</div><div id="pal" class="row" style="gap:4px;margin-top:4px">${qs.map((q, i) => `<a href="#q${q.position}" data-pal="${q.position}" class="pill ${ans[q.position] != null && String(ans[q.position]).trim() !== "" ? "" : "w"}" style="text-decoration:none">${i + 1}</a>`).join("")}</div><div id="lv" class="wn" hidden><b>You left this tab.</b> This is recorded for your teacher.</div></div>${body}<div class="row"><button class="pri" id="sb2" style="font-size:18px;padding:12px 28px">Submit test</button></div>`);
   const paint = () => { $("#pg").textContent = answered(); $$("[data-pal]").forEach((a) => a.classList.toggle("w", !(ans[a.dataset.pal] != null && String(ans[a.dataset.pal]).trim() !== ""))); };
   async function save(pos, val) { pend++; $("#sv").textContent = "Saving…"; lastPos = pos; try { await api("test_save", { attempt_id: at, position: pos, answer: val == null ? "" : String(val), leaves }); } catch (e) { if (/over|submitted/i.test(e.message)) over = true; else $("#sv").textContent = "Not saved. Check your internet."; } pend--; if (!pend && !over) $("#sv").textContent = "Saved"; }
@@ -41,7 +42,7 @@ async function run(asgId) {
     if (submitting) return; submitting = true; clearInterval(tick); Object.values(timers).forEach(clearTimeout);
     for (const q of qs) if (ans[q.position] != null && !over && Object.prototype.hasOwnProperty.call(timers, q.position)) await save(q.position, ans[q.position]); // push anything still waiting
     view(`<div class="card empty"><p>${auto ? "Time is up. " : ""}Submitting your test…</p></div>`);
-    try { const x = await api("test_submit", { attempt_id: at }); stop(); view(`<div class="card" style="text-align:center"><h1>${auto ? "Time is up" : "Submitted"} ✅</h1><p>${x.released ? `Your result: <b>${x.score} / ${x.total}</b>` : "Your answers are in. Your teacher will release the marks after checking them."}</p><a class="btn pri" href="#/mytests">Back to tests</a></div>`); }
+    try { const x = await api("test_submit", { attempt_id: at }); stop(); studyCue("finish"); view(`<div class="card" style="text-align:center"><h1>${auto ? "Time is up" : "Submitted"} ✅</h1><p>${x.released ? `Your result: <b>${x.score} / ${x.total}</b>` : "Your answers are in. Your teacher will release the marks after checking them."}</p><a class="btn pri" href="#/mytests">Back to tests</a></div>`); }
     catch (err) { view(`<div class="err">${esc(err.message)}</div><a class="btn" href="#/mytests">Back to tests</a>`); }
   }
   const tick = setInterval(() => { const s = remain(); $("#tm").textContent = fmt(s); $("#tm").style.color = s <= 60 ? "var(--bad)" : ""; if (s <= 0) submit(true); }, 1000);

@@ -503,7 +503,7 @@
 }
 .study-audio-options button::after { content: "Off"; font-size: .75rem; color: #c0cfd5; }
 .study-audio-options [aria-pressed="true"]::after { content: "On"; color: #9debd1; }
-.study-audio-options button + button { border-top: 1px solid #49667480; }
+.study-audio-options small { display: block; padding: .3rem .2rem; color: #c0cfd5; font-size: .76rem; }
 .study-audio-options small:empty { display: none; }
 
 .study-chapter { max-width: 42rem; }

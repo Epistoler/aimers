@@ -4,7 +4,7 @@ import { view } from "./shell.js";
 import { tutorMarkup, mountTutor } from "./tutor.js";
 import { evaluateItem, guideFor } from "./cbse-guide.js";
 import { loadRewards } from "./rewards.js";
-import { studyCue } from "./study-audio.js";
+import { studyCue, syncStudyAudio } from "./study-audio.js";
 
 const bookPortal = "https://ncert.nic.in/textbook.php?ln=en";
 const state = new Map();
@@ -230,6 +230,7 @@ async function chapter(prefix,id) {
     const stop = learning[index];
     trail.hidden = true;
     stage.hidden = false;
+    syncStudyAudio();
     stage.innerHTML = `<div class="guided-scene">
       <button type="button" class="flow-action" data-back-trail>${icon("arrow-left")} Chapter path</button>
       ${stop.visual ? `<p class="guided-visual" aria-hidden="true">${esc(stop.visual)}</p>` : ""}
@@ -240,6 +241,7 @@ async function chapter(prefix,id) {
     stage.querySelector("[data-back-trail]").onclick = () => {
       stage.hidden = true;
       trail.hidden = false;
+      syncStudyAudio();
       root.querySelector(`[data-stop="${current}"]`)?.focus();
     };
     if (guide) showCheckpoint();

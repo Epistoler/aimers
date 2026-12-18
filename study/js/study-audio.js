@@ -1,6 +1,6 @@
 import { icon } from "./icons.js";
 
-const sound = {music:false, effects:false};
+let musicEnabled = true;
 // An original four-bar study loop, synthesized locally at 60 beats per minute.
 const bars = [
   {pad:[48,55,59], bells:[67,71,74]},
@@ -17,17 +17,55 @@ const cues = {
 let context;
 let musicBus;
 let timer;
-let request = 0;
+let unlock;
+let unavailable = false;
 
 export function soundControls() {
   return `<details class="study-audio">
     <summary class="scene-icon" aria-label="Study sounds" title="Study sounds">${icon("volume-2")}</summary>
     <div class="study-audio-options" aria-label="Study sounds">
-      <button type="button" data-study-sound="music" aria-pressed="${sound.music}">Slow music</button>
-      <button type="button" data-study-sound="effects" aria-pressed="${sound.effects}">Sound effects</button>
+      <button type="button" data-study-music aria-pressed="${musicEnabled}">Slow music</button>
+      <small>Sound effects are on</small>
       <small data-audio-status role="status"></small>
     </div>
   </details>`;
+}
+
+function quietActivity() {
+  return document.querySelector(".lesson-reader, .guided-stage:not([hidden]), [data-quiet-study]");
+}
+
+export function syncStudyAudio() {
+  const quiet = quietActivity();
+  if (!musicEnabled || quiet || document.hidden) stopMusic();
+  else startMusic();
+  const message = unavailable ? "Audio is unavailable in this browser." :
+    quiet && musicEnabled ? "Music pauses during this activity." : "";
+  document.querySelectorAll("[data-audio-status]").forEach(status => {
+    if (status.textContent !== message) status.textContent = message;
+  });
+}
+
+function unlockAudio() {
+  if (context?.state === "running") return Promise.resolve(true);
+  if (unlock) return unlock;
+  try {
+    context ??= new AudioContext();
+    unlock = context.resume().then(() => {
+      unavailable = false;
+      syncStudyAudio();
+      return context.state === "running";
+    }).catch(() => {
+      unavailable = true;
+      syncStudyAudio();
+      return false;
+    }).finally(() => { unlock = undefined; });
+    return unlock;
+  } catch {
+    unavailable = true;
+    syncStudyAudio();
+    return Promise.resolve(false);
+  }
 }
 
 function note(destination, pitch, start, duration, volume, attack, wave = "sine") {
@@ -45,7 +83,7 @@ function note(destination, pitch, start, duration, volume, attack, wave = "sine"
 }
 
 function startMusic() {
-  if (musicBus || !sound.music || document.hidden || context?.state !== "running") return;
+  if (musicBus || context?.state !== "running") return;
   const bus = context.createGain();
   bus.connect(context.destination);
   musicBus = bus;
@@ -74,42 +112,35 @@ function stopMusic() {
   setTimeout(() => bus.disconnect(), 250);
 }
 
-export function studyCue(kind) {
-  if (!sound.effects || context?.state !== "running" || document.hidden) return;
+function playCue(kind) {
+  if (context?.state !== "running" || document.hidden) return;
   cues[kind]?.forEach((pitch, index) =>
     note(context.destination, pitch, context.currentTime + .03 + index * .09, .34, .055, .02, "triangle"));
 }
 
+export function studyCue(kind) {
+  if (context?.state === "running") playCue(kind);
+  else if (unlock) unlock.then(ready => { if (ready) playCue(kind); });
+}
+
 export function mountStudyAudio(root) {
-  root.addEventListener("click", async event => {
-    const button = event.target.closest("[data-study-sound]");
-    if (!button) {
-      for (const controls of root.querySelectorAll(".study-audio[open]")) {
-        if (!controls.contains(event.target)) controls.open = false;
-      }
-      if (event.target.closest(".focus-path a,.subject-map a,.trail-feature,.welcome-signal")) studyCue("open");
-      return;
+  const firstGesture = event => {
+    if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+    unlockAudio();
+  };
+  root.addEventListener("click", firstGesture, true);
+  root.addEventListener("keydown", firstGesture, true);
+  root.addEventListener("click", event => {
+    if (event.target.closest("[data-study-music]")) {
+      musicEnabled = !musicEnabled;
+      root.querySelectorAll("[data-study-music]").forEach(control =>
+        control.setAttribute("aria-pressed", String(musicEnabled)));
+      syncStudyAudio();
     }
-    const channel = button.dataset.studySound;
-    const turnOn = !sound[channel];
-    const token = ++request;
-    const status = button.parentElement.querySelector("[data-audio-status]");
-    status.textContent = "";
-    if (turnOn) {
-      try {
-        context ??= new AudioContext();
-        await context.resume();
-        if (token !== request) return;
-      } catch {
-        if (token === request) status.textContent = "Audio is unavailable in this browser.";
-        return;
-      }
+    for (const controls of root.querySelectorAll(".study-audio[open]")) {
+      if (!controls.contains(event.target)) controls.open = false;
     }
-    sound[channel] = turnOn;
-    root.querySelectorAll(`[data-study-sound="${channel}"]`).forEach(control =>
-      control.setAttribute("aria-pressed", String(turnOn)));
-    if (channel === "music") turnOn ? startMusic() : stopMusic();
-    if (channel === "effects" && turnOn) studyCue("open");
+    if (event.target.closest(".focus-path a,.subject-map a,.trail-feature,.welcome-signal")) studyCue("open");
   });
   root.addEventListener("keydown", event => {
     const controls = event.target.closest(".study-audio");
@@ -118,8 +149,5 @@ export function mountStudyAudio(root) {
       controls.querySelector("summary").focus();
     }
   });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopMusic();
-    else startMusic();
-  });
+  document.addEventListener("visibilitychange", syncStudyAudio);
 }

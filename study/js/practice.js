@@ -3,6 +3,7 @@
 import { S, esc, need, api, toast, askBox, confirmBox, route, go, query, $, $$ } from "./core.js";
 import { view } from "./shell.js";
 import { tutorMarkup, mountTutor } from "./tutor.js";
+import { studyCue } from "./study-audio.js";
 import { icon } from "./icons.js";
 
 export function register() { route(/^\/practice$/, builder); route(/^\/practice\/run$/, runner); }
@@ -128,7 +129,7 @@ async function runner() {
   while (R.i < R.qs.length && R.done[R.qs[R.i].id]) R.i++; // after a refresh, skip what was already answered
   keep(); if (R.i >= R.qs.length) return finish();
   const q = R.qs[R.i], n = R.qs.length, t0 = Date.now(), pm = R.mode === "practice"; let sel = null, answered = false;
-  const v = view(`<section class="flow-heading question-flow"><div class="row"><span class="grow mut small">${pm ? "Practice" : "Self-test"} · ${R.i + 1} of ${n} · ${plural(q.marks, "mark")}</span><button id="fin" class="flow-action">Finish now</button></div><div class="prog"><i style="width:${(R.i / n) * 100}%"></i></div>
+  const v = view(`<section class="flow-heading question-flow" data-quiet-study><div class="row"><span class="grow mut small">${pm ? "Practice" : "Self-test"} · ${R.i + 1} of ${n} · ${plural(q.marks, "mark")}</span><button id="fin" class="flow-action">Finish now</button></div><div class="prog"><i style="width:${(R.i / n) * 100}%"></i></div>
    <div>${q.passage ? `<p>${esc(q.passage)}</p>` : ""}<h1>${esc(q.q)}</h1>
    ${CH.includes(q.qtype) ? (q.options || []).map((o, i) => `<button class="opt" data-i="${i}"><b>${"ABCD"[i]}.</b> ${esc(o)}</button>`).join("") : q.qtype === "num" ? `<label for="ans">Your answer${q.unit ? " (in " + esc(q.unit) + ")" : ""}</label><input id="ans" inputmode="decimal" autocomplete="off" style="max-width:240px">` : `<label for="ans">Write your answer</label><textarea id="ans" style="min-height:${q.qtype === "la" ? 220 : 140}px"></textarea>`}
    <div class="row"><button class="flow-action" id="sub" ${CH.includes(q.qtype) ? "disabled" : ""}>${pm ? "Check answer" : "Save answer"}</button></div><div id="fb" role="status"></div></div>
@@ -142,6 +143,7 @@ async function runner() {
     try {
       const r = await api("answer", { session_id: R.sid, question_id: q.id, answer: val, seconds: Math.round((Date.now() - t0) / 1000) }); R.done[q.id] = true; keep();
       $("#fb").innerHTML = pm && r.reveal ? feedback(q, r, val) : '<div class="okb">Answer saved. Your marks come at the end.</div>'; if (pm && r.reveal && CH.includes(q.qtype)) $$(".opt").forEach((b) => { const i = +b.dataset.i; b.classList.remove("g"); if (String(i) === String(r.reveal.answer)) b.classList.add("g"); else if (i === sel) b.classList.add("x"); });
+      studyCue(pm && r.reveal ? (r.marks >= q.marks ? "clear" : "retry") : "open");
       $("#nx").hidden = false; $("#nx").focus();
     } catch (err) { answered = false; $("#sub").disabled = false; $$(".opt").forEach((b) => (b.disabled = false)); if ($("#ans")) $("#ans").disabled = false; $("#fb").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
   };

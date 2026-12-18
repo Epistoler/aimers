@@ -1,7 +1,7 @@
 // Spatial Glassmorphic OS Shell: minimal unified navigation for students and Educator Command nav.
 import { $, S, esc, diag, isTeacher, toast, dialog } from "./core.js";
 import { icon } from "./icons.js";
-import { mountStudyAudio, soundControls } from "./study-audio.js";
+import { mountStudyAudio, soundControls, syncStudyAudio } from "./study-audio.js";
 
 const TEACHER_NAV = [
   ["Create and review", [
@@ -140,6 +140,7 @@ export function view(html) {
   const el = $("#view");
   if (!el) return null;
   el.innerHTML = html;
+  syncStudyAudio();
   return el;
 }
 
