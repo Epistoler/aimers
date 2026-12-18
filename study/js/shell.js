@@ -69,7 +69,7 @@ function mountStudyShell(groups, home) {
         ${items.map(([href, name, detail]) => `<a class="study-tool" href="#${href}"><span><strong>${name}</strong><small>${detail}</small></span><span>${icon("arrow-up-right")}</span></a>`).join("")}
       </section>`).join("")}
       <p id="study-no-tools" hidden>No tools match that search.</p>
-      <div class="study-account"><a href="../" class="study-action secondary">Classic AIMERS</a><button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-diag">Diagnostics</button><button type="button" id="study-signout">Sign out</button></div>
+      <div class="study-account">${home === "/command" ? '<a href="../classic.html#/lessons" class="study-action secondary">Advanced curriculum tools</a>' : ""}<button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-diag">Diagnostics</button><button type="button" id="study-signout">Sign out</button></div>
     </dialog>`;
 
   const tools = $("#study-tools");

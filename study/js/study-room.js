@@ -64,7 +64,7 @@ async function createRoom() {
     </form>
     <p id="scene-models" role="status"></p>
     <details id="scene-model-detail" hidden><summary>Chapter models</summary><ul></ul></details>
-    <a class="study-back" href="../#/lessons">Open Curriculum Studio directly ↗</a>
+    <a class="study-back" href="../classic.html#/lessons">Open Curriculum Studio directly ↗</a>
   </section>`).firstElementChild;
   const select = container.querySelector("select");
   const launch = container.querySelector("button");
@@ -72,7 +72,7 @@ async function createRoom() {
   const detail = container.querySelector("details");
   container.querySelector("form").onsubmit = event => {
     event.preventDefault();
-    if (select.value) location.assign(`../#/lessons/${encodeURIComponent(select.value)}`);
+    if (select.value) location.assign(`../classic.html#/lessons/${encodeURIComponent(select.value)}`);
   };
   let request = 0;
   select.onchange = async () => {
