@@ -162,6 +162,7 @@ export async function mountProductionConsole() {
         <div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
           <small class="chat-author">${t.role === "user" ? "You" : "AIMERS"}</small>
           <div class="chat-message">${esc(t.content)}</div>
+          ${t.model ? `<small class="mut">Answered by ${esc(t.model)}</small>` : ""}
           ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
         </div>`).join("");
       log.hidden = !state.chat.length;
@@ -318,11 +319,12 @@ export async function mountProductionConsole() {
           return;
         }
       }
-      let reply = "";
+      let reply = "", result_meta = null;
       try {
         const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata"};
         const rt = await runtimeCall("/api/v1/educator/assistant/chat", "POST", request);
         const result = rt || await api("educator_chat", request);
+        result_meta = result;
         reply = String(result?.reply || result?.turn?.text || "").trim();
         if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
         state.conversation_id = result.conversation_id;
@@ -330,11 +332,13 @@ export async function mountProductionConsole() {
         if (!planning) throw error;
       }
       const statusReply = /^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply);
-      const turn = planning
-        ? {content:`I found ${pendingProposal.scope}. ${pendingProposal.when ? "Review the start time and approve when ready." : "Choose a start time in IST, then approve to queue the work."}`}
-        : statusReply
-          ? {content:"You can prepare a schedule here. If you need open-ended AI help, check your approved models in API connections.", connections:true}
-          : {content:reply};
+      const model = String(result_meta?.provider || result_meta?.model || result_meta?.turn?.provider || result_meta?.turn?.model || "").trim().slice(0, 120);
+      const planNote = planning
+        ? `I found ${pendingProposal.scope}. ${pendingProposal.when ? "Review the start time and approve when ready." : "Choose a start time in IST, then approve to queue the work."}`
+        : "";
+      const turn = statusReply
+        ? {content:[planNote, "You can prepare a schedule here. If you need open-ended AI help, check your approved models in API connections."].filter(Boolean).join("\n\n"), connections:true}
+        : {content:[reply, planNote].filter(Boolean).join("\n\n"), model};
       state.chat.push({role:"user",content:message},{role:"assistant",...turn});
       if (!root.isConnected) return;
       if (input.value.trim() === message) input.value = "";
