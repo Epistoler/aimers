@@ -1,12 +1,11 @@
 // Teacher settings: AI providers and routing, student limits and AI usage, leaderboard names, and your account.
-import { S, esc, need, api, toast, dialog, confirmBox, route, loadConfig, $, $$ } from "./core.js";
+import { S, esc, need, api, toast, dialog, route, loadConfig, $, $$ } from "./core.js";
 import { view } from "./shell.js";
 import * as T from "./tracklib.js";
 
 export function register() { route(/^\/settings$/, screen); route(/^\/doubts$/, doubts); }
 const st = { tab: "ai" };
 const TABS = [["ai", "AI"], ["limits", "Limits and usage"], ["names", "Leaderboard"], ["account", "Account"]];
-const KIND = { gemini: "Google Gemini", openai: "OpenAI or compatible", vertex: "Google Vertex AI" }, LEVEL = { 1: "Basic: cheapest, fine for simple help", 2: "Standard: good for most things", 3: "Strong: hardest questions" };
 const TASKS = [["generate", "Questions students ask for", "AI-made practice questions, from a slide or from the practice builder"], ["mark", "Marking written answers", "Short, long and case answers marked against your model answer"], ["doubt", "Answering doubts", "The hint-first tutor on lessons and questions"]];
 const DEF_LIMIT = { generate: 20, mark: 150, doubt: 20 };
 const ADJ = ["Swift", "Brave", "Clever", "Calm", "Bright", "Bold", "Quick", "Keen", "Lucky", "Noble", "Witty", "Sunny"], ANI = ["Falcon", "Otter", "Tiger", "Panda", "Heron", "Lynx", "Koala", "Eagle", "Dolphin", "Fox", "Owl", "Cheetah"];
@@ -14,7 +13,7 @@ const nm = (p) => (p ? p.display_name || p.username : "Student");
 
 async function screen() {
   view('<p class="mut">Loading…</p>');
-  const D = { prov: need(await S.sb.from("ai_providers").select("*").order("created_at")), routes: need(await S.sb.from("ai_routes").select("*")), set: need(await S.sb.from("app_settings").select("*")), profs: need(await S.sb.from("profiles").select("*")),
+  const D = { set: need(await S.sb.from("app_settings").select("*")), profs: need(await S.sb.from("profiles").select("*")),
     log: need(await S.sb.from("ai_log").select("created_at,task,cached,ok,provider,user_id").gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(5000)) };
   paint(D);
 }
@@ -27,27 +26,8 @@ const setting = (D, k) => ((D.set.find((x) => x.key === k) || {}).value) || {};
 const put = async (k, value) => need(await S.sb.from("app_settings").upsert({ key: k, value }, { onConflict: "key" }));
 
 // ---------- AI ----------
-function ai(D) {
-  const route = (k) => D.routes.find((r) => r.task === k) || { mode: "auto" };
-  return `<h2>AI connections</h2><p class="mut small">The site uses AI only for questions students ask for, marking written answers and answering doubts. Your keys stay in your own database, readable only by you, and the AI is called from the server so students never see them.</p>
-  ${D.prov.length ? D.prov.map((p) => `<div class="card"><div class="row"><div class="grow"><b>${esc(p.name)}</b> <span class="pill ${p.active ? "" : "b"}">${p.active ? "On" : "Off"}</span><span class="pill">${esc(KIND[p.kind] || p.kind)}</span><span class="pill">level ${p.level}</span><br><span class="mut small">${esc(p.model)}${p.hint ? " · key ending " + esc(p.hint) : ""}${p.note ? " · " + esc(p.note) : ""}</span></div></div>
-   <div><button data-a="test" data-id="${p.id}">Test it</button><button data-a="models" data-id="${p.id}">Find model names</button><button data-a="edit" data-id="${p.id}">Edit</button><button data-a="toggle" data-id="${p.id}">${p.active ? "Turn off" : "Turn on"}</button><button class="danger" data-a="del" data-id="${p.id}">Delete</button></div></div>`).join("") : '<div class="card empty">No AI connected yet. Add one so students can get AI questions, marking and help with doubts.</div>'}
-  <button class="pri" data-a="add">+ Add an AI</button>
-  <h2>Which AI does which job</h2><p class="mut small">Leave on Automatic and the site picks the cheapest AI strong enough for each request, and falls back to another if one fails.</p>
-  <div class="card scroll"><table><tr><th>Job</th><th>How to choose</th></tr>${TASKS.map(([k, t, d]) => { const r = route(k), cur = r.mode === "provider" ? "p:" + r.provider_id : r.mode === "level" ? "l:" + r.level : "auto";
-    return `<tr><td><b>${t}</b><br><span class="mut small">${d}</span></td><td><select class="rt" data-task="${k}" aria-label="AI for ${t}"><option value="auto" ${cur === "auto" ? "selected" : ""}>Automatic</option>${[1, 2, 3].map((l) => `<option value="l:${l}" ${cur === "l:" + l ? "selected" : ""}>Quality level ${l} or higher</option>`).join("")}${D.prov.map((p) => `<option value="p:${p.id}" ${cur === "p:" + p.id ? "selected" : ""}>Always ${esc(p.name)}</option>`).join("")}</select></td></tr>`; }).join("")}</table></div><button class="pri" data-a="saveroutes">Save choices</button>`;
-}
-async function provForm(p) {
-  const html = `<h3>${p ? "Edit" : "Add"} an AI</h3><div style="max-height:64vh;overflow:auto"><label>Name<input id="pn" value="${esc(p ? p.name : "")}" placeholder="Gemini Flash"></label>
-   <label>Type<select id="pk">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${p && p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-   <label>Model name<input id="pm" value="${esc(p ? p.model : "")}" placeholder="gemini-2.5-flash"></label><p class="mut small" style="margin-top:-8px">After saving, use "Find model names" to see exactly what your key can use.</p>
-   <label>Web address (OpenAI-compatible only, e.g. https://api.openai.com/v1; for Vertex, the location such as us-central1)<input id="pb" value="${esc(p && p.base ? p.base : "")}"></label>
-   <label>API key${p ? " (leave empty to keep the saved one)" : ""}<textarea id="ps" style="min-height:70px" autocomplete="off" placeholder="${p ? "••••" : "Paste the key. For Vertex, the service-account JSON."}"></textarea></label>
-   <label>Strength<select id="pl">${[1, 2, 3].map((l) => `<option value="${l}" ${(p ? p.level : 2) === l ? "selected" : ""}>${l} · ${LEVEL[l]}</option>`).join("")}</select></label><label>Note<input id="po" value="${esc(p && p.note ? p.note : "")}"></label></div>
-   <div class="row" style="margin-top:10px"><button class="pri" data-act="ok">Save</button><button data-act="no">Cancel</button></div>`;
-  return dialog(html, { read: (d) => ({ name: d.querySelector("#pn").value.trim(), kind: d.querySelector("#pk").value, model: d.querySelector("#pm").value.trim(), base: d.querySelector("#pb").value.trim() || null, secret: d.querySelector("#ps").value.trim(), level: +d.querySelector("#pl").value, note: d.querySelector("#po").value.trim() || null }) });
-}
-// ---------- limits and usage ----------
+function ai() { return '<a class="flow-action" href="#/connections">Open API connections</a>'; }
+
 function limits(D) {
   const lim = setting(D, "limits"), L = D.log, tot = L.length, cached = L.filter((x) => x.cached).length, bad = L.filter((x) => !x.ok).length, today = T.today(), days = T.byDay(Object.values(L.reduce((m, x) => { const d = x.created_at.slice(0, 10); (m[d] = m[d] || []).push(x); return m; }, {})).flat().map((x) => ({ user_id: x.user_id, day: x.created_at.slice(0, 10), n: 1, n_correct: x.ok ? 1 : 0, marks: x.ok ? 1 : 0, max_marks: 1 })), T.addDays(today, -13), today);
   const by = (k) => [...T.groupBy(L, (x) => x[k] || "—")].map(([a, r]) => [a, r.length, r.filter((x) => x.cached).length, r.filter((x) => !x.ok).length]).sort((a, b) => b[1] - a[1]), top = [...T.groupBy(L.filter((x) => x.user_id), (x) => x.user_id)].map(([u, r]) => [u, r.length]).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -74,15 +54,7 @@ function account(D) {
   <div class="card"><h3>Connection</h3><p class="small mut">This site is connected to <b>${esc(cfg ? cfg.url : "")}</b>.</p><p class="small"><a href="#/doubts">See every student doubt and your replies</a></p></div>`;
 }
 async function act(b, D) {
-  const a = b.dataset.a, id = b.dataset.id, p = D.prov.find((x) => x.id === id);
-  if (a === "add" || a === "edit") { const r = await provForm(a === "edit" ? p : null); if (!r) return false; if (!r.name || !r.model) throw new Error("Give it a name and a model name."); if (a === "add" && !r.secret) throw new Error("Paste the API key.");
-    if (r.kind === "openai" && !r.base) throw new Error("An OpenAI-compatible AI needs its web address."); const row = { name: r.name, kind: r.kind, model: r.model, base: r.base, level: r.level, note: r.note }; if (r.secret) { row.secret = r.secret; row.hint = r.kind === "vertex" ? "JSON" : r.secret.slice(-4); }
-    a === "edit" ? need(await S.sb.from("ai_providers").update(row).eq("id", id)) : need(await S.sb.from("ai_providers").insert({ ...row, active: true })); toast("Saved. Press Test it to check it works."); return true; }
-  if (a === "toggle") { need(await S.sb.from("ai_providers").update({ active: !p.active }).eq("id", id)); return true; }
-  if (a === "del") { if (!(await confirmBox('Delete "' + p.name + '"? Its saved key is removed.', "Delete"))) return false; need(await S.sb.from("ai_providers").delete().eq("id", id)); return true; }
-  if (a === "test") { b.disabled = true; toast("Testing…"); try { const r = await api("test_provider", { provider_id: id }); toast("Working: replied \"" + String(r.text).trim().slice(0, 30) + "\" in " + r.ms + " ms."); } finally { b.disabled = false; } return false; }
-  if (a === "models") { const r = await api("list_models", { provider_id: id }), pick = await dialog(`<h3>Models this key can use</h3><div style="max-height:50vh;overflow:auto">${r.names.map((n, i) => `<label class="ck"><input type="radio" name="mm" value="${esc(n)}" ${n === p.model ? "checked" : ""}>${esc(n)}</label>`).join("") || "<p>None found.</p>"}</div><div class="row"><button class="pri" data-act="ok">Use this one</button><button data-act="no">Cancel</button></div>`, { read: (d) => (d.querySelector("input:checked") || {}).value }); if (!pick) return false; need(await S.sb.from("ai_providers").update({ model: pick }).eq("id", id)); toast("Model changed."); return true; }
-  if (a === "saveroutes") { for (const s of $$(".rt")) { const v = s.value, row = { task: s.dataset.task, mode: v === "auto" ? "auto" : v[0] === "l" ? "level" : "provider", level: v[0] === "l" ? +v.slice(2) : null, provider_id: v[0] === "p" ? v.slice(2) : null, bias: 0 }; need(await S.sb.from("ai_routes").upsert(row, { onConflict: "task" })); } toast("Saved."); return true; }
+  const a = b.dataset.a;
   if (a === "savelimits") { const v = {}; $$(".lim").forEach((i) => (v[i.dataset.k] = Math.max(0, Math.min(1000, Math.round(+i.value || 0))))); await put("limits", v); toast("Limits saved. They apply from the next request."); return true; }
   if (a === "savenames") { await put("leaderboard", { names: $("input[name=ln]:checked").value }); toast("Saved."); return true; }
   if (a === "fillnick") { const used = new Set(D.profs.map((x) => (x.nickname || "").toLowerCase())); let k = 0; for (const s of D.profs.filter((x) => x.role !== "teacher" && x.approved && !x.nickname)) { let n; do { n = ADJ[Math.floor(Math.random() * ADJ.length)] + " " + ANI[Math.floor(Math.random() * ANI.length)] + (k++ > 90 ? " " + (k % 99) : ""); } while (used.has(n.toLowerCase())); used.add(n.toLowerCase()); need(await S.sb.from("profiles").update({ nickname: n }).eq("id", s.id)); } toast("Nicknames filled in."); return true; }

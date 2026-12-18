@@ -82,6 +82,17 @@
 .student-moments .awarded { color: #ffdb9e; }
 .studio-area { max-width: 57rem; margin-inline: auto; }
 .studio-area h1 { font-size: clamp(2rem, 6vw, 4rem); letter-spacing: -.05em; }
+.connection-room { max-width: 46rem; }
+.connection-list article, .connection-editor { padding: 1rem 0; border-bottom: 1px solid #39515c; }
+.connection-room h2 { font-size: 1.25rem; margin: 0; }
+.connection-list article p { color: #b9cbd4; margin: .3rem 0; }
+.connection-editor { margin-bottom: 1rem; border-top: 1px solid #39515c; }
+.connection-fields { display: grid; gap: .65rem; margin-top: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.connection-fields label { display: block; font-size: .9rem; }
+.connection-fields .connection-check { display: flex; align-items: baseline; gap: .45rem; grid-column: 1 / -1; }
+.connection-check input { width: auto; }
+.connection-room [role="alert"] { color: #ffd3a4; }
+.connection-room p:empty { display: none; }
 .studio-links { display: flex; flex-wrap: wrap; gap: .65rem 1.15rem; margin-bottom: 1.4rem; }
 .studio-links a { color: #abe9e3; text-underline-offset: .25rem; }
 .studio-node { padding-block: .9rem; border-block-end: 1px solid #39515c; }

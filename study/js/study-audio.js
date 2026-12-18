@@ -1,13 +1,6 @@
 import { icon } from "./icons.js";
 
 let musicEnabled = true;
-// An original four-bar study loop, synthesized locally at 60 beats per minute.
-const bars = [
-  {pad:[48,55,59], bells:[67,71,74]},
-  {pad:[45,52,55], bells:[64,67,71]},
-  {pad:[41,48,52], bells:[65,69,72]},
-  {pad:[43,50,57], bells:[62,69,67]},
-];
 const cues = {
   open:[64,69],
   retry:[59,57],
@@ -15,8 +8,8 @@ const cues = {
   finish:[60,64,67,72,76],
 };
 let context;
-let musicBus;
-let timer;
+let music;
+let musicUnlocked = false;
 let unlock;
 let unavailable = false;
 
@@ -24,7 +17,8 @@ export function soundControls() {
   return `<details class="study-audio">
     <summary class="scene-icon" aria-label="Study sounds" title="Study sounds">${icon("volume-2")}</summary>
     <div class="study-audio-options" aria-label="Study sounds">
-      <button type="button" data-study-music aria-pressed="${musicEnabled}">Slow music</button>
+      <button type="button" data-study-music aria-pressed="${musicEnabled}">Ambient music</button>
+      <small>“Meditation Impromptu 01” by <a href="https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100163" target="_blank" rel="noopener">Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></small>
       <small>Sound effects are on</small>
       <small data-audio-status role="status"></small>
     </div>
@@ -83,33 +77,17 @@ function note(destination, pitch, start, duration, volume, attack, wave = "sine"
 }
 
 function startMusic() {
-  if (musicBus || context?.state !== "running") return;
-  const bus = context.createGain();
-  bus.connect(context.destination);
-  musicBus = bus;
-  let next = context.currentTime + .06;
-  let bar = 0;
-  const schedule = () => {
-    if (context.state !== "running") return;
-    next = Math.max(next, context.currentTime + .05);
-    if (next - context.currentTime > 1) return;
-    const {pad, bells} = bars[bar];
-    pad.forEach(pitch => note(bus, pitch, next, 4.1, .018, .72));
-    bells.forEach((pitch, index) => note(bus, pitch, next + .25 + index * 1.16, 1.75, .024, .035, "triangle"));
-    next += 4;
-    bar = (bar + 1) % bars.length;
-  };
-  schedule();
-  timer = setInterval(schedule, 300);
+  if (!musicUnlocked) return;
+  if (!music) {
+    music = new Audio(new URL("../assets/meditation-impromptu-01.mp3", import.meta.url).href);
+    music.loop = true;
+    music.volume = .22;
+  }
+  if (music.paused) music.play().catch(() => {});
 }
 
 function stopMusic() {
-  if (!musicBus) return;
-  clearInterval(timer);
-  const bus = musicBus;
-  musicBus = null;
-  bus.gain.setTargetAtTime(0, context.currentTime, .045);
-  setTimeout(() => bus.disconnect(), 250);
+  music?.pause();
 }
 
 function playCue(kind) {
@@ -126,6 +104,8 @@ export function studyCue(kind) {
 export function mountStudyAudio(root) {
   const firstGesture = event => {
     if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+    musicUnlocked = true;
+    if (!event.target.closest("[data-study-music]")) syncStudyAudio();
     unlockAudio();
   };
   root.addEventListener("click", firstGesture, true);

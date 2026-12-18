@@ -6,7 +6,7 @@ import { mountStudyAudio, soundControls, syncStudyAudio } from "./study-audio.js
 const TEACHER_NAV = [
   ["Create and review", [
     ["/studio", "Curriculum", "See chapter coverage and review exact lesson drafts"],
-    ["../classic.html#/settings?tab=ai", "API connections", "Add keys, discover free models and manage student eligibility"],
+    ["/connections", "API connections", "Add keys, discover free models and manage student eligibility"],
     ["/studio/activity", "Provider activity", "See the models and tasks recorded by the gateway"],
     ["/create", "Create a chapter", "Choose a chapter and open Curriculum Studio"],
     ["/command/ask", "Ask AIMERS", "Give guidance and review an AI proposal"],
@@ -70,7 +70,7 @@ function mountStudyShell(groups, home) {
       <input id="study-search" type="search" placeholder="Find a tool…" autocomplete="off" autofocus>
       ${groups.map(([group, items]) => `<section class="study-tool-group" aria-label="${group}">
         <h3>${group}</h3>
-        ${items.map(([href, name, detail]) => `<a class="study-tool" href="${href.startsWith("/") ? "#" + href : href}"><span><strong>${name}</strong><small>${detail}</small></span><span>${icon("arrow-up-right")}</span></a>`).join("")}
+        ${items.map(([href, name, detail]) => `<a class="study-tool" href="#${href}"><span><strong>${name}</strong><small>${detail}</small></span><span>${icon("arrow-up-right")}</span></a>`).join("")}
       </section>`).join("")}
       <p id="study-no-tools" hidden>No tools match that search.</p>
       <div class="study-account">${home === "/command" ? '<a href="../classic.html#/lessons" class="study-action secondary">Advanced curriculum tools</a>' : ""}<button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-diag">Diagnostics</button><button type="button" id="study-signout">Sign out</button></div>
