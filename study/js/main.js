@@ -19,6 +19,7 @@ import * as atlas from "./atlas.js";
 import * as command from "./command.js";
 import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js";
 import { registerStudio } from "./studio.js";
+import { registerStudyPath } from "./study-path.js";
 
 const fatal = (m) => ($("#app").innerHTML = `<main class="auth"><div class="err">${esc(m)}</div></main>`);
 const LATER = {
@@ -44,7 +45,7 @@ async function boot() {
   if (!S.me.approved && !isTeacher()) return pendingScreen();
   const home = isTeacher() ? "/command" : "/workspace";
   const want = isTeacher() ? ["/command", "/today", "/lessons", "/questions", "/tests", "/calendar", "/tracker"] : ["/workspace", "/atlas", "/record", "/home", "/learn", "/practice", "/mytests", "/progress"];
-  if (isTeacher()) { command.register(); registerStudio(); registerTeacherPreview(); learn.registerReadOnlyPreview(); lessons.register(); questions.register(); tests.register(); calendar.register(); today.register(); tracker.register(); board.register(); settings.register(); students.register(); } else { registerStudentRoom(); atlas.register(); learn.register(); practice.register(); mytests.register(); progress.register(); board.register(); }
+  if (isTeacher()) { command.register(); registerStudio(); registerTeacherPreview(); registerStudyPath(true); learn.registerReadOnlyPreview(); lessons.register(); questions.register(); tests.register(); calendar.register(); today.register(); tracker.register(); board.register(); settings.register(); students.register(); } else { registerStudentRoom(); registerStudyPath(); atlas.register(); learn.register(); practice.register(); mytests.register(); progress.register(); board.register(); }
   for (const p of want) route(new RegExp("^" + p + "(/.*)?$"), () => soon(...LATER[p]));
   route(/^\/(login|register)?$/, () => go(home));
   mountShell();

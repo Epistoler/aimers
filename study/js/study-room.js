@@ -26,8 +26,8 @@ function openStudentRoom(preview = false) {
       <span class="signal-light" aria-hidden="true"></span><span>Welcome</span>
     </button>
     <div id="welcome-paths" hidden>${destinations([
-      [`${prefix}/learn`, "book-open-text", "Study", "Open a subject and follow its chapter tree"],
-      [`${prefix}/exams`, "pencil-line", "Practice", "Build a set or open a scheduled test"],
+      [`${prefix}/learn`, "book-open-text", "Study", "Follow a chapter roadmap and open its textbook"],
+      [`${prefix}/exams`, "pencil-line", "Practice", "Try chapter checkpoints or open a scheduled test"],
       [`${prefix}/progress`, "chart-no-axes-combined", "Check progress", "See completion and results"],
     ])}${prefix ? "" : '<details class="student-moments" hidden></details>'}</div>
   </section>`);
@@ -47,8 +47,8 @@ function examRoom(preview = false) {
   view(`<section class="welcome-flow">
     <h1 class="study-sr">Choose practice or test</h1>
     ${destinations([
-      [`${prefix}/practice?mode=practice`, "pencil-line", "Practice", "Get feedback as you go"],
-      [`${prefix}/practice?mode=test`, "timer", "Test", "Build a self-test or open a teacher-scheduled test"],
+      [`${prefix}/learn`, "pencil-line", "Practice", "Open a chapter to practise with its checkpoints"],
+      [`${prefix}/mytests`, "timer", "Assigned tests", "Open a teacher-scheduled test"],
     ])}
   </section>`);
 }
