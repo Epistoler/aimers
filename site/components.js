@@ -287,9 +287,18 @@ function mountSequence(container, visual, ctx, mode) {
     }));
     normalized.forEach((ev, i) => {
       if (Number.isFinite(ev.mapX) && Number.isFinite(ev.mapY)) {
-        mapSvg.append(svgEl("circle", { cx: ev.mapX, cy: ev.mapY, r: 7, fill: i === 0 ? "#f2b35c" : i === 1 ? "#6fd0c0" : "#ef7d6b" }));
-        const t = svgEl("text", { x: ev.mapX + 10, y: ev.mapY + 4, fill: "#ece7dc", "font-size": 10 });
-        t.textContent = ev.region || ev.id;
+        mapSvg.append(svgEl("circle", { cx: ev.mapX, cy: ev.mapY, r: 6.5, fill: i === 0 ? "#f2b35c" : i === 1 ? "#6fd0c0" : "#ef7d6b" }));
+        const alignLeft = ev.mapX < 140;
+        const labelText = ev.region || ev.id;
+        const shortLabel = labelText.length > 16 ? labelText.split(" (")[0] : labelText;
+        const t = svgEl("text", {
+          x: alignLeft ? ev.mapX - 10 : ev.mapX + 10,
+          y: ev.mapY + (i === 2 ? -8 : 4),
+          "text-anchor": alignLeft ? "end" : "start",
+          fill: "#ece7dc",
+          "font-size": 10.5,
+        });
+        t.textContent = shortLabel;
         mapSvg.append(t);
       }
     });

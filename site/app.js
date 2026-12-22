@@ -166,14 +166,22 @@ function showAudioCaption(text) {
 
 function syncAudioButtons(aState = audio.lastState) {
   dom.sfxBtn.setAttribute("aria-pressed", String(aState.sfxOn));
-  dom.sfxBtn.textContent = aState.sfxOn ? "Sound: On" : "Sound: Off";
+  dom.sfxBtn.textContent = aState.sfxOn ? "SFX On" : "SFX Off";
   dom.musicBtn.setAttribute("aria-pressed", String(aState.musicOn));
   const musicLabel = !aState.musicOn
-    ? "Music: Off"
+    ? "Music Off"
     : aState.mode === "lesson" || aState.mode === "practice"
-    ? "Music: Faded"
-    : "Music: On";
+    ? "Music ↓"
+    : "Music On";
   dom.musicBtn.textContent = musicLabel;
+  dom.musicBtn.setAttribute(
+    "aria-label",
+    !aState.musicOn
+      ? "Music off"
+      : aState.mode === "lesson" || aState.mode === "practice"
+      ? "Music faded out during lesson"
+      : "Music on"
+  );
 }
 
 audio.onChange(syncAudioButtons);
