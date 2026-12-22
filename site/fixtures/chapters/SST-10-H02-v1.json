@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 2,
+  "version": 1,
+  "fixtureOnly": true,
+  "notice": "Original Social Science fixture for shared cross-subject player check (awaiting teacher review).",
+  "chapter": {
+    "code": "SST-10-H02",
+    "title": "Nationalism in India",
+    "subject": "social-science",
+    "nodes": [
+      {
+        "id": "SST-10-H02-timeline",
+        "title": "Sequence key national movements",
+        "objective": "Place three landmark movements in chronological order and link each to its region.",
+        "estimatedMinutes": 3,
+        "prerequisites": [],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "sequence",
+            "phase": "explore",
+            "heading": "Order the timeline markers",
+            "instruction": "Arrange the three events from earliest to latest. Use the arrows to move events up or down, then check.",
+            "visual": {
+              "component": "timeline-sequence",
+              "caption": "Schematic India outline with marker pins for Champaran (Bihar), Nagpur/Calcutta session region, and Dandi (Gujarat).",
+              "params": {
+                "events": [
+                  { "id": "dandi", "label": "Dandi Salt March begins", "region": "Gujarat coast", "mapX": 115, "mapY": 165 },
+                  { "id": "champaran", "label": "Champaran indigo satyagraha", "region": "Bihar", "mapX": 235, "mapY": 115 },
+                  { "id": "ncm", "label": "Non-Cooperation Movement launched", "region": "All-India (Nagpur/Calcutta)", "mapX": 180, "mapY": 160 }
+                ]
+              },
+              "goal": { "orderedIds": ["champaran", "ncm", "dandi"] }
+            },
+            "support": {
+              "hints": [
+                "Gandhiji's earliest regional satyagraha supported indigo peasants in Bihar.",
+                "The Salt March to break the salt law happened last among these three (1930)."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Quick decade anchor",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Three decade anchors placing early satyagraha before nationwide movements.",
+                  "params": {
+                    "cards": [
+                      "Late 1910s (1917): local indigo peasants' struggle at Champaran, Bihar.",
+                      "Early 1920s (1920–22): nationwide Non-Cooperation Movement.",
+                      "1930: Civil Disobedience opens with the Salt March to Dandi, Gujarat."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "Cause and sequence",
+            "instruction": "Reveal how each movement widened participation.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "Progression from local agrarian protest to nationwide civil disobedience.",
+              "params": {
+                "cards": [
+                  "Champaran (1917) tested peaceful satyagraha with peasants locally.",
+                  "Non-Cooperation (1920) united towns and countryside against British institutions.",
+                  "Dandi Salt March (1930) turned an everyday necessity into a nationwide symbol."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Check your takeaway",
+            "instruction": "Write one sentence stating which movement came between Champaran and Dandi.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "Formative sequence reflection (scored grading runs on server once linked).",
+              "params": { "itemId": "SST-H02-I1" }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "SST-H02-I1",
+            "type": "short",
+            "prompt": "Why was salt chosen as the symbol of the 1930 Civil Disobedience Movement?"
+          }
+        ],
+        "rewards": { "onComplete": { "xp": 20 } }
+      }
+    ]
+  }
+}

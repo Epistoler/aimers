@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "version": 1,
+  "fixtureOnly": true,
+  "notice": "Original Science fixture for shared cross-subject player check (awaiting teacher review).",
+  "chapter": {
+    "code": "SCI-10-CH01",
+    "title": "Chemical Reactions and Equations",
+    "subject": "science",
+    "nodes": [
+      {
+        "id": "SCI-10-CH01-mass",
+        "title": "Mass balance in burning magnesium",
+        "objective": "Predict how mass changes when magnesium reacts with oxygen in open air.",
+        "estimatedMinutes": 3,
+        "prerequisites": [],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "predict",
+            "phase": "engage",
+            "heading": "Before you burn the ribbon",
+            "instruction": "A clean magnesium ribbon burns in air to form white magnesium oxide ash (2Mg + O2 -> 2MgO). Predict the mass of the ash compared to the ribbon alone.",
+            "visual": {
+              "component": "experiment-predict",
+              "caption": "Interactive balance pan showing magnesium ribbon before heating and magnesium oxide after reacting with oxygen from the air.",
+              "params": {
+                "scenario": "Magnesium ribbon (24 g) reacts completely with oxygen gas (16 g) from air to form white MgO powder.",
+                "choices": [
+                  { "id": "less", "label": "Less than the ribbon" },
+                  { "id": "same", "label": "Exactly the same as the ribbon" },
+                  { "id": "more", "label": "More than the ribbon" }
+                ],
+                "reactants": [
+                  { "label": "Mg", "mass": 24, "color": "#6fd0c0" },
+                  { "label": "O₂", "mass": 16, "color": "#f2b35c" }
+                ],
+                "productLabel": "MgO ash",
+                "productMass": 40
+              },
+              "goal": { "choiceId": "more" }
+            },
+            "support": {
+              "hints": [
+                "Air is not empty: oxygen gas joins the magnesium during burning.",
+                "Compare 24 g of magnesium alone with 24 g + 16 g of combined atoms."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Look at both reactants together",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Step-by-step comparison of atoms entering the solid product.",
+                  "params": {
+                    "cards": [
+                      "Before heating: only the Mg ribbon sits on the pan (24 g).",
+                      "During burning: O2 atoms from the air chemically bond to Mg.",
+                      "After burning: the solid MgO contains BOTH Mg and O atoms (40 g)."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "Why the ash weighed more",
+            "instruction": "Reveal each step of the conservation rule.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "Total mass of all reactants equals total mass of products.",
+              "params": {
+                "cards": [
+                  "No atoms were created or destroyed during the reaction.",
+                  "Oxygen came from the surrounding air, so it was invisible at the start.",
+                  "In a closed vessel, total mass stays constant: 24 g + 16 g = 40 g."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Formative reflection",
+            "instruction": "Explain in your own words why an open-pan burning reaction appears to gain mass.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "Formative written check (scored grading runs on server once linked).",
+              "params": { "itemId": "SCI-CH01-I1" }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "SCI-CH01-I1",
+            "type": "short",
+            "prompt": "If 12 g of carbon reacts completely with 32 g of oxygen in a closed jar, what is the total mass of carbon dioxide produced?"
+          }
+        ],
+        "rewards": { "onComplete": { "xp": 20 } }
+      }
+    ]
+  }
+}

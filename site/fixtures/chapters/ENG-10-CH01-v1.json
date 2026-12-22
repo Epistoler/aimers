@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 2,
+  "version": 1,
+  "fixtureOnly": true,
+  "notice": "Original English fixture for shared cross-subject player check (awaiting teacher review).",
+  "chapter": {
+    "code": "ENG-10-CH01",
+    "title": "Clause Ordering & Contrast",
+    "subject": "english",
+    "nodes": [
+      {
+        "id": "ENG-10-CH01-clauses",
+        "title": "Build a contrast sentence",
+        "objective": "Order dependent and main clauses using a contrast connector clearly.",
+        "estimatedMinutes": 3,
+        "prerequisites": [],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "arrange",
+            "phase": "explore",
+            "heading": "Arrange the sentence parts",
+            "instruction": "Order these four parts into one clear, grammatical sentence expressing hope after a setback.",
+            "visual": {
+              "component": "sentence-order",
+              "caption": "Interactive clause ordering tiles that assemble a complete preview sentence as you move them.",
+              "params": {
+                "tiles": [
+                  { "id": "t3", "text": "the farmer stayed hopeful." },
+                  { "id": "t1", "text": "Although the hailstorm" },
+                  { "id": "t2", "text": "destroyed the entire crop," },
+                  { "id": "t4", "text": "He refused to give up." }
+                ]
+              },
+              "goal": { "orderedIds": ["t1", "t2", "t3", "t4"] }
+            },
+            "support": {
+              "hints": [
+                "Look for the capitalised connector word that opens a dependent clause ('Although...').",
+                "Place the comma-ending part right before the main clause ending with a full stop."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Pattern of a contrast sentence",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Simple structure: Connector + cause clause, + main contrast clause.",
+                  "params": {
+                    "cards": [
+                      "1. Opener: 'Although' signals an unexpected contrast is coming.",
+                      "2. First clause ends with a comma: 'destroyed the entire crop,'",
+                      "3. Main clause finishes the thought: 'the farmer stayed hopeful.'"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "Why the comma matters",
+            "instruction": "Reveal how sentence rhythm clarifies meaning.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "Comma placement separates the dependent 'Although' clause from the main clause.",
+              "params": {
+                "cards": [
+                  "When a sentence begins with 'Although', put a comma after the first complete clause.",
+                  "Pronouns like 'He' refer back to the noun introduced in the previous sentence ('the farmer')."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Quick language check",
+            "instruction": "Rewrite the opening using 'Even though' in your notebook or below.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "Formative writing prompt (scored grading runs on server once linked).",
+              "params": { "itemId": "ENG-CH01-I1" }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "ENG-CH01-I1",
+            "type": "short",
+            "prompt": "Write one sentence about exam preparation that begins with 'Although' and uses a comma correctly."
+          }
+        ],
+        "rewards": { "onComplete": { "xp": 20 } }
+      }
+    ]
+  }
+}

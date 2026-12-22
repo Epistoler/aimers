@@ -1,0 +1,101 @@
+{
+  "fixtureNotice": "Local mock mirroring supabase.rpc('aimers_visual_catalog'). Replaced automatically when a real signed-in Supabase session is active.",
+  "subjects": [
+    {
+      "id": "mathematics",
+      "name": "Mathematics",
+      "chapters": [
+        {
+          "catalogChapterId": "cat-math-04",
+          "number": 4,
+          "title": "Quadratic Equations",
+          "chapterCode": "MATH-10-CH04",
+          "version": 2,
+          "available": true,
+          "nodeCount": 4,
+          "completedNodeCount": 0,
+          "fixtureFile": "./fixtures/chapters/MATH-10-CH04-v2.json",
+          "sourceNote": "Original learner projection generated via projectStudentChapter + SymPy."
+        },
+        {
+          "catalogChapterId": "cat-math-08",
+          "number": 8,
+          "title": "Introduction to Trigonometry",
+          "chapterCode": null,
+          "version": null,
+          "available": false,
+          "nodeCount": 0,
+          "completedNodeCount": 0,
+          "legacyPath": "../index.html#/learn",
+          "unavailableReason": "Interactive visual version is not released yet. You can open published HTML lessons in the existing reader if available."
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "name": "Science",
+      "chapters": [
+        {
+          "catalogChapterId": "cat-sci-01",
+          "number": 1,
+          "title": "Chemical Reactions and Equations",
+          "chapterCode": "SCI-10-CH01",
+          "version": 1,
+          "available": true,
+          "nodeCount": 1,
+          "completedNodeCount": 0,
+          "fixtureFile": "./fixtures/chapters/SCI-10-CH01-v1.json",
+          "sourceNote": "Original fixture activity (awaiting teacher review)."
+        },
+        {
+          "catalogChapterId": "cat-sci-02",
+          "number": 2,
+          "title": "Acids, Bases and Salts",
+          "chapterCode": null,
+          "version": null,
+          "available": false,
+          "nodeCount": 0,
+          "completedNodeCount": 0,
+          "legacyPath": "../index.html#/learn",
+          "unavailableReason": "Visual chapter not published yet. Check back after teacher approval."
+        }
+      ]
+    },
+    {
+      "id": "social-science",
+      "name": "Social Science",
+      "chapters": [
+        {
+          "catalogChapterId": "cat-sst-h02",
+          "number": 2,
+          "title": "Nationalism in India",
+          "chapterCode": "SST-10-H02",
+          "version": 1,
+          "available": true,
+          "nodeCount": 1,
+          "completedNodeCount": 0,
+          "fixtureFile": "./fixtures/chapters/SST-10-H02-v1.json",
+          "sourceNote": "Original fixture activity (awaiting teacher review)."
+        }
+      ]
+    },
+    {
+      "id": "english",
+      "name": "English",
+      "chapters": [
+        {
+          "catalogChapterId": "cat-eng-01",
+          "number": 1,
+          "title": "Clause Ordering & Contrast",
+          "chapterCode": "ENG-10-CH01",
+          "version": 1,
+          "available": true,
+          "nodeCount": 1,
+          "completedNodeCount": 0,
+          "fixtureFile": "./fixtures/chapters/ENG-10-CH01-v1.json",
+          "sourceNote": "Original fixture activity (awaiting teacher review)."
+        }
+      ]
+    }
+  ]
+}

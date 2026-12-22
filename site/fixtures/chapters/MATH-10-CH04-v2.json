@@ -1,0 +1,573 @@
+{
+  "schemaVersion": 2,
+  "version": 2,
+  "chapter": {
+    "code": "MATH-10-CH04",
+    "title": "Quadratic Equations",
+    "subject": "mathematics",
+    "nodes": [
+      {
+        "id": "MATH-10-CH04-identify",
+        "title": "Identify quadratic equations",
+        "objective": "Decide the degree and identify when the quadratic coefficient is nonzero.",
+        "estimatedMinutes": 4,
+        "prerequisites": [],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "notice",
+            "phase": "engage",
+            "heading": "Notice the highest power",
+            "instruction": "Move the slider and look at the curve.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 1,
+                "b": 2,
+                "c": 2,
+                "control": "c",
+                "min": -4,
+                "max": 4
+              }
+            }
+          },
+          {
+            "id": "explore",
+            "phase": "explore",
+            "heading": "Try it",
+            "instruction": "Change c and watch the graph. What stays the same?",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 1,
+                "b": 2,
+                "c": 2,
+                "control": "c",
+                "min": -4,
+                "max": 4
+              },
+              "goal": {
+                "realRootCount": 2
+              }
+            },
+            "support": {
+              "hints": [
+                "Count the places where the curve meets the horizontal axis.",
+                "Compare the turning point with the axis, then count the intersections again."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Compare the three cases",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Three parabolas with two crossings, one touch, and zero intersections.",
+                  "params": {
+                    "cards": [
+                      "y = x² − 1 crosses the horizontal axis twice, at x = −1 and x = 1.",
+                      "y = x² touches the horizontal axis once, at x = 0.",
+                      "y = x² + 1 stays above the horizontal axis, so it has no real roots."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "What happened?",
+            "instruction": "Reveal the rule step by step.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "The constant moves the curve up or down. A nonzero x² coefficient keeps the equation quadratic.",
+              "params": {
+                "cards": [
+                  "The constant moves the curve up or down. A nonzero x² coefficient keeps the equation quadratic.",
+                  "Read the coefficient of x².",
+                  "If it is zero, inspect the coefficient of x.",
+                  "A nonzero constant polynomial has degree zero."
+                ]
+              }
+            }
+          },
+          {
+            "id": "apply",
+            "phase": "elaborate",
+            "heading": "Use what you found",
+            "instruction": "Follow the worked example.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "Compare 4x + 8 = 0 with 2x² + 4x + 8 = 0.",
+              "params": {
+                "cards": [
+                  "Compare 4x + 8 = 0 with 2x² + 4x + 8 = 0."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Check your understanding",
+            "instruction": "Name the highest power with a nonzero coefficient.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "1x² + (2)x + (1) = 0 What is the degree of the polynomial?",
+              "params": {
+                "itemId": "I1"
+              }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "I1",
+            "type": "numeric",
+            "prompt": "1x² + (2)x + (1) = 0 What is the degree of the polynomial?"
+          },
+          {
+            "id": "I2",
+            "type": "numeric",
+            "prompt": "0x² + (2)x + (4) = 0 What is the degree of the polynomial?"
+          },
+          {
+            "id": "I3",
+            "type": "numeric",
+            "prompt": "0x² + (0)x + (3) = 0 What is the degree of the polynomial?"
+          }
+        ],
+        "rewards": {
+          "onComplete": {
+            "xp": 20
+          }
+        }
+      },
+      {
+        "id": "MATH-10-CH04-factor",
+        "title": "Find roots by factoring",
+        "objective": "Use a product equal to zero to find the real roots.",
+        "estimatedMinutes": 4,
+        "prerequisites": [
+          "MATH-10-CH04-identify"
+        ],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "notice",
+            "phase": "engage",
+            "heading": "Find roots from a product",
+            "instruction": "Move the slider and look at the curve.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 1,
+                "b": -5,
+                "c": 7,
+                "control": "c",
+                "min": 3,
+                "max": 8
+              }
+            }
+          },
+          {
+            "id": "explore",
+            "phase": "explore",
+            "heading": "Try it",
+            "instruction": "Move the curve until it crosses the horizontal axis twice.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 1,
+                "b": -5,
+                "c": 7,
+                "control": "c",
+                "min": 3,
+                "max": 8
+              },
+              "goal": {
+                "realRootCount": 2
+              }
+            },
+            "support": {
+              "hints": [
+                "Count the places where the curve meets the horizontal axis.",
+                "Compare the turning point with the axis, then count the intersections again."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Compare the three cases",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Three parabolas with two crossings, one touch, and zero intersections.",
+                  "params": {
+                    "cards": [
+                      "y = x² − 1 crosses the horizontal axis twice, at x = −1 and x = 1.",
+                      "y = x² touches the horizontal axis once, at x = 0.",
+                      "y = x² + 1 stays above the horizontal axis, so it has no real roots."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "What happened?",
+            "instruction": "Reveal the rule step by step.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "A root is an x-coordinate where y is zero. If two factors multiply to zero, at least one is zero.",
+              "params": {
+                "cards": [
+                  "A root is an x-coordinate where y is zero. If two factors multiply to zero, at least one is zero.",
+                  "Find two integers whose product is 12 and sum is −7.",
+                  "The factors are x − 3 and x − 4.",
+                  "Substitute x = 3 and x = 4 to check each root."
+                ]
+              }
+            }
+          },
+          {
+            "id": "apply",
+            "phase": "elaborate",
+            "heading": "Use what you found",
+            "instruction": "Follow the worked example.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "Solve x² − 7x + 12 = 0 by factoring it into (x − 3)(x − 4).",
+              "params": {
+                "cards": [
+                  "Solve x² − 7x + 12 = 0 by factoring it into (x − 3)(x − 4)."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Check your understanding",
+            "instruction": "Set each factor equal to zero and check the roots in the original equation.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "1x² + (-5)x + (6) = 0 List the distinct real roots from least to greatest, separated by commas.",
+              "params": {
+                "itemId": "I1"
+              }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "I1",
+            "type": "fill",
+            "prompt": "1x² + (-5)x + (6) = 0 List the distinct real roots from least to greatest, separated by commas."
+          },
+          {
+            "id": "I2",
+            "type": "fill",
+            "prompt": "1x² + (1)x + (-6) = 0 List the distinct real roots from least to greatest, separated by commas."
+          },
+          {
+            "id": "I3",
+            "type": "fill",
+            "prompt": "1x² + (0)x + (-16) = 0 List the distinct real roots from least to greatest, separated by commas."
+          }
+        ],
+        "rewards": {
+          "onComplete": {
+            "xp": 20
+          }
+        }
+      },
+      {
+        "id": "MATH-10-CH04-formula",
+        "title": "Use the quadratic formula",
+        "objective": "Find roots from the coefficients using the quadratic formula.",
+        "estimatedMinutes": 4,
+        "prerequisites": [
+          "MATH-10-CH04-factor"
+        ],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "notice",
+            "phase": "engage",
+            "heading": "Use the formula with both signs",
+            "instruction": "Move the slider and look at the curve.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 2,
+                "b": -6,
+                "c": 6,
+                "control": "c",
+                "min": 2,
+                "max": 7
+              }
+            }
+          },
+          {
+            "id": "explore",
+            "phase": "explore",
+            "heading": "Try it",
+            "instruction": "Change the constant until the graph has two crossings.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 2,
+                "b": -6,
+                "c": 6,
+                "control": "c",
+                "min": 2,
+                "max": 7
+              },
+              "goal": {
+                "realRootCount": 2
+              }
+            },
+            "support": {
+              "hints": [
+                "Count the places where the curve meets the horizontal axis.",
+                "Compare the turning point with the axis, then count the intersections again."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Compare the three cases",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Three parabolas with two crossings, one touch, and zero intersections.",
+                  "params": {
+                    "cards": [
+                      "y = x² − 1 crosses the horizontal axis twice, at x = −1 and x = 1.",
+                      "y = x² touches the horizontal axis once, at x = 0.",
+                      "y = x² + 1 stays above the horizontal axis, so it has no real roots."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "What happened?",
+            "instruction": "Reveal the rule step by step.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "Compute D = b² − 4ac. For D ≥ 0, substitute into x = (−b ± √D) ÷ (2a).",
+              "params": {
+                "cards": [
+                  "Compute D = b² − 4ac. For D ≥ 0, substitute into x = (−b ± √D) ÷ (2a).",
+                  "Calculate b² − 4ac.",
+                  "Find the two numerators using +√D and −√D.",
+                  "Divide each complete numerator by 2a."
+                ]
+              }
+            }
+          },
+          {
+            "id": "apply",
+            "phase": "elaborate",
+            "heading": "Use what you found",
+            "instruction": "Follow the worked example.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "A rectangle has width x and length x + 3. Its area is 28. The equation x² + 3x − 28 = 0 gives x = 4 or −7. The width is 4.",
+              "params": {
+                "cards": [
+                  "A rectangle has width x and length x + 3. Its area is 28. The equation x² + 3x − 28 = 0 gives x = 4 or −7. The width is 4."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Check your understanding",
+            "instruction": "Divide the entire numerator by 2a, then check both values.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "2x² + (-6)x + (4) = 0 List the distinct real roots from least to greatest, separated by commas.",
+              "params": {
+                "itemId": "I1"
+              }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "I1",
+            "type": "fill",
+            "prompt": "2x² + (-6)x + (4) = 0 List the distinct real roots from least to greatest, separated by commas."
+          },
+          {
+            "id": "I2",
+            "type": "fill",
+            "prompt": "2x² + (-5)x + (2) = 0 List the distinct real roots from least to greatest, separated by commas."
+          },
+          {
+            "id": "I3",
+            "type": "fill",
+            "prompt": "3x² + (1)x + (-2) = 0 List the distinct real roots from least to greatest, separated by commas."
+          }
+        ],
+        "rewards": {
+          "onComplete": {
+            "xp": 20
+          }
+        }
+      },
+      {
+        "id": "MATH-10-CH04-classify",
+        "title": "Predict the number of real roots",
+        "objective": "Use the sign of the discriminant to count distinct real roots.",
+        "estimatedMinutes": 4,
+        "prerequisites": [
+          "MATH-10-CH04-formula"
+        ],
+        "level": "standard",
+        "language": "en",
+        "slides": [
+          {
+            "id": "notice",
+            "phase": "engage",
+            "heading": "Read the number of roots",
+            "instruction": "Move the slider and look at the curve.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 1,
+                "b": -4,
+                "c": 6,
+                "control": "c",
+                "min": 0,
+                "max": 8
+              }
+            }
+          },
+          {
+            "id": "explore",
+            "phase": "explore",
+            "heading": "Try it",
+            "instruction": "Move c until the graph touches the axis once.",
+            "visual": {
+              "component": "quadratic-graph",
+              "caption": "A parabola with a coefficient slider. The horizontal-axis intersections show the distinct real roots.",
+              "params": {
+                "a": 1,
+                "b": -4,
+                "c": 6,
+                "control": "c",
+                "min": 0,
+                "max": 8
+              },
+              "goal": {
+                "realRootCount": 1
+              }
+            },
+            "support": {
+              "hints": [
+                "Count the places where the curve meets the horizontal axis.",
+                "Move the curve until its turning point lies on the axis."
+              ],
+              "afterMisses": 2,
+              "activity": {
+                "heading": "Compare the three cases",
+                "visual": {
+                  "component": "step-reveal",
+                  "caption": "Three parabolas with two crossings, one touch, and zero intersections.",
+                  "params": {
+                    "cards": [
+                      "y = x² − 1 crosses the horizontal axis twice, at x = −1 and x = 1.",
+                      "y = x² touches the horizontal axis once, at x = 0.",
+                      "y = x² + 1 stays above the horizontal axis, so it has no real roots."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "explain",
+            "phase": "explain",
+            "heading": "What happened?",
+            "instruction": "Reveal the rule step by step.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "A positive discriminant gives two distinct real roots. Zero gives one repeated real root. A negative value gives zero real roots.",
+              "params": {
+                "cards": [
+                  "A positive discriminant gives two distinct real roots. Zero gives one repeated real root. A negative value gives zero real roots.",
+                  "Calculate D = b² − 4ac for c = 3.",
+                  "Set D = 0 to find the touching case.",
+                  "Check which side of that value gives D below zero."
+                ]
+              }
+            }
+          },
+          {
+            "id": "apply",
+            "phase": "elaborate",
+            "heading": "Use what you found",
+            "instruction": "Follow the worked example.",
+            "visual": {
+              "component": "step-reveal",
+              "caption": "For x² − 4x + c = 0, D = 16 − 4c. Compare c = 3, 4 and 5.",
+              "params": {
+                "cards": [
+                  "For x² − 4x + c = 0, D = 16 − 4c. Compare c = 3, 4 and 5."
+                ]
+              }
+            }
+          },
+          {
+            "id": "check",
+            "phase": "evaluate",
+            "heading": "Check your understanding",
+            "instruction": "Count distinct real roots from the sign of the discriminant.",
+            "visual": {
+              "component": "practice-item",
+              "caption": "1x² + (0)x + (3) = 0 How many distinct real roots does it have?",
+              "params": {
+                "itemId": "I1"
+              }
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "I1",
+            "type": "numeric",
+            "prompt": "1x² + (0)x + (3) = 0 How many distinct real roots does it have?"
+          },
+          {
+            "id": "I2",
+            "type": "numeric",
+            "prompt": "1x² + (2)x + (1) = 0 How many distinct real roots does it have?"
+          },
+          {
+            "id": "I3",
+            "type": "numeric",
+            "prompt": "1x² + (-3)x + (1) = 0 How many distinct real roots does it have?"
+          }
+        ],
+        "rewards": {
+          "onComplete": {
+            "xp": 20
+          }
+        }
+      }
+    ]
+  }
+}
