@@ -147,12 +147,15 @@ export async function mountProductionConsole() {
     const host = state.hosts[0];
     const isOnline = state.connected && host && (host.effective_status || host.status) === "online" &&
       Date.now() - Date.parse(host.last_heartbeat_at) <= 90000;
+    const relayOnline = host?.capabilities?.ai_provider_online;
     const dot = $("#pcHostDot");
     const lbl = $("#pcHostLabel");
     const offlineBanner = $("#pcOfflineNotice");
     if (dot) dot.className = "sg-host-dot " + (isOnline ? "online" : "offline");
     if (lbl) lbl.textContent = !state.connected ? "AIMERS connection unavailable"
-      : isOnline ? `Personal PC online (${host.host_id})` : "Personal PC offline · cloud queue available";
+      : !isOnline ? "Personal PC offline · cloud queue available"
+      : relayOnline === false ? "Personal PC online · AI relay unavailable"
+      : relayOnline === true ? "Personal PC and AI relay online" : "Personal PC online";
     if (offlineBanner) offlineBanner.hidden = offlineBanner.dataset.productionNotice !== "production" || !state.connected || !!isOnline;
 
     // 2. Chat log
@@ -251,6 +254,12 @@ export async function mountProductionConsole() {
     if (aEl) {
       aEl.innerHTML = state.artifacts.length ? state.artifacts.map((a) => {
         const passed = a.deterministic_checks?.passed && a.independent_review?.approved;
+        const draftModel = a.payload?.relay_provenance?.model_used;
+        const reviewModel = a.independent_review?.reviewer;
+        const models = [
+          draftModel && `Draft by ${draftModel}`,
+          reviewModel && reviewModel !== "deterministic_gate" && `Reviewed by ${reviewModel}`,
+        ].filter(Boolean).join(" · ");
         return `
           <div class="atlas-node ${a.published ? "done" : passed ? "" : "excluded"}" style="margin-bottom:8px">
             <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
@@ -258,6 +267,7 @@ export async function mountProductionConsole() {
               <span class="pill">${esc(a.provenance_kind)} · ${esc(a.review_status)}</span>
             </div>
             <div class="small mut">${esc(a.chapter_code)} · ${esc(a.source_reference)} · SymPy/Checks: ${passed ? "Passed" : "Rejected / Held"}</div>
+            ${models ? `<div class="small mut">${esc(models)}</div>` : ""}
             ${a.published ? '<p>Recorded as approved in the production queue. Check Curriculum for student-visible lessons.</p>' :
               passed ? '<p>Queue artifact ready for review. Open Curriculum to preview and publish a saved lesson.</p><a href="#/studio">Open Curriculum</a>' :
               '<div class="small" style="color:var(--sg-coral);margin-top:4px">Blocked from publication until repaired (verification gate failed).</div>'}

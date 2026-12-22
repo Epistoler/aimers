@@ -33,6 +33,9 @@ const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const LVL = { Secure: "s", Developing: "d", Reteach: "r" };
 const status = (pr, p) => (!pr ? ["Not started", "w"] : pr.done ? ["Done", ""] : ["In progress · slide " + pr.last_slide + (p && p.n_slides ? " of " + p.n_slides : ""), "w"]);
+const subjectIcon = name => ({
+  Mathematics: "calculator", Science: "flask-conical", "Social Science": "globe",
+})[name] || "book-open-text";
 
 // ---------- Home ----------
 async function home() {
@@ -69,19 +72,19 @@ async function library(subjectId, preview = false) {
   const subject = subjects.find(row => row.id === subjectId);
   const choices = subject ? chapters.filter(chapter => chapter.subject_id === subjectId) : subjects;
   const done = new Set(progress.filter(part => part.done).map(part => part.part_id));
-  view(`<section class="study-focus lesson-shelf" aria-label="Lessons">
+  view(`<section class="study-focus lesson-shelf aimers-study-library" aria-label="Lessons">
     ${subject ? `<a class="study-back" href="#${prefix}/learn" aria-label="All subjects">${icon("arrow-left")}</a>` : ""}
     ${preview ? '<p class="study-eyebrow">Read-only student preview</p>' : ""}
     <h1>${subject ? esc(subject.name) : "Choose a subject"}</h1>
     <div class="study-options study-shelf">${choices.map(choice => {
       if (!subject) {
         const count = chapters.filter(chapter => chapter.subject_id === choice.id && available.has(chapter.id)).length;
-        return `<a class="study-choice" href="#${prefix}/learn/subject/${encodeURIComponent(choice.id)}"><strong>${esc(choice.name)}</strong><span>${count ? plural(count, "chapter") : "No published lessons yet"}</span><b>${icon("arrow-up-right")}</b></a>`;
+        return `<a class="aimers-library-row" href="#${prefix}/learn/subject/${encodeURIComponent(choice.id)}"><span class="aimers-library-icon">${icon(subjectIcon(choice.name))}</span><span><strong>${esc(choice.name)}</strong><small>${count ? plural(count, "chapter") : "No published lessons yet"}</small></span>${icon("arrow-right")}</a>`;
       }
       const chapterParts = parts.filter(part => part.chapter_id === choice.id);
       const completed = chapterParts.filter(part => done.has(part.id)).length;
       const summary = !chapterParts.length ? "Awaiting publication" : preview ? plural(chapterParts.length, "lesson part") : `${completed} of ${plural(chapterParts.length, "lesson part")} complete`;
-      return `<a class="study-choice" href="#${prefix}/learn/${encodeURIComponent(choice.id)}"><strong>${esc(choice.title)}</strong><span>Chapter ${esc(choice.number)} · ${summary}</span><b>${icon("arrow-up-right")}</b></a>`;
+      return `<a class="aimers-library-row" href="#${prefix}/learn/${encodeURIComponent(choice.id)}"><span class="aimers-library-icon">${icon(chapterParts.length ? "book-open-text" : "lock")}</span><span><strong>${esc(choice.title)}</strong><small>Chapter ${esc(choice.number)} · ${summary}</small></span>${icon("arrow-right")}</a>`;
     }).join("")}</div>
     ${choices.length ? "" : '<p class="mut">Your teacher has not published lessons here yet.</p>'}
   </section>`);
@@ -102,37 +105,37 @@ async function chapterParts(id, preview = false) {
   const progressByPart = new Map(prog.map(row => [row.part_id, row]));
   const levelByConcept = new Map(levels.map(row => [row.concept_id, row]));
   const completed = parts.filter(part => progressByPart.get(part.id)?.done).length;
+  const nextPart = parts.find(part => !progressByPart.get(part.id)?.done);
   const topics = concepts.map(concept => {
     const recorded = levelByConcept.get(concept.id);
     const level = recorded?.pct != null ? esc(recorded.level) + " · " + esc(recorded.pct) + "%" : "No assessment data yet";
     return "<li>" + esc(concept.name) + (preview ? "" : "<small>" + level + "</small>") + "</li>";
   }).join("");
-  const lessons = parts.map((part, index) => {
+  const lessons = parts.map(part => {
     const recorded = progressByPart.get(part.id);
     const slideTexts = Array.isArray(part.slide_texts) ? part.slide_texts : [];
     const slideCount = Math.max(1, Number(part.n_slides) || slideTexts.length);
-    const link = "#" + prefix + "/learn/" + id + "/" + encodeURIComponent(part.id);
-    if (slideCount === 1) return `<li><a href="${link}">${esc(part.title)}</a>${
-      preview ? "" : `<small>${esc(status(recorded, part)[0])}</small>`
-    }</li>`;
+    const link = "#" + prefix + "/learn/" + encodeURIComponent(id) + "/" + encodeURIComponent(part.id);
+    const state = recorded?.done ? "done" : nextPart?.id === part.id && !preview ? "current" : "ready";
+    const symbol = state === "done" ? "check" : state === "current" ? "play" : "book-open-text";
+    const step = `<a class="aimers-trail-node ${state}" href="${link}" aria-label="${esc(part.title)}">${icon(symbol)}</a>`;
     const slides = Array.from({length: slideCount}, (_, i) => {
       const number = i + 1;
       const title = String(slideTexts[i] || "").trim().split("\n")[0];
       const name = title && title.length <= 90 ? " · " + esc(title) : "";
       const lastOpened = recorded?.last_slide === number ? "<small>Last opened</small>" : "";
-      return '<li><a href="' + link + "?slide=" + number + '">Topic ' + number + name + "</a>" + lastOpened + "</li>";
+      return '<li><a href="' + link + "?slide=" + number + '"><span aria-hidden="true"></span>Topic ' + number + name + "</a>" + lastOpened + "</li>";
     }).join("");
     const completion = preview ? plural(slideCount, "topic") : esc(status(recorded, part)[0]);
-    return "<li><details" + (index === 0 ? " open" : "") + "><summary>" + esc(part.title) +
-      "<small>" + completion + "</small></summary><ul>" + slides + "</ul></details></li>";
+    return `<li>${step}<div class="aimers-trail-label"><a href="${link}"><strong>${esc(part.title)}</strong></a><small>${completion}</small>
+      ${slideCount > 1 ? `<details><summary>Topics</summary><ol>${slides}</ol></details>` : ""}</div></li>`;
   }).join("");
   const back = "#" + prefix + "/learn/subject/" + encodeURIComponent(chapter.subject_id);
   const tally = !preview && parts.length ? '<p class="mut">' + completed + " of " + plural(parts.length, "lesson part") + " complete</p>" : "";
-  const topicBranch = topics ? "<li><details><summary>Topic levels</summary><ul>" + topics + "</ul></details></li>" : "";
-  const lessonBranch = lessons ? "<ul>" + lessons + "</ul>" : '<p class="mut">No published lessons in this chapter yet.</p>';
-  view('<section class="study-focus lesson-shelf"><a class="study-back" href="' + back +
-    '" aria-label="Back to subject">' + icon("arrow-left") + "</a><h1>" + esc(chapter.title) + "</h1>" + tally +
-    '<ul class="chapter-tree">' + topicBranch + "<li>Published lessons" + lessonBranch + "</li></ul></section>");
+  const topicBranch = topics && !preview ? `<details class="aimers-topic-levels"><summary>Topic levels</summary><ul>${topics}</ul></details>` : "";
+  const lessonBranch = lessons ? `<ol class="aimers-trail" aria-label="Published lessons">${lessons}</ol>` : '<p class="mut">Your teacher hasn’t published a lesson in this chapter yet.</p>';
+  view(`<section class="study-focus lesson-shelf aimers-study-library"><a class="study-back" href="${back}" aria-label="Back to subject">${icon("arrow-left")}</a>
+    ${preview ? '<p class="study-eyebrow">Read-only student preview</p>' : ""}<h1>${esc(chapter.title)}</h1>${tally}${lessonBranch}${topicBranch}</section>`);
 }
 
 async function player(chId, partId) {
