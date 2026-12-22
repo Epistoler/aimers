@@ -1,10 +1,11 @@
-# AIMERS Front-End Assets Inventory & Licensing
+# AIMERS Site Assets & Licensing Inventory
 
-Every asset in `site/` is self-hosted or procedurally generated at runtime with **zero** third-party font CDNs, trackers, ads, or copyrighted media.
+All visual, typographic, and audio assets used by `site/` are 100% self-hosted or synthesized in-browser with **zero external CDN, font, image, or audio dependencies**.
 
-| Asset / Resource | Source & Method | Licence | Notes |
-| --- | --- | --- | --- |
-| Typography (`--font-sans`) | Device system fonts (`Lexend` if installed locally, `Nirmala UI` / `Kalinga` / `Noto Sans Oriya` for Odia, `system-ui`) | OS-native / Zero network fetch | Avoids external Google Fonts requests so student browsing emits zero third-party font beacons. |
-| Sound Effects (`tap`, `correct`, `tryAgain`, `hint`, `levelUp`, `nodeComplete`) | Synthesized in-browser via Web Audio API (`site/audio.js`) using triangle/sine oscillators and envelope shaping | Original / CC0 (authored for AIMERS) | OFF by default until the student taps the **Sound** button. Every cue emits a visible visual caption for accessibility. |
-| Calm Ambient Music (`playMusic` / `stopMusic`) | Synthesized soft pentatonic pad via Web Audio API (`site/audio.js`, frequencies C4–A4) | Original / CC0 (authored for AIMERS) | OFF by default until the student taps **Music**; separate Music and Effects volume controls; persisted in `localStorage`. |
-| Icons & Badges | Unicode symbols and inline `<svg>` geometric shapes | Public domain / inline vector | Zero external image requests; works cleanly offline and on slow 3G. |
+| Asset | Source / Generation | License | Notes |
+|---|---|---|---|
+| Typography | System font stack (`Georgia`, `system-ui`, `ui-monospace`) | OS built-in | Zero network requests |
+| Ambient background (`#ambient`) | Local Canvas 2D drifting particles | Original code | Automatically disabled when `prefers-reduced-motion: reduce` |
+| Sound effects & ambient music (`audio.js`) | Synthesized in-browser via Web Audio API | Original code | Default ON after first user tap/gesture; music smoothly fades OUT during active lessons and practice while SFX stay available; separate toggles & visual captions included |
+| Icons & Diagrams (`components.js`) | Inline SVG primitives (`quadratic-graph`, pan balance, schematic India outline) | Original code | Zero external SVG/image requests |
+| Learner fixtures (`fixtures/chapters/*.json`) | Original SymPy-verified projection (`MATH-10-CH04-v2.json`) + original cross-subject UI fixtures (`SCI-10-CH01-v1.json`, `SST-10-H02-v1.json`, `ENG-10-CH01-v1.json`) | Original | Zero NCERT text copying, zero answer keys in `MATH-10-CH04-v2.json`, zero student PII |

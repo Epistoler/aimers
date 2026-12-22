@@ -1,54 +1,104 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#3730a3">
-  <title>AIMERS — Class 10 Interactive Learning</title>
-  <link rel="stylesheet" href="./tokens.css">
-  <link rel="stylesheet" href="./styles.css">
-</head>
-<body>
-  <a class="skip-link" href="#main">Skip to main content</a>
-  <div class="app-shell">
-    <header class="topbar" id="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">A</span>
-        <span>AIMERS <span class="muted small" style="font-weight:500">Class 10</span></span>
-      </div>
-      <div class="toolbar-group" id="toolbar">
-        <span class="pill xp" id="hudXp" aria-label="Experience points and level">Lvl 1 · 0 XP</span>
-        <span class="pill ok" id="hudNet" aria-label="Connection status">Online</span>
-        <button class="btn-sm" id="btnLang" type="button" aria-label="Switch language">EN / ଓଡ଼ିଆ</button>
-        <button class="btn-sm" id="btnSfx" type="button" aria-pressed="false">🔇 Sound Off</button>
-        <button class="btn-sm" id="btnMusic" type="button" aria-pressed="false">♪ Music Off</button>
-        <button class="btn-sm" id="btnAudioSettings" type="button" aria-expanded="false" aria-controls="audioPanel" title="Volume settings">Vol</button>
-        <button class="btn-sm" id="btnTheme" type="button" aria-pressed="false">Theme</button>
-        <button class="btn-sm" id="btnMotion" type="button" aria-pressed="false">Motion</button>
-        <button class="btn-sm" id="btnRole" type="button">Teacher View</button>
-      </div>
-    </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0d12" />
+    <title>AIMERS — Guided Class 10 Learning</title>
+    <link rel="stylesheet" href="./tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <canvas id="ambient" aria-hidden="true"></canvas>
+    <div id="progress-track" aria-hidden="true"><div id="progress"></div></div>
 
-    <div id="audioPanel" class="card" hidden style="margin:8px 14px 0;padding:10px 14px">
-      <div class="row" style="justify-content:center;gap:18px">
-        <label class="row" style="margin:0;color:var(--ink)">Effects Volume
-          <input id="rngSfxVol" type="range" min="0" max="1" step="0.05" value="0.45" style="width:120px;min-height:24px">
-        </label>
-        <label class="row" style="margin:0;color:var(--ink)">Music Volume
-          <input id="rngMusicVol" type="range" min="0" max="1" step="0.05" value="0.2" style="width:120px;min-height:24px">
-        </label>
+    <div class="app-shell">
+      <header class="topbar">
+        <button id="brand-btn" class="brand" type="button" aria-label="AIMERS Home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>AIMERS</span>
+        </button>
+        <nav class="top-nav" aria-label="Primary navigation">
+          <button class="nav-pill" data-nav="study" type="button">Study</button>
+          <button class="nav-pill" data-nav="practice" type="button">Practice</button>
+          <button class="nav-pill" data-nav="progress" type="button">Progress</button>
+          <button id="account-btn" class="nav-pill" type="button">Preview</button>
+        </nav>
+      </header>
+
+      <div id="status-banner" class="status-banner" hidden>
+        <span id="status-text"></span>
+        <span id="outbox-text"></span>
+      </div>
+
+      <main id="main-stage" class="main-stage" tabindex="-1"></main>
+
+      <div id="audio-caption" class="audio-caption" aria-live="polite" hidden></div>
+
+      <footer class="bottom-bar" aria-label="Player and audio controls">
+        <div class="bar-group">
+          <button id="bar-back" class="bar-btn" type="button">Back</button>
+          <span id="bar-counter" class="bar-counter"></span>
+          <button id="bar-next" class="bar-btn" type="button">Next</button>
+        </div>
+        <div class="bar-group">
+          <button id="tutor-btn" class="bar-btn" type="button">Ask</button>
+          <button id="sfx-btn" class="bar-btn" type="button" aria-pressed="true">Sound</button>
+          <button id="music-btn" class="bar-btn" type="button" aria-pressed="true">Music</button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Optional smaller visual support detour modal (keeps original task & input untouched underneath) -->
+    <div id="support-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="support-title" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">Optional visual check</p>
+            <h2 id="support-title">Smaller task</h2>
+          </div>
+          <button id="support-close" class="bar-btn" type="button">Return to task</button>
+        </div>
+        <p class="player-instruction">Exploring this does not change your original answer or mark the main step complete.</p>
+        <div id="support-body"></div>
+        <div class="player-actions">
+          <button id="support-done" class="btn-primary" type="button">Back to my answer</button>
+        </div>
       </div>
     </div>
 
-    <nav class="main-nav" id="mainNav" aria-label="Primary"></nav>
+    <!-- Tutor / doubt sheet -->
+    <div id="tutor-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutor-title" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">Study helper</p>
+            <h2 id="tutor-title">Ask about this step</h2>
+          </div>
+          <button id="tutor-close" class="bar-btn" type="button">Close</button>
+        </div>
+        <div id="tutor-thread" class="reveal-list"></div>
+        <form id="tutor-form" class="player-actions">
+          <input id="tutor-input" class="practice-input" type="text" placeholder="Type a short question about the current step…" aria-label="Question for study helper" />
+          <button class="btn-primary" type="submit">Send</button>
+        </form>
+      </div>
+    </div>
 
-    <main id="main" class="container" tabindex="-1">
-      <div class="card"><p class="muted">Loading AIMERS interactive workspace…</p></div>
-    </main>
-  </div>
+    <!-- Account & audio settings sheet -->
+    <div id="account-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="account-title" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">Account &amp; settings</p>
+            <h2 id="account-title">Session status</h2>
+          </div>
+          <button id="account-close" class="bar-btn" type="button">Close</button>
+        </div>
+        <div id="account-body"></div>
+      </div>
+    </div>
 
-  <div id="caption" class="caption-bar" role="status" aria-live="polite" hidden></div>
-
-  <script type="module" src="./app.js"></script>
-</body>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>

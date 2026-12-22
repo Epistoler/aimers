@@ -1,750 +1,999 @@
-// AIMERS Phase C Static Front End (Student Path, 5E Node Player, Practice, Tutor & Teacher Screens).
-// Built against site/fixtures/ and SPEC.md. Zero external CDNs, zero trackers, offline-ready.
-import { ApiClient } from "./api-client.js";
-import { createAudioEngine } from "./audio.js";
+/**
+ * AIMERS Unified Student Experience Controller (v2)
+ *
+ * Shared flow across all 4 subjects:
+ *   Welcome -> Study (subjects & chapters) -> Winding Chapter Path -> Full-screen Activity Player
+ * Uses:
+ *   - components.js (shared renderer registry)
+ *   - activity-help.mjs (shared adaptive support state machine)
+ *   - supabase-client.js (authenticated RPCs + scoped offline outbox)
+ *   - audio.js (default ON after first tap; fades music OUT during lessons & practice)
+ */
+
+import { nextActivityHelp } from "./activity-help.mjs";
+import { audio } from "./audio.js";
+import { mountVisual } from "./components.js";
 import {
-  computeLevel,
   getOutbox,
-  loadProgressState,
-  saveProgressState,
+  getStepHelpState,
+  loadStepInput,
+  saveStepHelpState,
+  saveStepInput,
 } from "./offline.js";
+import { createAimersClient } from "./supabase-client.js";
 
-const $ = (sel, root = document) => root.querySelector(sel);
-const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  }[c]));
-
-let captionTimer = null;
-function showCaption(text) {
-  const bar = $("#caption");
-  if (!bar || !text) return;
-  bar.textContent = text;
-  bar.hidden = false;
-  clearTimeout(captionTimer);
-  captionTimer = setTimeout(() => { bar.hidden = true; }, 2800);
-}
-
-const audio = createAudioEngine(showCaption);
-const state = {
-  progress: loadProgressState(),
-  role: "student", // "student" | "teacher" (fixture preview switch)
-  activeSubject: "mathematics",
-  catalog: null,
-  chapters: {},
-  bank: null,
-  teacher: null,
-  tutorOpen: false,
-  tutorMessages: [],
-  sessionCombo: 0,
-  route: "#/path",
+const el = (tag, cls = "", text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
 };
 
-function applyDisplayPrefs() {
-  document.documentElement.dataset.theme = state.progress.theme || "light";
-  document.documentElement.dataset.motion = state.progress.reducedMotion ? "reduced" : "full";
-  const main = $("#main");
-  if (main) main.setAttribute("lang", state.progress.lang === "or" ? "or" : "en");
-  const lvl = computeLevel(state.progress.xp);
-  $("#hudXp").textContent = `Lvl ${lvl.level} · ${state.progress.xp} XP${state.sessionCombo >= 2 ? ` · ${state.sessionCombo}×` : ""}`;
-  $("#hudNet").textContent = navigator.onLine
-    ? (getOutbox().length ? `Online · ${getOutbox().length} syncing` : "Online")
-    : `Offline · ${getOutbox().length} saved`;
-  $("#hudNet").className = navigator.onLine ? "pill ok" : "pill warn";
+const dom = {
+  main: document.getElementById("main-stage"),
+  progress: document.getElementById("progress"),
+  banner: document.getElementById("status-banner"),
+  statusText: document.getElementById("status-text"),
+  outboxText: document.getElementById("outbox-text"),
+  brandBtn: document.getElementById("brand-btn"),
+  accountBtn: document.getElementById("account-btn"),
+  navPills: [...document.querySelectorAll("[data-nav]")],
+  barBack: document.getElementById("bar-back"),
+  barCounter: document.getElementById("bar-counter"),
+  barNext: document.getElementById("bar-next"),
+  tutorBtn: document.getElementById("tutor-btn"),
+  sfxBtn: document.getElementById("sfx-btn"),
+  musicBtn: document.getElementById("music-btn"),
+  caption: document.getElementById("audio-caption"),
+  supportModal: document.getElementById("support-modal"),
+  supportTitle: document.getElementById("support-title"),
+  supportBody: document.getElementById("support-body"),
+  supportClose: document.getElementById("support-close"),
+  supportDone: document.getElementById("support-done"),
+  tutorModal: document.getElementById("tutor-modal"),
+  tutorClose: document.getElementById("tutor-close"),
+  tutorThread: document.getElementById("tutor-thread"),
+  tutorForm: document.getElementById("tutor-form"),
+  tutorInput: document.getElementById("tutor-input"),
+  accountModal: document.getElementById("account-modal"),
+  accountClose: document.getElementById("account-close"),
+  accountBody: document.getElementById("account-body"),
+  ambient: document.getElementById("ambient"),
+};
 
-  const prefs = audio.getPrefs();
-  $("#btnSfx").textContent = prefs.sfxEnabled ? "🔊 Sound On" : "🔇 Sound Off";
-  $("#btnSfx").setAttribute("aria-pressed", String(prefs.sfxEnabled));
-  $("#btnMusic").textContent = prefs.musicEnabled ? "♫ Music On" : "♪ Music Off";
-  $("#btnMusic").setAttribute("aria-pressed", String(prefs.musicEnabled));
-  $("#btnTheme").textContent = state.progress.theme === "dark" ? "☀ Light" : "🌙 Dark";
-  $("#btnTheme").setAttribute("aria-pressed", String(state.progress.theme === "dark"));
-  $("#btnMotion").textContent = state.progress.reducedMotion ? "Motion: Low" : "Motion: Full";
-  $("#btnMotion").setAttribute("aria-pressed", String(state.progress.reducedMotion));
-  $("#btnLang").textContent = state.progress.lang === "or" ? "ଓଡ଼ିଆ (Preview)" : "EN / ଓଡ଼ିଆ";
-  $("#btnRole").textContent = state.role === "teacher" ? "Student View" : "Teacher View";
+let client = createAimersClient(window.__AIMERS_SESSION || {});
+
+const state = {
+  view: "welcome", // welcome | study | path | player | practice | progress
+  catalog: null,
+  catalogSource: "fixture",
+  activeSubjectId: "mathematics",
+  activeChapterCode: null,
+  activeLesson: null, // full learner projection { version, chapter: { code, title, subject, nodes } }
+  completedSteps: [], // [{ nodeId, stepId }]
+  activeNodeId: null,
+  slideIndex: 0,
+  stepStartedAt: Date.now(),
+  activeRenderer: null,
+  currentHelpState: null,
+  currentEffect: null,
+  lastFeedback: null,
+  captionTimer: null,
+  lastFocusedBeforeSupport: null,
+};
+
+// Expose safe diagnostics for automated verification (no secrets or answers)
+window.__AIMERS_DEBUG = () => ({
+  view: state.view,
+  userId: client.userId,
+  isAuthenticated: client.isAuthenticated,
+  activeSubjectId: state.activeSubjectId,
+  activeChapterCode: state.activeChapterCode,
+  activeNodeId: state.activeNodeId,
+  slideIndex: state.slideIndex,
+  outboxCount: client.getOutboxCount(),
+  completedCount: state.completedSteps.length,
+  audio: audio.lastState,
+});
+
+// Safe fixture-preview account switcher (no impact on real Supabase sessions)
+window.__AIMERS_SWITCH_ACCOUNT = async (userId) => {
+  if (client.isAuthenticated) return false;
+  window.__AIMERS_TEST_ACCOUNT = String(userId || "fixture-guest");
+  client = createAimersClient({});
+  state.activeChapterCode = null;
+  state.activeLesson = null;
+  state.completedSteps = [];
+  state.activeNodeId = null;
+  await loadCatalog();
+  render();
+  return true;
+};
+
+function isStepDone(nodeId, stepId) {
+  return state.completedSteps.some((s) => s.nodeId === nodeId && s.stepId === stepId);
 }
 
-function renderNav() {
-  const h = location.hash || (state.role === "teacher" ? "#/teacher/dashboard" : "#/path");
-  const tabs = state.role === "teacher"
-    ? [
-        ["#/teacher/dashboard", "📊 Dashboard"],
-        ["#/teacher/studio", "💬 Studio"],
-        ["#/teacher/inbox", "📥 Review Inbox"],
-      ]
-    : [
-        ["#/path", "🧭 Path"],
-        ["#/practice", "🎯 Practice"],
-        ["#/badges", "🏅 Progress"],
-      ];
-  $("#mainNav").innerHTML = tabs.map(([href, label]) => {
-    const active = h.startsWith(href) || (href === "#/path" && h.startsWith("#/lesson"));
-    return `<a class="nav-tab" href="${href}" ${active ? 'aria-current="page"' : ""}>${label}</a>`;
-  }).join("");
+function getNodeById(nodeId) {
+  return state.activeLesson?.chapter?.nodes?.find((n) => n.id === nodeId) || null;
 }
 
-function addXp(amount, reason, nodeId = null) {
-  const before = computeLevel(state.progress.xp).level;
-  state.progress.xp += amount;
-  saveProgressState(state.progress);
-  ApiClient.recordEvent({ type: "xp", amount, reason, nodeId });
-  const after = computeLevel(state.progress.xp).level;
-  if (after > before) {
-    audio.play("levelUp");
-    showCaption(`Level up! Welcome to Level ${after} (+${amount} XP).`);
-  }
-  applyDisplayPrefs();
+function isNodeComplete(node) {
+  return node.slides.length > 0 && node.slides.every((s) => isStepDone(node.id, s.id));
 }
 
-function nodeText(node, field) {
-  if (state.progress.lang === "or" && node.i18n?.or?.[field]) return node.i18n.or[field];
-  return node[field];
-}
-function nodeTitle(node) {
-  if (state.progress.lang === "or" && node.title_or) return node.title_or;
-  return node.title;
-}
-function phaseText(node, phaseKey) {
-  if (state.progress.lang === "or" && node.i18n?.or?.phases?.[phaseKey]) return node.i18n.or.phases[phaseKey];
-  return node.phases[phaseKey];
-}
-function odiaBannerHtml() {
-  if (state.progress.lang !== "or") return "";
-  return `<div class="notice warn lang-or" style="margin-bottom:12px"><b>ଓଡ଼ିଆ (Preview only — needs human Odia review):</b> Unapproved Odia text must be reviewed by a teacher before publishing live. Math checks remain language-independent.</div>`;
-}
-
-// ---------- VIEW 1: STUDENT PATH (#/path) ----------
-async function viewPath() {
-  const { data: cat } = await ApiClient.getCatalog();
-  state.catalog = cat;
-  const sub = cat.subjects.find((s) => s.id === state.activeSubject) || cat.subjects[0];
-  const chMeta = sub.chapters.find((c) => c.available) || sub.chapters[0];
-  let chData = null;
-  let fromCache = false;
-  if (chMeta && chMeta.available) {
-    const res = await ApiClient.getChapter(chMeta.code);
-    chData = res.data;
-    fromCache = res.fromCache;
-    state.chapters[chMeta.code] = chData;
-  }
-
-  const doneSet = new Set(state.progress.completedNodes);
-  let nextNode = null;
-  const nodeCards = (chData?.nodes || []).map((n, idx) => {
-    const done = doneSet.has(n.id);
-    const unlocked = done || (n.prerequisites || []).every((p) => doneSet.has(p));
-    const status = done ? "done" : unlocked ? "available" : "locked";
-    if (!done && unlocked && !nextNode) nextNode = n;
-    return `
-      <div class="path-node-card state-${status}">
-        <div class="row" style="flex-wrap:nowrap;flex:1;min-width:0">
-          <div class="node-orb" aria-hidden="true">${done ? "✓" : unlocked ? idx + 1 : "🔒"}</div>
-          <div style="min-width:0">
-            <div class="small muted">${esc(n.id)} · ${n.estimatedMinutes} min · +${n.rewards.onComplete.xp} XP</div>
-            <div style="font-weight:700" class="${state.progress.lang === "or" ? "lang-or" : ""}">${esc(nodeTitle(n))}</div>
-            <div class="small muted">${status === "done" ? `Completed · ${esc(n.rewards.onComplete.badge)}` : unlocked ? "Ready to learn" : "Complete previous node first"}</div>
-          </div>
-        </div>
-        ${unlocked ? `<a class="btn ${done ? "" : "btn-pri"}" href="#/lesson/${esc(chData.code)}/${esc(n.id)}">${done ? "Replay" : "Start"}</a>` : `<span class="pill">Locked</span>`}
-      </div>`;
-  }).join("");
-
-  const lvl = computeLevel(state.progress.xp);
-  $("#main").innerHTML = `
-    ${odiaBannerHtml()}
-    <section class="card hero">
-      <div class="row" style="justify-content:space-between;align-items:center">
-        <div>
-          <h1>Your Learning Path</h1>
-          <p class="muted small" style="margin:0">Short 5E nodes · Hints &amp; recovery built in · Zero countdown pressure${fromCache ? " · <b>Offline copy loaded</b>" : ""}</p>
-        </div>
-        ${nextNode ? `<a class="btn btn-pri" href="#/lesson/${esc(chData.code)}/${esc(nextNode.id)}">Continue → ${esc(nextNode.id.split("-").pop())}</a>` : ""}
-      </div>
-      <div style="margin-top:12px">
-        <div class="small muted">Level ${lvl.level} progress: ${lvl.xpIntoLevel} / ${lvl.xpForNext} XP</div>
-        <div class="step-progress-bar" style="margin:4px 0 0"><div class="step-progress-fill" style="width:${Math.round((lvl.xpIntoLevel / lvl.xpForNext) * 100)}%"></div></div>
-      </div>
-    </section>
-
-    <div class="row" role="tablist" aria-label="Subjects" style="margin-bottom:12px">
-      ${cat.subjects.map((s) => `
-        <button role="tab" aria-selected="${s.id === sub.id}" class="${s.id === sub.id ? "pri" : ""}" data-sub="${esc(s.id)}">
-          <span aria-hidden="true">${esc(s.icon)}</span> ${esc(state.progress.lang === "or" ? s.nameOr : s.name)}
-        </button>`).join("")}
-    </div>
-
-    ${chData ? `
-      <section class="card">
-        <div class="row" style="justify-content:space-between;align-items:center">
-          <div>
-            <h2>${esc(chData.code)}: ${esc(state.progress.lang === "or" ? chData.title_or : chData.title)}</h2>
-            <p class="small muted" style="margin:0">Source: ${esc(chData.source.book)} · ${esc(chData.source.provenance)}</p>
-          </div>
-          <span class="pill ok">${doneSet.size ? chData.nodes.filter((n) => doneSet.has(n.id)).length : 0} / ${chData.nodes.length} done</span>
-        </div>
-        <div class="path-wrap">${nodeCards}</div>
-      </section>
-    ` : `
-      <section class="card">
-        <h2>${esc(state.progress.lang === "or" ? chMeta.titleOr : chMeta.title)}</h2>
-        <p class="muted">${esc(chMeta.sourceNote)}</p>
-        <a class="btn btn-pri" href="#/practice">Try Practice Bank Items →</a>
-      </section>
-    `}
-  `;
-
-  $("#main").querySelectorAll("[data-sub]").forEach((b) => {
-    b.onclick = () => {
-      audio.play("tap");
-      state.activeSubject = b.dataset.sub;
-      viewPath();
-    };
+function isNodeUnlocked(node) {
+  const prereqs = node.prerequisites || [];
+  return prereqs.every((pid) => {
+    const p = getNodeById(pid);
+    return p ? isNodeComplete(p) : true;
   });
 }
 
-// ---------- VIEW 2: SINGLE-STEP 5E NODE PLAYER (#/lesson/<code>/<nodeId>) ----------
-async function viewLesson(chapterCode, nodeId) {
-  const { data: ch } = await ApiClient.getChapter(chapterCode);
-  const node = ch.nodes.find((n) => n.id === nodeId);
-  if (!node) { location.hash = "#/path"; return; }
+function getFirstUnfinishedSlideIndex(node) {
+  const idx = node.slides.findIndex((s) => !isStepDone(node.id, s.id));
+  return idx === -1 ? 0 : idx;
+}
 
-  const steps = [
-    { kind: "phase", key: "engage", label: "Engage" },
-    { kind: "phase", key: "explore", label: "Explore" },
-    { kind: "phase", key: "explain", label: "Explain" },
-    { kind: "phase", key: "elaborate", label: "Elaborate" },
-    ...node.items.map((it, idx) => ({ kind: "item", item: it, label: `Check ${idx + 1}` })),
-    { kind: "complete", label: "Done" },
-  ];
+function updateStatusChrome() {
+  const outCount = client.getOutboxCount();
+  const modeLabel = client.isAuthenticated
+    ? `Signed in${client.isTeacher ? " (Teacher)" : ""}`
+    : `Fixture Preview · ${client.userId}`;
+  dom.accountBtn.textContent = client.isAuthenticated ? "Account" : "Preview";
+  dom.banner.hidden = false;
+  dom.banner.classList.toggle("is-online-auth", client.isAuthenticated && navigator.onLine);
+  dom.statusText.textContent = `${modeLabel} · ${navigator.onLine ? "Online" : "Offline"}`;
+  dom.outboxText.textContent = outCount > 0 ? `${outCount} saved event(s) queued` : "Synced / up to date";
 
-  let idx = 0;
-  let hintsShown = 0;
-  let wrongTries = 0;
-  let itemSolved = false;
-  let remedialState = null; // { misc, solved: bool }
-  let selectedOpt = null;
-  let tutorReplies = [];
-  let nodeRewardGranted = false;
-
-  const miscMap = new Map((node.misconceptions || []).map((m) => [m.id, m]));
-
-  function renderStep() {
-    const step = steps[idx];
-    const pct = Math.round(((idx + 1) / steps.length) * 100);
-    const orClass = state.progress.lang === "or" ? "lang-or" : "";
-
-    let bodyHtml = "";
-    if (step.kind === "phase") {
-      bodyHtml = `
-        <span class="pill">5E · ${esc(step.label)}</span>
-        <h2 style="margin-top:8px" class="${orClass}">${esc(nodeTitle(node))}</h2>
-        <p class="small muted">Objective: ${esc(nodeText(node, "objective"))}</p>
-        <div class="card" style="background:var(--surface-soft);font-size:18px;line-height:1.7">
-          <p style="margin:0" class="${orClass}">${esc(phaseText(node, step.key))}</p>
-        </div>
-        ${step.key === "explain" ? `<div class="row" style="gap:6px;margin-bottom:10px">${(node.newIdeas || []).map((t) => `<span class="pill ok">Key idea: ${esc(t)}</span>`).join("")}</div>` : ""}
-        <div class="row" style="justify-content:space-between">
-          <button type="button" id="btnPrev" ${idx === 0 ? "disabled" : ""}>← Back</button>
-          <button type="button" class="pri" id="btnNext">Next Step →</button>
-        </div>`;
-    } else if (step.kind === "item") {
-      const it = step.item;
-      bodyHtml = `
-        <div class="row" style="justify-content:space-between">
-          <span class="pill">${esc(step.label)} · Difficulty ${it.difficulty}/3</span>
-          <span class="pill">${it.verify.method === "sympy" ? "SymPy-verified check" : "Key-verified check"}</span>
-        </div>
-        <h2 style="margin-top:10px">${esc(it.prompt)}</h2>
-        ${it.type === "mcq"
-          ? `<div id="optList">${it.options.map((o) => `
-              <button type="button" class="option-btn ${selectedOpt === o.id ? (itemSolved && o.correct ? "correct" : "selected") : ""}" data-oid="${esc(o.id)}" ${itemSolved ? "disabled" : ""}>
-                <b>${esc(o.id.toUpperCase())}.</b>&nbsp; ${esc(o.text)}
-              </button>`).join("")}</div>`
-          : `<label for="numInput">Your answer</label>
-             <input id="numInput" type="text" inputmode="decimal" placeholder="Enter numeric answer..." ${itemSolved ? "disabled" : ""}>`}
-
-        <div class="row" style="margin-top:8px">
-          ${!itemSolved ? `<button type="button" class="pri" id="btnCheck">Check Answer</button>` : ""}
-          ${!itemSolved ? `<button type="button" id="btnHint">${hintsShown === 0 ? "Show Hint 1" : hintsShown === 1 ? "Show Hint 2" : "All hints shown"}</button>` : ""}
-          <button type="button" id="btnToggleTutor">✨ Ask Tutor</button>
-        </div>
-
-        ${hintsShown > 0 ? `<div class="notice warn" style="margin-top:10px">${it.hints.slice(0, hintsShown).map((h, i) => `<div><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join("")}</div>` : ""}
-
-        ${itemSolved ? `
-          <div class="notice ok" style="margin-top:10px">
-            <b>Spot on! <span class="xp-pop">+${wrongTries === 0 && hintsShown === 0 ? 7 : 5} XP</span></b>
-            <div>${esc(it.explanation)}</div>
-          </div>
-          <div class="row" style="margin-top:12px;justify-content:flex-end">
-            <button type="button" class="pri" id="btnNext">Continue →</button>
-          </div>` : ""}
-
-        ${remedialState ? `
-          <div class="notice gentle" style="margin-top:10px">
-            <b>Let's pause and make this clear (no penalty!):</b>
-            <div>${esc(remedialState.misc.remedial.explanation)}</div>
-            <div class="small" style="margin-top:6px"><b>Worked example:</b> ${esc(remedialState.misc.remedial.example)}</div>
-            ${!remedialState.solved ? `
-              <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
-                <div class="small"><b>Quick follow-up check:</b> ${esc(remedialState.misc.remedial.checkItem.prompt)}</div>
-                ${remedialState.misc.remedial.checkItem.type === "mcq"
-                  ? remedialState.misc.remedial.checkItem.options.map((co) => `<button type="button" class="btn-sm" data-coid="${esc(co.id)}" data-right="${co.correct}">${esc(co.text)}</button>`).join(" ")
-                  : `<div class="row" style="margin-top:6px"><input id="remInput" type="text" placeholder="Answer..." style="max-width:140px"><button type="button" class="btn-sm pri" id="btnRemCheck">Check</button></div>`}
-                ${node.prerequisites?.length ? `<div class="small" style="margin-top:8px">Still stuck? <a href="#/lesson/${esc(chapterCode)}/${esc(node.prerequisites[0])}">Review prerequisite ${esc(node.prerequisites[0])}</a></div>` : ""}
-              </div>` : `<div class="small" style="margin-top:8px;color:var(--teal-ink)"><b>Nice recovery!</b> Now try the main question above again.</div>`}
-          </div>` : ""}
-      `;
-    } else {
-      if (!nodeRewardGranted) {
-        nodeRewardGranted = true;
-        if (!state.progress.completedNodes.includes(node.id)) {
-          state.progress.completedNodes.push(node.id);
-        }
-        if (!state.progress.badges.includes(node.rewards.onComplete.badge)) {
-          state.progress.badges.push(node.rewards.onComplete.badge);
-        }
-        addXp(node.rewards.onComplete.xp, "node_complete", node.id);
-        audio.play("nodeComplete");
-      }
-      const dots = state.progress.reducedMotion ? "" : Array.from({ length: 14 }, (_, i) => {
-        const colors = ["#4f46e5", "#0f766e", "#f59e0b", "#6d28d9"];
-        return `<span class="confetti-dot" style="left:${6 + i * 6.8}%;top:-6px;background:${colors[i % 4]};animation-delay:${(i % 5) * 0.08}s"></span>`;
-      }).join("");
-      bodyHtml = `
-        <div class="confetti-stage">
-          ${dots}
-          <div style="font-size:42px" aria-hidden="true">🏅</div>
-          <h2 class="xp-pop">Node Complete!</h2>
-          <p><b>${esc(nodeTitle(node))}</b></p>
-          <p class="row" style="justify-content:center">
-            <span class="pill xp">+${node.rewards.onComplete.xp} XP</span>
-            <span class="pill ok">Badge: ${esc(node.rewards.onComplete.badge)}</span>
-          </p>
-          <div class="row" style="justify-content:center;margin-top:14px">
-            <a class="btn btn-pri" href="#/path">Back to Path →</a>
-            <a class="btn" href="#/practice">Practice More</a>
-          </div>
-        </div>`;
-    }
-
-    const tutorDrawer = state.tutorOpen ? `
-      <aside class="card" aria-label="Cloud AI Tutor" style="border-color:var(--primary)">
-        <div class="row" style="justify-content:space-between">
-          <h3 style="margin:0">Cloud AI Tutor (Layer 2)</h3>
-          <button type="button" class="btn-sm" id="btnCloseTutor">Close</button>
-        </div>
-        <div class="notice warn small" style="margin:8px 0">AI Tutor (Mock Preview). Grounded only in ${esc(node.id)}. Do not share phone numbers, passwords, or addresses.</div>
-        <div class="stack" style="max-height:220px;overflow:auto;margin-bottom:8px" id="tutorLog">
-          ${tutorReplies.length ? tutorReplies.map((m) => `
-            <div class="notice ${m.role === "user" ? "" : "ok"}" style="padding:8px 10px">
-              <b>${m.role === "user" ? "You" : "Tutor"}:</b> ${esc(m.text)}
-              ${m.extra ? `<div class="small" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)"><b>Checked Extra (${esc(m.extra.verifiedBy)}):</b> ${esc(m.extra.prompt)} <em>(Answer: ${esc(m.extra.answer)})</em></div>` : ""}
-            </div>`).join("") : `<p class="small muted" style="margin:0">Ask for a simpler explanation, an example, or a SymPy-checked extra question.</p>`}
-        </div>
-        <div class="row" style="gap:6px">
-          <input id="tutorInp" type="text" class="grow" placeholder="e.g. Give me an extra question" aria-label="Ask the AI tutor">
-          <button type="button" class="pri" id="btnTutorSend">Ask</button>
-        </div>
-      </aside>` : "";
-
-    $("#main").innerHTML = `
-      ${odiaBannerHtml()}
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
-        <a class="btn btn-sm" href="#/path">← Path</a>
-        <span class="small muted">${esc(node.id)} · Step ${idx + 1} of ${steps.length}</span>
-      </div>
-      <div class="step-progress-bar" aria-label="Lesson progress"><div class="step-progress-fill" style="width:${pct}%"></div></div>
-      <section class="card">${bodyHtml}</section>
-      ${tutorDrawer}
-    `;
-
-    // Bind navigation
-    if ($("#btnPrev")) $("#btnPrev").onclick = () => { audio.play("tap"); idx -= 1; renderStep(); };
-    if ($("#btnNext")) $("#btnNext").onclick = () => {
-      audio.play("tap");
-      idx += 1;
-      hintsShown = 0; wrongTries = 0; itemSolved = false; remedialState = null; selectedOpt = null;
-      renderStep();
-    };
-
-    // Bind MCQ selections
-    $("#main").querySelectorAll("[data-oid]").forEach((btn) => {
-      btn.onclick = () => { selectedOpt = btn.dataset.oid; audio.play("tap"); renderStep(); };
-    });
-
-    if ($("#btnHint")) $("#btnHint").onclick = () => {
-      if (hintsShown < step.item.hints.length) {
-        hintsShown += 1;
-        audio.play("hint");
-        renderStep();
-      }
-    };
-
-    if ($("#btnCheck")) $("#btnCheck").onclick = () => {
-      const it = step.item;
-      let isRight = false;
-      let miscId = null;
-      if (it.type === "mcq") {
-        if (!selectedOpt) return showCaption("Pick an option first.");
-        const opt = it.options.find((o) => o.id === selectedOpt);
-        isRight = Boolean(opt?.correct);
-        miscId = opt?.misconception || null;
-      } else {
-        const val = ($("#numInput")?.value || "").trim();
-        if (!val) return showCaption("Type your answer first.");
-        isRight = val === String(it.answer).trim() || Number(val) === Number(it.answer);
-      }
-      if (isRight) {
-        itemSolved = true;
-        remedialState = null;
-        state.sessionCombo += 1;
-        state.progress.bestCombo = Math.max(state.progress.bestCombo, state.sessionCombo);
-        const xpGain = wrongTries === 0 && hintsShown === 0 ? 7 : 5;
-        addXp(xpGain, "item_correct", node.id);
-        audio.play("correct");
-      } else {
-        wrongTries += 1;
-        state.sessionCombo = 0;
-        audio.play("tryAgain");
-        if (miscId && !state.progress.misconceptionsHit.includes(miscId)) {
-          state.progress.misconceptionsHit.push(miscId);
-          saveProgressState(state.progress);
-        }
-        ApiClient.recordEvent({ type: "item_miss", nodeId: node.id, itemId: it.id, misconception: miscId });
-        const misc = miscMap.get(miscId || "") || node.misconceptions[0];
-        if (misc) remedialState = { misc, solved: false };
-        if (hintsShown === 0) hintsShown = 1;
-      }
-      renderStep();
-    };
-
-    // Remedial follow-up checks
-    $("#main").querySelectorAll("[data-coid]").forEach((b) => {
-      b.onclick = () => {
-        if (b.dataset.right === "true") {
-          remedialState.solved = true;
-          audio.play("correct");
-          addXp(2, "remedial_recovery", node.id);
-        } else {
-          audio.play("tryAgain");
-          showCaption("Read the worked example right above and try again.");
-        }
-        renderStep();
-      };
-    });
-    if ($("#btnRemCheck")) $("#btnRemCheck").onclick = () => {
-      const val = ($("#remInput")?.value || "").trim();
-      const exp = String(remedialState.misc.remedial.checkItem.answer).trim();
-      if (val === exp || Number(val) === Number(exp)) {
-        remedialState.solved = true;
-        audio.play("correct");
-        addXp(2, "remedial_recovery", node.id);
-      } else {
-        audio.play("tryAgain");
-        showCaption(`Try again — hint: ${remedialState.misc.remedial.checkItem.hints[0]}`);
-      }
-      renderStep();
-    };
-
-    // Tutor drawer controls
-    if ($("#btnToggleTutor")) $("#btnToggleTutor").onclick = () => { state.tutorOpen = !state.tutorOpen; renderStep(); };
-    if ($("#btnCloseTutor")) $("#btnCloseTutor").onclick = () => { state.tutorOpen = false; renderStep(); };
-    if ($("#btnTutorSend")) {
-      const send = async () => {
-        const msg = ($("#tutorInp")?.value || "").trim();
-        if (!msg) return;
-        tutorReplies.push({ role: "user", text: msg });
-        const res = await ApiClient.askCloudTutor(msg, node.id);
-        tutorReplies.push({ role: "tutor", text: res.reply, extra: res.extraQuestion });
-        renderStep();
-      };
-      $("#btnTutorSend").onclick = send;
-      $("#tutorInp").onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); send(); } };
-    }
+  for (const pill of dom.navPills) {
+    const match =
+      pill.dataset.nav === state.view ||
+      (pill.dataset.nav === "study" && (state.view === "path" || state.view === "player"));
+    pill.classList.toggle("is-active", match);
   }
-
-  renderStep();
 }
 
-// ---------- VIEW 3: ADAPTIVE PRACTICE (#/practice) ----------
-async function viewPractice() {
-  const { data: cat } = await ApiClient.getCatalog();
-  const { data: bank, fromCache } = await ApiClient.getQuestionBank();
-  let filterSub = "all";
-  let answeredMap = {};
-
-  function draw() {
-    const pool = bank.items
-      .filter((q) => filterSub === "all" || q.subject === filterSub)
-      .sort((a, b) => {
-        const am = state.progress.misconceptionsHit.includes(a.misconception) ? 0 : 1;
-        const bm = state.progress.misconceptionsHit.includes(b.misconception) ? 0 : 1;
-        return am - bm || a.difficulty - b.difficulty;
-      });
-
-    $("#main").innerHTML = `
-      ${odiaBannerHtml()}
-      <section class="card hero">
-        <h1>Adaptive Practice Bank</h1>
-        <p class="small muted" style="margin:0">Pre-built verified questions (no live Relay calls). Prioritises misconceptions you encountered.${fromCache ? " · <b>Offline bank loaded</b>" : ""}</p>
-        <div class="row" style="margin-top:10px">
-          <button type="button" class="${filterSub === "all" ? "pri" : ""} btn-sm" data-ps="all">All Subjects</button>
-          ${cat.subjects.map((s) => `<button type="button" class="${filterSub === s.id ? "pri" : ""} btn-sm" data-ps="${esc(s.id)}">${esc(s.name)}</button>`).join("")}
-        </div>
-      </section>
-      ${pool.map((q) => {
-        const st = answeredMap[q.id];
-        return `
-          <article class="card">
-            <div class="row" style="justify-content:space-between;margin-bottom:6px">
-              <span class="pill">${esc(q.subject)} · ${esc(q.cbseType)} · ${q.marks}m · Diff ${q.difficulty}</span>
-              <span class="pill ${q.source.kind === "original" ? "warn" : "ok"}">${esc(q.source.label)}</span>
-            </div>
-            <h3 style="margin-bottom:8px">${esc(q.prompt)}</h3>
-            <div class="stack" style="gap:6px">
-              ${q.options.map((opt, idx) => `
-                <button type="button" class="option-btn ${st ? (idx === q.correctIndex ? "correct" : idx === st.choice ? "try-again" : "") : ""}" data-pq="${esc(q.id)}" data-pi="${idx}" ${st ? "disabled" : ""}>
-                  ${esc(opt)}
-                </button>`).join("")}
-            </div>
-            ${st ? `<div class="notice ${st.right ? "ok" : "warn"}" style="margin-top:8px"><b>${st.right ? "Correct (+5 XP)!" : "Good attempt — review:"}</b> ${esc(q.explanation)}</div>` : `<div class="small muted" style="margin-top:6px">Hint: ${esc(q.hints[0])}</div>`}
-          </article>`;
-      }).join("")}`;
-
-    $("#main").querySelectorAll("[data-ps]").forEach((b) => { b.onclick = () => { filterSub = b.dataset.ps; draw(); }; });
-    $("#main").querySelectorAll("[data-pq]").forEach((b) => {
-      b.onclick = () => {
-        const q = bank.items.find((x) => x.id === b.dataset.pq);
-        const choice = Number(b.dataset.pi);
-        const right = choice === q.correctIndex;
-        answeredMap[q.id] = { choice, right };
-        if (right) { addXp(5, "practice_correct", q.nodeId); audio.play("correct"); }
-        else { audio.play("tryAgain"); }
-        draw();
-      };
-    });
-  }
-  draw();
+function showAudioCaption(text) {
+  if (!text) return;
+  dom.caption.textContent = text;
+  dom.caption.hidden = false;
+  clearTimeout(state.captionTimer);
+  state.captionTimer = setTimeout(() => {
+    dom.caption.hidden = true;
+  }, 1600);
 }
 
-// ---------- VIEW 4: PROGRESS & BADGES (#/badges) ----------
-function viewBadges() {
-  const lvl = computeLevel(state.progress.xp);
-  $("#main").innerHTML = `
-    <section class="card hero">
-      <h1>Your Progress &amp; Badges</h1>
-      <p class="muted small">Effort, recovery, and completion — no loss-of-lives or countdown guilt.</p>
-      <div class="row">
-        <span class="pill xp">Level ${lvl.level}</span>
-        <span class="pill ok">${state.progress.xp} Total XP</span>
-        <span class="pill">Best Combo: ${state.progress.bestCombo}×</span>
-        <span class="pill">Nodes Completed: ${state.progress.completedNodes.length}</span>
-      </div>
-    </section>
-    <section class="card">
-      <h2>Unlocked Badges</h2>
-      <div class="row">
-        ${state.progress.badges.length
-          ? state.progress.badges.map((b) => `<span class="pill ok" style="font-size:14px;padding:8px 14px">🏅 ${esc(b)}</span>`).join("")
-          : `<p class="muted">Complete your first 5E node on the Path to earn your first badge!</p>`}
-      </div>
-    </section>`;
+function syncAudioButtons(aState = audio.lastState) {
+  dom.sfxBtn.setAttribute("aria-pressed", String(aState.sfxOn));
+  dom.sfxBtn.textContent = aState.sfxOn ? "Sound: On" : "Sound: Off";
+  dom.musicBtn.setAttribute("aria-pressed", String(aState.musicOn));
+  const musicLabel = !aState.musicOn
+    ? "Music: Off"
+    : aState.mode === "lesson" || aState.mode === "practice"
+    ? "Music: Faded"
+    : "Music: On";
+  dom.musicBtn.textContent = musicLabel;
 }
 
-// ---------- TEACHER SCREENS (UI only on fixtures; backend owned by Codex) ----------
-async function viewTeacherDashboard() {
-  const { data: td } = await ApiClient.getTeacherData();
-  $("#main").innerHTML = `
-    <section class="card hero">
-      <h1>Teacher Briefing Dashboard</h1>
-      <p class="small muted" style="margin:0">Named per-student view for live online classes (demo fixtures). Student names stay local and are NEVER sent to Relay.</p>
-    </section>
-    <div class="card scroll-x">
-      <table>
-        <thead><tr><th>Student (Alias)</th><th>Nodes</th><th>Mastery</th><th>Hints / Time</th><th>Misconceptions</th><th>Tutor Summary</th><th>Action</th></tr></thead>
-        <tbody>
-          ${td.students.map((s) => `
-            <tr>
-              <td><b>${esc(s.name)}</b><div class="small muted">${esc(s.alias)}</div>${s.needsTeacher ? '<span class="pill gentle-err">Needs you</span>' : '<span class="pill ok">On track</span>'}</td>
-              <td>${s.completedNodes} / ${s.totalNodes}</td>
-              <td><b>${s.masteryPct}%</b>${s.stuckNode ? `<div class="small muted">Stuck: ${esc(s.stuckNode)}</div>` : ""}</td>
-              <td>${s.hintsUsed} hints · ${s.minutesSpent}m</td>
-              <td>${s.misconceptionsHit.map((m) => `<span class="pill warn">${esc(m)}</span>`).join(" ")}</td>
-              <td class="small">${esc(s.tutorSummary)}</td>
-              <td><button type="button" class="btn-sm pri" data-remedial="${esc(s.stuckNode || "MATH-10-CH04-N02")}" data-misc="${esc(s.misconceptionsHit[0] || "M2")}">Draft Remedial Job</button></td>
-            </tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
-    <div id="jobPayloadPreview"></div>
-  `;
-  $("#main").querySelectorAll("[data-remedial]").forEach((btn) => {
-    btn.onclick = () => {
-      const payload = {
-        chapter: "MATH-10-CH04",
-        nodeId: btn.dataset.remedial,
-        misconceptionId: btn.dataset.misc,
-        affectedStudentsCount: td.students.filter((s) => s.misconceptionsHit.includes(btn.dataset.misc)).length,
-        containsStudentNames: false,
-      };
-      $("#jobPayloadPreview").innerHTML = `<div class="notice ok"><b>De-identified content-only Relay job payload prepared (zero student names or answers):</b><pre style="margin:6px 0 0;overflow:auto">${esc(JSON.stringify(payload, null, 2))}</pre></div>`;
-      showCaption("Content-only remedial draft prepared (names stripped).");
-    };
-  });
+audio.onChange(syncAudioButtons);
+
+// Unlock audio cleanly on first real gesture anywhere
+function unlockOnce() {
+  audio.unlock();
+  syncAudioButtons();
+  window.removeEventListener("pointerdown", unlockOnce);
+  window.removeEventListener("keydown", unlockOnce);
 }
+window.addEventListener("pointerdown", unlockOnce, { passive: true });
+window.addEventListener("keydown", unlockOnce, { passive: true });
 
-async function viewTeacherStudio() {
-  const { data: td } = await ApiClient.getTeacherData();
-  const { data: ch } = await ApiClient.getChapter("MATH-10-CH04");
-  const sampleNode = ch.nodes[1];
-  const messages = [...td.studioSeedChat];
-
-  function draw() {
-    $("#main").innerHTML = `
-      <div class="grid-2">
-        <section class="card">
-          <h1>Teacher Studio Chat</h1>
-          <p class="small muted">Talk naturally to draft node edits or extra questions (fixture preview; backend wired by Codex).</p>
-          <div class="stack" style="max-height:280px;overflow:auto;margin-bottom:10px">
-            ${messages.map((m) => `<div class="notice ${m.role === "user" ? "" : "ok"}"><b>${m.role === "user" ? "Teacher" : "Studio AI"}:</b> ${esc(m.text)}</div>`).join("")}
-          </div>
-          <div class="row" style="gap:6px">
-            <input id="studioInp" class="grow" placeholder="e.g. Add a hint about moving constants to LHS">
-            <button type="button" class="pri" id="btnStudioSend">Send</button>
-          </div>
-        </section>
-        <section class="card">
-          <h2>See it as the student sees it</h2>
-          <span class="pill ok">Live Preview · ${esc(sampleNode.id)}</span>
-          <h3 style="margin-top:8px">${esc(sampleNode.title)}</h3>
-          <p class="small muted">${esc(sampleNode.objective)}</p>
-          <div class="notice" style="margin-bottom:8px"><b>Engage:</b> ${esc(sampleNode.phases.engage)}</div>
-          <div class="notice" style="margin-bottom:8px"><b>Explain:</b> ${esc(sampleNode.phases.explain)}</div>
-          <div class="small muted"><b>Check 1:</b> ${esc(sampleNode.items[0].prompt)}</div>
-        </section>
-      </div>`;
-    $("#btnStudioSend").onclick = () => {
-      const val = ($("#studioInp").value || "").trim();
-      if (!val) return;
-      messages.push({ role: "user", text: val });
-      messages.push({ role: "assistant", text: `Drafted update note for ${sampleNode.id}: "${val}". Ready for independent verifier and your review in Review Inbox.` });
-      draw();
-    };
-  }
-  draw();
-}
-
-async function viewTeacherInbox() {
-  const { data: td } = await ApiClient.getTeacherData();
-  const checkedOdia = new Set();
-  const approved = new Set();
-
-  function draw() {
-    $("#main").innerHTML = `
-      <section class="card hero">
-        <h1>Review Inbox &amp; Approval Gate</h1>
-        <p class="small muted" style="margin:0">Every node shows writer, independent verifier, source hash, and checks. Unreviewed Odia stays blocked until a human confirms review.</p>
-      </section>
-      ${td.inbox.map((item) => {
-        const isApproved = approved.has(item.id);
-        const odiaOk = !item.needsHumanOdiaReview || checkedOdia.has(item.id);
-        return `
-          <article class="card">
-            <div class="row" style="justify-content:space-between">
-              <div>
-                <h3>${esc(item.title)}</h3>
-                <div class="small muted">${esc(item.chapterCode)} · ${esc(item.nodeId)} · lang: ${esc(item.language)}</div>
-              </div>
-              <span class="pill ${isApproved ? "ok" : item.needsHumanOdiaReview ? "warn" : ""}">${isApproved ? "Approved (Demo)" : esc(item.status)}</span>
-            </div>
-            <div class="small" style="margin:8px 0">
-              <b>Source:</b> ${esc(item.provenance.source)}<br>
-              <b>Writer / Verifier:</b> ${esc(item.provenance.writerModel)} / ${esc(item.provenance.verifierModel)} (${esc(item.provenance.family)})<br>
-              <b>Checks:</b> ${esc(item.provenance.checksPassed.join(", "))}
-            </div>
-            ${item.needsHumanOdiaReview ? `<label class="row" style="color:var(--amber-ink);margin:8px 0"><input type="checkbox" style="width:auto;min-height:auto" data-odia-ok="${esc(item.id)}" ${checkedOdia.has(item.id) ? "checked" : ""}> I have completed human Odia review for this node.</label>` : ""}
-            <button type="button" class="pri btn-sm" data-approve="${esc(item.id)}" ${!odiaOk || isApproved ? "disabled" : ""}>${isApproved ? "Scheduled (Demo)" : "Approve & Schedule"}</button>
-          </article>`;
-      }).join("")}`;
-
-    $("#main").querySelectorAll("[data-odia-ok]").forEach((cb) => {
-      cb.onchange = () => { cb.checked ? checkedOdia.add(cb.dataset.odiaOk) : checkedOdia.delete(cb.dataset.odiaOk); draw(); };
-    });
-    $("#main").querySelectorAll("[data-approve]").forEach((btn) => {
-      btn.onclick = () => { approved.add(btn.dataset.approve); showCaption("Approval recorded in preview (nothing pushed to production)."); draw(); };
-    });
-  }
-  draw();
-}
-
-// ---------- ROUTER & BOOT ----------
-async function renderRoute() {
-  renderNav();
-  applyDisplayPrefs();
-  const h = location.hash || (state.role === "teacher" ? "#/teacher/dashboard" : "#/path");
-  state.route = h;
+async function loadCatalog() {
   try {
-    if (h.startsWith("#/teacher/dashboard")) return await viewTeacherDashboard();
-    if (h.startsWith("#/teacher/studio")) return await viewTeacherStudio();
-    if (h.startsWith("#/teacher/inbox")) return await viewTeacherInbox();
-    if (h.startsWith("#/lesson/")) {
-      const [, , code, nodeId] = h.split("/");
-      return await viewLesson(decodeURIComponent(code), decodeURIComponent(nodeId));
+    const { data, source } = await client.getCatalog();
+    state.catalog = data;
+    state.catalogSource = source;
+    if (
+      data?.subjects?.length &&
+      !data.subjects.some((s) => s.id === state.activeSubjectId)
+    ) {
+      state.activeSubjectId = data.subjects[0].id;
     }
-    if (h.startsWith("#/practice")) return await viewPractice();
-    if (h.startsWith("#/badges")) return viewBadges();
-    return await viewPath();
   } catch (err) {
-    $("#main").innerHTML = `<div class="notice gentle"><b>Could not open view:</b> ${esc(err.message)}</div>`;
+    state.catalog = { subjects: [] };
+    state.catalogSource = "error";
+    console.warn("Catalog load failed:", err);
   }
 }
 
-function bindGlobalControls() {
-  $("#btnSfx").onclick = () => { audio.toggleSfx(); applyDisplayPrefs(); };
-  $("#btnMusic").onclick = () => { audio.toggleMusic(); applyDisplayPrefs(); };
-  $("#btnAudioSettings").onclick = () => {
-    const p = $("#audioPanel");
-    p.hidden = !p.hidden;
-    $("#btnAudioSettings").setAttribute("aria-expanded", String(!p.hidden));
-  };
-  $("#rngSfxVol").oninput = (e) => audio.setSfxVolume(e.target.value);
-  $("#rngMusicVol").oninput = (e) => audio.setMusicVolume(e.target.value);
-  $("#btnTheme").onclick = () => {
-    state.progress.theme = state.progress.theme === "dark" ? "light" : "dark";
-    saveProgressState(state.progress);
-    applyDisplayPrefs();
-  };
-  $("#btnMotion").onclick = () => {
-    state.progress.reducedMotion = !state.progress.reducedMotion;
-    saveProgressState(state.progress);
-    applyDisplayPrefs();
-  };
-  $("#btnLang").onclick = () => {
-    state.progress.lang = state.progress.lang === "or" ? "en" : "or";
-    saveProgressState(state.progress);
-    applyDisplayPrefs();
-    renderRoute();
-  };
-  $("#btnRole").onclick = () => {
-    state.role = state.role === "teacher" ? "student" : "teacher";
-    location.hash = state.role === "teacher" ? "#/teacher/dashboard" : "#/path";
-    renderRoute();
-  };
-  window.addEventListener("hashchange", renderRoute);
-  window.addEventListener("online", () => {
-    ApiClient.syncPendingEvents().then((r) => {
-      if (r.synced > 0) showCaption(`Synced ${r.synced} offline progress event(s).`);
-      applyDisplayPrefs();
-    });
-  });
-  window.addEventListener("offline", applyDisplayPrefs);
+async function openChapter(chapterCode) {
+  try {
+    const res = await client.getVisualLesson(chapterCode);
+    if (!res || !res.lesson) return;
+    state.activeChapterCode = chapterCode;
+    state.activeLesson = res.lesson;
+    state.completedSteps = [...(res.completedSteps || [])];
+    state.view = "path";
+    state.activeNodeId = null;
+    audio.play("tap", "Opened chapter path");
+    render();
+  } catch (err) {
+    console.warn("Failed to open chapter:", err);
+  }
 }
 
-if ("serviceWorker" in navigator) {
+function openNode(nodeId) {
+  const node = getNodeById(nodeId);
+  if (!node) return;
+  state.activeNodeId = node.id;
+  state.slideIndex = getFirstUnfinishedSlideIndex(node);
+  state.stepStartedAt = Date.now();
+  state.lastFeedback = null;
+  state.view = "player";
+  audio.play("tap", `Opened ${node.title}`);
+  render();
+}
+
+function updateBottomBar() {
+  if (state.view === "player" && state.activeNodeId) {
+    const node = getNodeById(state.activeNodeId);
+    const total = node ? node.slides.length : 0;
+    dom.barBack.disabled = false;
+    dom.barBack.textContent = state.slideIndex > 0 ? "Prev step" : "Path";
+    dom.barCounter.textContent = `${state.slideIndex + 1} / ${total}`;
+    const slide = node?.slides?.[state.slideIndex];
+    const done = slide ? isStepDone(node.id, slide.id) : false;
+    dom.barNext.disabled = state.slideIndex >= total - 1 && !done;
+    dom.barNext.textContent =
+      state.slideIndex >= total - 1 ? "Finish" : done ? "Next" : "Skip";
+    dom.progress.style.width = total > 0 ? `${Math.round(((state.slideIndex + 1) / total) * 100)}%` : "0%";
+    return;
+  }
+
+  dom.barBack.disabled = state.view === "welcome" || state.view === "study";
+  dom.barBack.textContent = state.view === "path" ? "Study" : "Back";
+  dom.barCounter.textContent = state.view.toUpperCase();
+  dom.barNext.disabled = true;
+  dom.barNext.textContent = "Next";
+  dom.progress.style.width = state.view === "path" ? "20%" : "0%";
+}
+
+function renderWelcome() {
+  dom.main.classList.remove("is-player");
+  audio.setMode("study");
+
+  const card = el("section", "welcome-card");
+  card.append(
+    el("p", "eyebrow", "Class 10 · Guided learning"),
+    el("h1", "hero-title", "One small step at a time."),
+    el(
+      "p",
+      "lead",
+      "Explore Mathematics, Science, Social Science, and English in one calm, interactive flow. Manipulate first, get gentle hints if stuck, and pick up right where you left off."
+    )
+  );
+  const actions = el("div", "welcome-actions");
+  const startBtn = el("button", "btn-primary", "Open Study");
+  startBtn.type = "button";
+  startBtn.onclick = () => {
+    audio.unlock();
+    audio.play("tap", "Opening Study");
+    state.view = "study";
+    render();
+  };
+  const quickMath = el("button", "btn-secondary", "Jump to Quadratic Equations");
+  quickMath.type = "button";
+  quickMath.onclick = () => {
+    audio.unlock();
+    openChapter("MATH-10-CH04");
+  };
+  actions.append(startBtn, quickMath);
+  card.append(actions);
+
+  const hint = el(
+    "p",
+    "lead",
+    "Audio defaults on after your first tap and fades music out gently while you work on a lesson or practice task."
+  );
+  hint.style.marginTop = "20px";
+  hint.style.fontSize = "0.86rem";
+  card.append(hint);
+  dom.main.append(card);
+}
+
+function renderStudy() {
+  dom.main.classList.remove("is-player");
+  audio.setMode("study");
+
+  dom.main.append(
+    el("p", "eyebrow", "Study"),
+    el("h1", "", "Choose a subject"),
+    el("p", "lead", "Every subject uses the same path and single-task player.")
+  );
+
+  const subjects = state.catalog?.subjects || [];
+  const tabs = el("div", "subject-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Subjects");
+  for (const sub of subjects) {
+    const btn = el(
+      "button",
+      `subject-tab${sub.id === state.activeSubjectId ? " is-active" : ""}`,
+      sub.name
+    );
+    btn.type = "button";
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", String(sub.id === state.activeSubjectId));
+    btn.onclick = () => {
+      audio.play("tap", `Switched to ${sub.name}`);
+      state.activeSubjectId = sub.id;
+      render();
+    };
+    tabs.append(btn);
+  }
+  dom.main.append(tabs);
+
+  const active = subjects.find((s) => s.id === state.activeSubjectId) || subjects[0];
+  const grid = el("div", "chapter-grid");
+  for (const ch of active?.chapters || []) {
+    const card = el("article", `chapter-card${ch.available ? "" : " is-unavailable"}`);
+    const meta = el("div", "chapter-meta");
+    meta.append(el("span", "", `Chapter ${ch.number}`));
+    if (!ch.available) {
+      meta.append(el("span", "badge is-amber", "Not released"));
+    } else if (ch.nodeCount > 0 && ch.completedNodeCount >= ch.nodeCount) {
+      meta.append(el("span", "badge is-good", "Complete"));
+    } else {
+      meta.append(el("span", "badge is-teal", "Available"));
+    }
+    card.append(meta, el("h2", "", ch.title));
+
+    if (ch.available) {
+      card.append(
+        el(
+          "p",
+          "",
+          `${ch.completedNodeCount || 0} of ${ch.nodeCount || 0} path steps finished${ch.sourceNote ? ` · ${ch.sourceNote}` : ""}`
+        )
+      );
+      const foot = el("div", "card-foot");
+      const openBtn = el(
+        "button",
+        "btn-primary",
+        ch.completedNodeCount > 0 ? "Resume path" : "Open path"
+      );
+      openBtn.type = "button";
+      openBtn.onclick = () => openChapter(ch.chapterCode);
+      foot.append(openBtn);
+      card.append(foot);
+    } else {
+      card.append(
+        el(
+          "p",
+          "",
+          ch.unavailableReason || "Interactive visual version is not released yet."
+        )
+      );
+      if (ch.legacyPath) {
+        const foot = el("div", "card-foot");
+        const legacyLink = el("a", "btn-secondary", "Open existing HTML reader");
+        legacyLink.href = ch.legacyPath;
+        foot.append(legacyLink);
+        card.append(foot);
+      }
+    }
+    grid.append(card);
+  }
+  dom.main.append(grid);
+}
+
+function renderPath() {
+  dom.main.classList.remove("is-player");
+  audio.setMode("study");
+
+  const ch = state.activeLesson?.chapter;
+  if (!ch) {
+    state.view = "study";
+    render();
+    return;
+  }
+
+  const back = el("button", "back-link", "← Back to Study");
+  back.type = "button";
+  back.onclick = () => {
+    state.view = "study";
+    render();
+  };
+  dom.main.append(
+    back,
+    el("p", "eyebrow", `${ch.subject} · ${ch.code} v${state.activeLesson.version}`),
+    el("h1", "", ch.title),
+    el("p", "lead", "Follow the winding path. Finished steps stay open for review, and reloading resumes right where you stopped.")
+  );
+
+  const wrap = el("div", "path-wrap");
+  wrap.setAttribute("role", "list");
+  const nodes = ch.nodes || [];
+  let nextFocusNode = null;
+
+  nodes.forEach((node, idx) => {
+    const complete = isNodeComplete(node);
+    const unlocked = isNodeUnlocked(node);
+    if (!complete && unlocked && !nextFocusNode) nextFocusNode = node;
+
+    const btn = el(
+      "button",
+      `path-node${complete ? " is-complete" : unlocked ? " is-available" : " is-locked"}`
+    );
+    btn.type = "button";
+    btn.setAttribute("role", "listitem");
+    btn.disabled = !unlocked;
+
+    const orb = el("span", "node-orb", complete ? "✓" : unlocked ? String(idx + 1) : "🔒");
+    const body = el("span", "node-body");
+    body.append(
+      el("span", "node-title", node.title),
+      el(
+        "span",
+        "node-sub",
+        `${node.estimatedMinutes || 3} min · ${
+          complete ? "Complete" : unlocked ? "Ready" : "Finish previous step first"
+        }`
+      )
+    );
+    const statusBadge = el(
+      "span",
+      `badge${complete ? " is-good" : unlocked ? " is-amber" : ""}`,
+      complete ? "Done" : unlocked ? "Start" : "Locked"
+    );
+    btn.append(orb, body, statusBadge);
+    btn.onclick = () => openNode(node.id);
+    wrap.append(btn);
+  });
+
+  if (nextFocusNode) {
+    const resumeRow = el("div", "welcome-actions");
+    const cta = el("button", "btn-primary", `Continue: ${nextFocusNode.title}`);
+    cta.type = "button";
+    cta.onclick = () => openNode(nextFocusNode.id);
+    resumeRow.append(cta);
+    dom.main.append(resumeRow);
+  } else if (nodes.length > 0 && nodes.every(isNodeComplete)) {
+    const doneBox = el("div", "feedback-box is-met", "Chapter path complete! Tap any node to review or replay.");
+    dom.main.append(doneBox);
+  }
+
+  dom.main.append(wrap);
+}
+
+function renderPlayer() {
+  dom.main.classList.add("is-player");
+  audio.setMode("lesson");
+
+  const node = getNodeById(state.activeNodeId);
+  if (!node) {
+    state.view = "path";
+    render();
+    return;
+  }
+  const slide = node.slides[state.slideIndex];
+  if (!slide) {
+    state.view = "path";
+    render();
+    return;
+  }
+
+  const chapterCode = state.activeLesson.chapter.code;
+  const version = state.activeLesson.version;
+  const savedHelp = getStepHelpState(client.userId, chapterCode, node.id, slide.id);
+  const alreadyDone = isStepDone(node.id, slide.id);
+  state.currentHelpState = savedHelp || {
+    misses: 0,
+    hintsUsed: 0,
+    activityOffered: false,
+    completed: alreadyDone,
+  };
+
+  const card = el("section", "player-card");
+  const head = el("div", "player-head");
+  const phase = el("span", "eyebrow", `${slide.phase || "task"} · step ${state.slideIndex + 1} of ${node.slides.length}`);
+  phase.style.margin = "0";
+  const exitBtn = el("button", "bar-btn", "Path");
+  exitBtn.type = "button";
+  exitBtn.onclick = () => {
+    state.view = "path";
+    render();
+  };
+  head.append(phase, exitBtn);
+
+  card.append(
+    head,
+    el("h1", "", slide.heading),
+    el("p", "player-instruction", slide.instruction || "")
+  );
+
+  // Mount interactive component (restores saved per-account input!)
+  const mountTarget = el("div", "player-visual-host");
+  const savedInput = loadStepInput(client.userId, chapterCode, node.id, slide.id);
+  state.activeRenderer = mountVisual(mountTarget, slide.visual, {
+    node,
+    slide,
+    savedInput,
+    onInputChange: (val) => {
+      // Moving sliders / reordering tiles / picking choices saves input ONLY — never a miss!
+      saveStepInput(client.userId, chapterCode, node.id, slide.id, val);
+    },
+  });
+  card.append(mountTarget);
+
+  // Dynamic feedback, hints, and adaptive support offer containers
+  const feedbackSlot = el("div");
+  const hintSlot = el("div");
+  const supportSlot = el("div");
+
+  function drawFeedbackAndHelp(effect = null) {
+    feedbackSlot.replaceChildren();
+    if (state.lastFeedback) {
+      const box = el("div", `feedback-box is-${state.lastFeedback.kind}`, state.lastFeedback.text);
+      box.setAttribute("role", "status");
+      feedbackSlot.append(box);
+    } else if (alreadyDone && !effect) {
+      feedbackSlot.append(el("div", "feedback-box is-met", "Step completed. Move to the next step or replay."));
+    }
+
+    hintSlot.replaceChildren();
+    const hints = slide.support?.hints || [];
+    const shownCount = state.currentHelpState.hintsUsed || 0;
+    for (let i = 0; i < Math.min(shownCount, hints.length); i += 1) {
+      hintSlot.append(el("div", "hint-box", `Hint ${i + 1}: ${hints[i]}`));
+    }
+
+    supportSlot.replaceChildren();
+    if (state.currentHelpState.activityOffered && slide.support?.activity && !state.currentHelpState.completed) {
+      const offer = el("div", "support-offer");
+      const txt = el(
+        "span",
+        "",
+        `Want a quick visual refresher? Your current answer stays right where you left it.`
+      );
+      const openSupportBtn = el("button", "btn-secondary", "Try smaller visual task");
+      openSupportBtn.type = "button";
+      openSupportBtn.onclick = () => openSupportModal(slide.support.activity);
+      offer.append(txt, openSupportBtn);
+      supportSlot.append(offer);
+    }
+  }
+
+  // Action bar: Hint, Check, Continue
+  const actions = el("div", "player-actions");
+  const leftGroup = el("div", "action-group");
+  const rightGroup = el("div", "action-group");
+
+  const hints = slide.support?.hints || [];
+  if (hints.length > 0) {
+    const hintBtn = el("button", "btn-secondary", "Hint");
+    hintBtn.type = "button";
+    hintBtn.onclick = async () => {
+      const next = nextActivityHelp(slide, state.currentHelpState, { type: "hint" });
+      state.currentHelpState = next.state;
+      saveStepHelpState(client.userId, chapterCode, node.id, slide.id, next.state);
+      if (next.effect.kind === "show-hint") {
+        audio.play("hint", "Hint opened");
+        showAudioCaption("Hint opened");
+        await client.recordEvent({
+          chapterCode,
+          version,
+          nodeId: node.id,
+          stepId: slide.id,
+          eventType: "hint_opened",
+          activeMs: Date.now() - state.stepStartedAt,
+        });
+        updateStatusChrome();
+      } else {
+        state.lastFeedback = { kind: "retry", text: "No more hints for this step — try the visual refresher or ask the helper." };
+      }
+      drawFeedbackAndHelp(next.effect);
+    };
+    leftGroup.append(hintBtn);
+  }
+
+  const checkBtn = el("button", "btn-primary", alreadyDone ? "Check again" : "Check");
+  checkBtn.type = "button";
+  const nextBtn = el("button", "btn-secondary", state.slideIndex >= node.slides.length - 1 ? "Finish step" : "Next step");
+  nextBtn.type = "button";
+  nextBtn.hidden = !alreadyDone && !state.currentHelpState.completed;
+  nextBtn.onclick = () => advanceSlide(node);
+
+  checkBtn.onclick = async () => {
+    audio.unlock();
+    const currentInput = state.activeRenderer?.getInput?.();
+    if (currentInput !== undefined) {
+      saveStepInput(client.userId, chapterCode, node.id, slide.id, currentInput);
+    }
+    const outcome = state.activeRenderer?.check?.() || "invalid";
+    const next = nextActivityHelp(slide, state.currentHelpState, { type: "check", outcome });
+    state.currentHelpState = next.state;
+    saveStepHelpState(client.userId, chapterCode, node.id, slide.id, next.state);
+
+    if (next.effect.kind === "complete") {
+      audio.play("complete", "Goal met");
+      showAudioCaption("Goal met!");
+      state.lastFeedback = { kind: "met", text: "Nice work — step complete!" };
+      if (!isStepDone(node.id, slide.id)) {
+        state.completedSteps.push({ nodeId: node.id, stepId: slide.id });
+        await client.recordEvent({
+          chapterCode,
+          version,
+          nodeId: node.id,
+          stepId: slide.id,
+          eventType: "step_completed",
+          activeMs: Date.now() - state.stepStartedAt,
+        });
+      }
+      nextBtn.hidden = false;
+      updateStatusChrome();
+      updateBottomBar();
+    } else if (next.effect.kind === "offer-activity") {
+      audio.play("retry", "Visual help available");
+      showAudioCaption("Visual helper offered");
+      state.lastFeedback = {
+        kind: "retry",
+        text: "Not quite yet. A smaller visual task is ready below — your answer will be preserved.",
+      };
+    } else if (next.effect.kind === "try-again") {
+      audio.play("retry", "Try again");
+      showAudioCaption("Try again");
+      state.lastFeedback = { kind: "retry", text: "Not quite yet — adjust your answer and try Check again." };
+    } else if (next.effect.kind === "invalid") {
+      audio.play("retry", "Finish prompt first");
+      state.lastFeedback = { kind: "invalid", text: "Complete the task above before checking." };
+    }
+
+    drawFeedbackAndHelp(next.effect);
+  };
+
+  rightGroup.append(checkBtn, nextBtn);
+  actions.append(leftGroup, rightGroup);
+
+  card.append(feedbackSlot, hintSlot, supportSlot, actions);
+  dom.main.append(card);
+  drawFeedbackAndHelp();
+}
+
+function advanceSlide(node) {
+  if (state.slideIndex < node.slides.length - 1) {
+    state.slideIndex += 1;
+    state.stepStartedAt = Date.now();
+    state.lastFeedback = null;
+    audio.play("tap", "Next step");
+    render();
+  } else {
+    state.view = "path";
+    state.activeNodeId = null;
+    audio.play("complete", "Node finished");
+    render();
+  }
+}
+
+function openSupportModal(activity) {
+  state.lastFocusedBeforeSupport = document.activeElement;
+  dom.supportTitle.textContent = activity.heading || "Visual refresher";
+  dom.supportBody.replaceChildren();
+  // Mount the smaller visual task inside the modal WITHOUT touching the main stage renderer or savedInput!
+  mountVisual(dom.supportBody, activity.visual, {
+    node: null,
+    slide: null,
+    savedInput: undefined,
+    onInputChange: () => {},
+  });
+  dom.supportModal.hidden = false;
+  dom.supportClose.focus();
+}
+
+function closeSupportModal() {
+  if (dom.supportModal.hidden) return;
+  dom.supportModal.hidden = true;
+  const node = getNodeById(state.activeNodeId);
+  const slide = node?.slides?.[state.slideIndex];
+  if (slide && state.currentHelpState) {
+    const next = nextActivityHelp(slide, state.currentHelpState, { type: "return" });
+    state.currentHelpState = next.state;
+    saveStepHelpState(client.userId, state.activeLesson.chapter.code, node.id, slide.id, next.state);
+  }
+  audio.play("tap", "Returned to original task");
+  if (state.lastFocusedBeforeSupport?.focus) state.lastFocusedBeforeSupport.focus();
+}
+
+dom.supportClose.onclick = closeSupportModal;
+dom.supportDone.onclick = closeSupportModal;
+
+async function renderPractice() {
+  dom.main.classList.remove("is-player");
+  audio.setMode("practice");
+
+  dom.main.append(
+    el("p", "eyebrow", "Practice · Formative"),
+    el("h1", "", "Quick practice"),
+    el("p", "lead", "Music fades out quietly during practice while sound effects remain available. Official grading runs on the server once linked.")
+  );
+
+  try {
+    const { data } = await client.getQuestionBank();
+    const list = el("div", "chapter-grid");
+    for (const q of (data?.questions || []).slice(0, 6)) {
+      const card = el("article", "chapter-card");
+      card.append(
+        el("span", "badge is-teal", q.subject || "Maths"),
+        el("h2", "", q.prompt || q.question || "Practice prompt"),
+        el("p", "", q.difficulty ? `Level: ${q.difficulty} · Formative` : "Formative item")
+      );
+      list.append(card);
+    }
+    dom.main.append(list);
+  } catch {
+    dom.main.append(el("div", "feedback-box is-retry", "Practice bank unavailable offline until cached."));
+  }
+}
+
+function renderProgress() {
+  dom.main.classList.remove("is-player");
+  audio.setMode("study");
+
+  const outbox = getOutbox(client.userId);
+  const completedTotal = state.completedSteps.length;
+
+  dom.main.append(
+    el("p", "eyebrow", "Progress"),
+    el("h1", "", "Your learning snapshot"),
+    el(
+      "p",
+      "lead",
+      client.isAuthenticated
+        ? "Synced with your signed-in account. Unsent offline events stay safely queued until acknowledged."
+        : "Showing local progress for this preview account only. Switching accounts never mixes saved progress."
+    )
+  );
+
+  const stats = el("div", "stat-grid");
+  const addStat = (num, lbl) => {
+    const s = el("div", "stat-card");
+    s.append(el("span", "stat-num", String(num)), el("span", "stat-lbl", lbl));
+    stats.append(s);
+  };
+  addStat(completedTotal, "Completed steps (current chapter)");
+  addStat(outbox.length, "Queued offline event UUIDs");
+  addStat(client.isAuthenticated ? "Live" : "Preview", "Session mode");
+  dom.main.append(stats);
+
+  const syncRow = el("div", "welcome-actions");
+  const syncBtn = el("button", "btn-primary", "Sync queued events");
+  syncBtn.type = "button";
+  const syncNote = el("p", "lead", "");
+  syncNote.style.marginTop = "12px";
+  syncBtn.onclick = async () => {
+    const res = await client.syncOutbox();
+    syncNote.textContent =
+      res.mode === "fixture_local_only"
+        ? `Preview mode: ${res.remaining} event(s) kept safely in local account storage (not sent to a server).`
+        : `Sync result (${res.mode}): ${res.acked} acknowledged, ${res.remaining} remaining.`;
+    updateStatusChrome();
+  };
+  syncRow.append(syncBtn);
+  dom.main.append(syncRow, syncNote);
+}
+
+function render() {
+  dom.main.replaceChildren();
+  state.activeRenderer = null;
+
+  switch (state.view) {
+    case "welcome":
+      renderWelcome();
+      break;
+    case "study":
+      renderStudy();
+      break;
+    case "path":
+      renderPath();
+      break;
+    case "player":
+      renderPlayer();
+      break;
+    case "practice":
+      renderPractice();
+      break;
+    case "progress":
+      renderProgress();
+      break;
+    default:
+      renderWelcome();
+  }
+  updateStatusChrome();
+  updateBottomBar();
+  syncAudioButtons();
+}
+
+// Navigation & bottom bar wiring
+dom.brandBtn.onclick = () => {
+  state.view = "study";
+  render();
+};
+dom.navPills.forEach((pill) => {
+  pill.onclick = () => {
+    audio.unlock();
+    audio.play("tap");
+    state.view = pill.dataset.nav;
+    render();
+  };
+});
+
+dom.barBack.onclick = () => {
+  audio.play("tap");
+  if (state.view === "player") {
+    if (state.slideIndex > 0) {
+      state.slideIndex -= 1;
+      state.lastFeedback = null;
+    } else {
+      state.view = "path";
+      state.activeNodeId = null;
+    }
+    render();
+  } else if (state.view === "path") {
+    state.view = "study";
+    render();
+  } else {
+    state.view = "study";
+    render();
+  }
+};
+
+dom.barNext.onclick = () => {
+  if (state.view === "player" && state.activeNodeId) {
+    const node = getNodeById(state.activeNodeId);
+    if (node) advanceSlide(node);
+  }
+};
+
+dom.sfxBtn.onclick = () => {
+  audio.toggleSfx();
+  showAudioCaption(audio.sfxOn ? "Sound effects on" : "Sound effects off");
+};
+
+dom.musicBtn.onclick = () => {
+  audio.toggleMusic();
+  showAudioCaption(audio.musicOn ? "Music enabled" : "Music muted");
+};
+
+// Tutor modal
+dom.tutorBtn.onclick = () => {
+  audio.unlock();
+  dom.tutorModal.hidden = false;
+  dom.tutorInput.focus();
+};
+dom.tutorClose.onclick = () => {
+  dom.tutorModal.hidden = true;
+};
+dom.tutorForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const q = dom.tutorInput.value.trim();
+  if (!q) return;
+  dom.tutorInput.value = "";
+  dom.tutorThread.append(el("div", "reveal-card", `You: ${q}`));
+  const res = await client.askTutor(q, {
+    chapterCode: state.activeLesson?.chapter?.code || "",
+    nodeId: state.activeNodeId || "",
+  });
+  dom.tutorThread.append(el("div", "hint-box", res.reply));
+};
+
+// Account & audio settings modal
+dom.accountBtn.onclick = () => {
+  dom.accountBody.replaceChildren();
+  dom.accountBody.append(
+    el(
+      "p",
+      "lead",
+      client.isAuthenticated
+        ? `Signed in as ${client.userId}. Server-verified role controls teacher access.`
+        : `Running in local Fixture Preview mode (${client.userId}). No student data or teacher dashboard is exposed without real server sign-in.`
+    )
+  );
+  const volWrap = el("div", "comp-stage");
+  const sfxRow = el("label", "slider-row");
+  sfxRow.append(el("span", "coeff-badge", "SFX"));
+  const sfxRange = el("input", "coeff-slider");
+  sfxRange.type = "range";
+  sfxRange.min = "0";
+  sfxRange.max = "100";
+  sfxRange.value = String(Math.round(audio.sfxVolume * 100));
+  sfxRange.oninput = () => audio.setSfxVolume(Number(sfxRange.value) / 100);
+  sfxRow.append(sfxRange);
+
+  const musRow = el("label", "slider-row");
+  musRow.append(el("span", "coeff-badge", "Music"));
+  const musRange = el("input", "coeff-slider");
+  musRange.type = "range";
+  musRange.min = "0";
+  musRange.max = "100";
+  musRange.value = String(Math.round(audio.musicVolume * 100));
+  musRange.oninput = () => audio.setMusicVolume(Number(musRange.value) / 100);
+  musRow.append(musRange);
+
+  volWrap.append(sfxRow, musRow);
+  dom.accountBody.append(volWrap);
+  dom.accountModal.hidden = false;
+  dom.accountClose.focus();
+};
+dom.accountClose.onclick = () => {
+  dom.accountModal.hidden = true;
+};
+
+// Escape closes open modals cleanly
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (!dom.supportModal.hidden) closeSupportModal();
+    if (!dom.tutorModal.hidden) dom.tutorModal.hidden = true;
+    if (!dom.accountModal.hidden) dom.accountModal.hidden = true;
+  }
+});
+
+// Online/offline listeners
+window.addEventListener("online", async () => {
+  updateStatusChrome();
+  if (client.isAuthenticated) {
+    await client.syncOutbox();
+    updateStatusChrome();
+  }
+});
+window.addEventListener("offline", updateStatusChrome);
+
+// Subtle drifting ambient motes (chemistry lesson visual spirit)
+function startAmbient() {
+  const c = dom.ambient;
+  if (!c) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ctx = c.getContext("2d");
+  if (!ctx) return;
+  const resize = () => {
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+  };
+  resize();
+  window.addEventListener("resize", resize);
+  const motes = Array.from({ length: 24 }, () => ({
+    x: Math.random() * c.width,
+    y: Math.random() * c.height,
+    r: 0.9 + Math.random() * 1.9,
+    vy: 0.1 + Math.random() * 0.22,
+    a: 0.12 + Math.random() * 0.25,
+    hue: Math.random() > 0.4 ? "242,179,92" : "111,208,192",
+  }));
+  const tick = () => {
+    ctx.clearRect(0, 0, c.width, c.height);
+    for (const m of motes) {
+      m.y -= m.vy;
+      if (m.y < -10) {
+        m.y = c.height + 10;
+        m.x = Math.random() * c.width;
+      }
+      ctx.fillStyle = `rgba(${m.hue},${m.a})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+// Register service worker (never caches teacher-data.json or Supabase RPCs)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
-bindGlobalControls();
-applyDisplayPrefs();
-renderRoute();
+
+// Boot
+startAmbient();
+(async () => {
+  await loadCatalog();
+  render();
+})();

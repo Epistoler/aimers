@@ -1,99 +1,38 @@
-/* AIMERS Phase C Design System Tokens (v1)
- * Self-hosted system fonts only (zero external CDN/font tracking).
- * Supports English (Latin) & Odia (Kalinga / Nirmala UI / Noto Sans Oriya).
- * Contrast ratios target WCAG 2.1 AA+ across light and dark modes.
+/*
+ * AIMERS Design Tokens — grounded in the existing chemistry lesson visual identity
+ * (lesson-engine/engine.js): obsidian night canvas, warm parchment typography,
+ * luminous amber & teal accents, restrained motion, zero external font CDNs.
  */
 :root {
-  --font-sans: "Lexend", system-ui, -apple-system, "Segoe UI", Roboto, "Nirmala UI", "Kalinga", "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: #0a0d12;
+  --bg-elev: #11161f;
+  --panel: rgba(20, 26, 36, 0.86);
+  --panel-solid: #141a24;
+  --line: rgba(236, 231, 220, 0.14);
+  --line-strong: rgba(236, 231, 220, 0.28);
 
-  /* Daylight low-glare canvas */
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --surface-alt: #eef2ff;
-  --surface-soft: #f8fafc;
-  --ink: #0f172a;
-  --ink-muted: #475569;
-  --border: #cbd5e1;
+  --ink: #ece7dc;
+  --mut: #a2a9b5;
+  --dim: #798190;
 
-  /* Semantic accents */
-  --primary: #3730a3;
-  --primary-hover: #312e81;
-  --primary-ink: #ffffff;
-  --teal: #0f766e;
-  --teal-soft: #ccfbf1;
-  --teal-ink: #064e3b;
-  --amber: #b45309;
-  --amber-soft: #fef3c7;
-  --amber-ink: #78350f;
-  --rose: #be123c;
-  --rose-soft: #ffe4e6;
-  --rose-ink: #881337;
-  --xp: #6d28d9;
-  --xp-soft: #ede9fe;
-  --xp-ink: #4c1d95;
+  --amber: #f2b35c;
+  --amber-soft: rgba(242, 179, 92, 0.16);
+  --teal: #6fd0c0;
+  --teal-soft: rgba(111, 208, 192, 0.15);
+  --coral: #ef7d6b;
+  --coral-soft: rgba(239, 125, 107, 0.16);
+  --good: #8fd49b;
+  --good-soft: rgba(143, 212, 155, 0.16);
 
-  --focus: #d97706;
-  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.10);
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 
   --radius-sm: 10px;
   --radius-md: 16px;
-  --radius-lg: 22px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 22px;
-  --space-6: 30px;
-
+  --shadow-soft: 0 18px 48px rgba(0, 0, 0, 0.45);
   --tap-min: 44px;
-}
-
-:root[data-theme="dark"] {
-  --bg: #0b1120;
-  --surface: #131c31;
-  --surface-alt: #1e293b;
-  --surface-soft: #0f172a;
-  --ink: #f8fafc;
-  --ink-muted: #94a3b8;
-  --border: #28354e;
-
-  --primary: #4f46e5;
-  --primary-hover: #6366f1;
-  --primary-ink: #ffffff;
-  --teal: #2dd4bf;
-  --teal-soft: #063d37;
-  --teal-ink: #99f6e4;
-  --amber: #f59e0b;
-  --amber-soft: #3b2607;
-  --amber-ink: #fde68a;
-  --rose: #fb7185;
-  --rose-soft: #3f101d;
-  --rose-ink: #fecdd3;
-  --xp: #a78bfa;
-  --xp-soft: #2e1a5e;
-  --xp-ink: #ede9fe;
-
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
-  --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.45);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-html[data-motion="reduced"] *,
-html[data-motion="reduced"] *::before,
-html[data-motion="reduced"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
 }
