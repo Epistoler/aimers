@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3730a3">
+  <title>AIMERS — Class 10 Interactive Learning</title>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell">
+    <header class="topbar" id="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span>AIMERS <span class="muted small" style="font-weight:500">Class 10</span></span>
+      </div>
+      <div class="toolbar-group" id="toolbar">
+        <span class="pill xp" id="hudXp" aria-label="Experience points and level">Lvl 1 · 0 XP</span>
+        <span class="pill ok" id="hudNet" aria-label="Connection status">Online</span>
+        <button class="btn-sm" id="btnLang" type="button" aria-label="Switch language">EN / ଓଡ଼ିଆ</button>
+        <button class="btn-sm" id="btnSfx" type="button" aria-pressed="false">🔇 Sound Off</button>
+        <button class="btn-sm" id="btnMusic" type="button" aria-pressed="false">♪ Music Off</button>
+        <button class="btn-sm" id="btnAudioSettings" type="button" aria-expanded="false" aria-controls="audioPanel" title="Volume settings">Vol</button>
+        <button class="btn-sm" id="btnTheme" type="button" aria-pressed="false">Theme</button>
+        <button class="btn-sm" id="btnMotion" type="button" aria-pressed="false">Motion</button>
+        <button class="btn-sm" id="btnRole" type="button">Teacher View</button>
+      </div>
+    </header>
+
+    <div id="audioPanel" class="card" hidden style="margin:8px 14px 0;padding:10px 14px">
+      <div class="row" style="justify-content:center;gap:18px">
+        <label class="row" style="margin:0;color:var(--ink)">Effects Volume
+          <input id="rngSfxVol" type="range" min="0" max="1" step="0.05" value="0.45" style="width:120px;min-height:24px">
+        </label>
+        <label class="row" style="margin:0;color:var(--ink)">Music Volume
+          <input id="rngMusicVol" type="range" min="0" max="1" step="0.05" value="0.2" style="width:120px;min-height:24px">
+        </label>
+      </div>
+    </div>
+
+    <nav class="main-nav" id="mainNav" aria-label="Primary"></nav>
+
+    <main id="main" class="container" tabindex="-1">
+      <div class="card"><p class="muted">Loading AIMERS interactive workspace…</p></div>
+    </main>
+  </div>
+
+  <div id="caption" class="caption-bar" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
