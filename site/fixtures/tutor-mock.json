@@ -1,0 +1,20 @@
+{
+  "disclosure": "AI Tutor (Mock Preview — Cloud Layer 2). Answers are grounded only in approved nodes. Never share phone numbers, addresses, or passwords.",
+  "rules": {
+    "refusePersonalData": "I cannot collect or store personal details like phone numbers, passwords, or addresses. Ask me about your Class 10 chapter instead!",
+    "refuseOffTopic": "I can help only with your current Class 10 chapter and approved syllabus nodes. Let's look back at the step you're working on.",
+    "offlineFallback": "Tutor is offline right now. Your pre-authored Hint 1, Hint 2, and worked misconception example inside the lesson still work completely offline!"
+  },
+  "nodeReplies": {
+    "MATH-10-CH04-N01": "Look only at the largest whole-number exponent on x. For example, in x(x + 3) = 10, expand to x^2 + 3x - 10 = 0 first; the degree is 2.",
+    "MATH-10-CH04-N02": "Move every term to one side so the other side is 0, then check the highest power of x. Because a must not be 0, b or c can be 0 (like x^2 - 7 = 0).",
+    "MATH-10-CH04-N03": "Once written as (x - p)(x - q) = 0, set each bracket equal to 0 separately! Remember moving -p to the right makes x = +p.",
+    "MATH-10-CH04-N04": "Compute D = b^2 - 4ac carefully using brackets for negative b: (-4)^2 = +16. D = 0 still means real roots exist (two equal roots)."
+  },
+  "verifiedExtraQuestion": {
+    "prompt": "Quick checked extra: In x^2 = 16, write as standard form x^2 + bx + c = 0. What is c?",
+    "answer": "-16",
+    "verifiedBy": "sympy_fixture_check (expand(x**2 - 16))",
+    "graded": true
+  }
+}

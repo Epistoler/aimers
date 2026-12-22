@@ -1,0 +1,87 @@
+{
+  "notice": "Mock teacher dashboard/inbox/studio data (local fixture only; zero real student data in public repo).",
+  "students": [
+    {
+      "alias": "S-014",
+      "name": "Riya Sharma (Demo)",
+      "completedNodes": 3,
+      "totalNodes": 4,
+      "masteryPct": 84,
+      "hintsUsed": 2,
+      "minutesSpent": 19,
+      "stuckNode": null,
+      "misconceptionsHit": ["M2"],
+      "tutorSummary": "Asked why b = 0 in x^2 = 7; understood after worked example.",
+      "needsTeacher": false,
+      "lastPractice": "2026-12-22 11:20 IST"
+    },
+    {
+      "alias": "S-019",
+      "name": "Aarav Dash (Demo)",
+      "completedNodes": 1,
+      "totalNodes": 4,
+      "masteryPct": 52,
+      "hintsUsed": 6,
+      "minutesSpent": 27,
+      "stuckNode": "MATH-10-CH04-N02",
+      "misconceptionsHit": ["M2", "M3"],
+      "tutorSummary": "Repeatedly read b and c before moving terms to LHS; needs live board walkthrough.",
+      "needsTeacher": true,
+      "lastPractice": "2026-12-22 10:45 IST"
+    },
+    {
+      "alias": "S-023",
+      "name": "Diya Mohanty (Demo)",
+      "completedNodes": 2,
+      "totalNodes": 4,
+      "masteryPct": 68,
+      "hintsUsed": 4,
+      "minutesSpent": 22,
+      "stuckNode": "MATH-10-CH04-N03",
+      "misconceptionsHit": ["M4"],
+      "tutorSummary": "Confuses factor sign when setting (x - 3) = 0.",
+      "needsTeacher": true,
+      "lastPractice": "2026-12-22 09:50 IST"
+    }
+  ],
+  "inbox": [
+    {
+      "id": "REV-101",
+      "chapterCode": "MATH-10-CH04",
+      "nodeId": "MATH-10-CH04-N02",
+      "language": "en",
+      "title": "Is it a quadratic equation?",
+      "status": "ready_for_approval",
+      "needsHumanOdiaReview": false,
+      "provenance": {
+        "source": "NCERT Class 10 Ch. 4 (4.1–4.2) — fixture",
+        "writerModel": "fixture-writer-a",
+        "verifierModel": "fixture-verifier-b",
+        "family": "cloudflare",
+        "checksPassed": ["validateNode", "sympy", "distinct-verifier"]
+      }
+    },
+    {
+      "id": "REV-102",
+      "chapterCode": "MATH-10-CH04",
+      "nodeId": "MATH-10-CH04-N02",
+      "language": "or",
+      "title": "ଏହା ଏକ ଦ୍ୱିଘାତ ସମୀକରଣ କି? (Odia overlay)",
+      "status": "blocked_human_review",
+      "needsHumanOdiaReview": true,
+      "provenance": {
+        "source": "Overlay on verified EN node MATH-10-CH04-N02",
+        "writerModel": "fixture-translator-a",
+        "verifierModel": "pending human Odia review",
+        "family": "openrouter",
+        "checksPassed": ["language-independent verify unchanged"]
+      }
+    }
+  ],
+  "studioSeedChat": [
+    {
+      "role": "assistant",
+      "text": "Teacher Studio (Fixture Preview). Tell me a chapter or misconception gap to draft a node update. Student names are never sent to Relay; only content facts such as misconception IDs go out."
+    }
+  ]
+}

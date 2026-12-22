@@ -1,0 +1,90 @@
+{
+  "fixtureNotice": "Mock data for Phase C static UI development. Swap to real API endpoints when Codex publishes SITE-CONTRACT.md.",
+  "languages": [
+    { "code": "en", "label": "English", "nativeLabel": "English", "approved": true, "needsHumanReview": false },
+    { "code": "or", "label": "Odia (Preview)", "nativeLabel": "ଓଡ଼ିଆ (ସମୀକ୍ଷା ବାକି)", "approved": false, "needsHumanReview": true }
+  ],
+  "subjects": [
+    {
+      "id": "mathematics",
+      "name": "Mathematics",
+      "nameOr": "ଗଣିତ",
+      "icon": "∑",
+      "color": "#3730a3",
+      "chapters": [
+        {
+          "code": "MATH-10-CH04",
+          "number": 4,
+          "title": "Quadratic Equations",
+          "titleOr": "ଦ୍ୱିଘାତ ସମୀକରଣ",
+          "nodeCount": 4,
+          "available": true,
+          "sourceNote": "NCERT Class 10 Mathematics Ch. 4 (grounded fixture; no textbook pages republished)."
+        },
+        {
+          "code": "MATH-10-CH08",
+          "number": 8,
+          "title": "Introduction to Trigonometry",
+          "titleOr": "ତ୍ରିକୋଣମିତିର ପରିଚୟ",
+          "nodeCount": 0,
+          "available": false,
+          "sourceNote": "Planned in Phase B content engine."
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "name": "Science",
+      "nameOr": "ବିଜ୍ଞାନ",
+      "icon": "⚗",
+      "color": "#0f766e",
+      "chapters": [
+        {
+          "code": "SCI-10-CH01",
+          "number": 1,
+          "title": "Chemical Reactions and Equations",
+          "titleOr": "ରାସାୟନିକ ପ୍ରତିକ୍ରିୟା ଓ ସମୀକରଣ",
+          "nodeCount": 0,
+          "available": false,
+          "sourceNote": "Practice bank preview items included; full 5E nodes pending Phase B."
+        }
+      ]
+    },
+    {
+      "id": "social-science",
+      "name": "Social Science",
+      "nameOr": "ସାମାଜିକ ବିଜ୍ଞାନ",
+      "icon": "🌍",
+      "color": "#b45309",
+      "chapters": [
+        {
+          "code": "SST-10-H02",
+          "number": 2,
+          "title": "Nationalism in India",
+          "titleOr": "ଭାରତରେ ଜାତୀୟତାବାଦ",
+          "nodeCount": 0,
+          "available": false,
+          "sourceNote": "Practice bank preview items included; full 5E nodes pending Phase B."
+        }
+      ]
+    },
+    {
+      "id": "english",
+      "name": "English",
+      "nameOr": "ଇଂରାଜୀ",
+      "icon": "✎",
+      "color": "#6d28d9",
+      "chapters": [
+        {
+          "code": "ENG-10-CH01",
+          "number": 1,
+          "title": "A Letter to God",
+          "titleOr": "ଭଗବାନଙ୍କ ନିକଟକୁ ଚିଠି",
+          "nodeCount": 0,
+          "available": false,
+          "sourceNote": "Practice bank preview items included; full 5E nodes pending Phase B."
+        }
+      ]
+    }
+  ]
+}

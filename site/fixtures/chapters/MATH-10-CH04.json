@@ -1,0 +1,409 @@
+{
+  "code": "MATH-10-CH04",
+  "title": "Quadratic Equations",
+  "title_or": "ଦ୍ୱିଘାତ ସମୀକରଣ",
+  "subject": "mathematics",
+  "class": 10,
+  "version": "1.0.0-fixture",
+  "source": {
+    "book": "NCERT Class 10 Mathematics, Chapter 4 (fixture reference only)",
+    "pages": "Ch. 4 sections 4.1–4.4",
+    "textHash": "fixture-placeholder-not-verified-pdf-hash",
+    "provenance": "original, CBSE/BSE style (fixture for UI testing)"
+  },
+  "sections": ["4.1", "4.2", "4.3", "4.4"],
+  "translations": {
+    "or": {
+      "needsHumanOdiaReview": true,
+      "status": "draft_preview_only",
+      "banner": "ଏହି ଓଡ଼ିଆ ଅନୁବାଦ ମାନବୀୟ ସମୀକ୍ଷା ଅପେକ୍ଷାରେ ଅଛି (Preview only — needs human Odia review)."
+    }
+  },
+  "nodes": [
+    {
+      "id": "MATH-10-CH04-N01",
+      "title": "Warm-up: Degree of an Equation",
+      "title_or": "ପୁନରାବୃତ୍ତି: ସମୀକରଣର ଘାତ",
+      "objective": "Identify the highest exponent (degree) of a polynomial equation in one variable.",
+      "estimatedMinutes": 3,
+      "prerequisites": [],
+      "coversSections": ["4.1"],
+      "newIdeas": ["degree", "linear vs non-linear"],
+      "phases": {
+        "engage": "Think of a square tile of side x. Its area is x^2, while its perimeter is 4x. Which expression grows faster when x doubles?",
+        "explore": "Compare the exponents of x in 4x = 20, x^2 = 25, and x^3 = 8.",
+        "explain": "The degree of an equation in one variable (written as a polynomial equal to 0) is the highest whole-number power of the variable. Degree 1 is linear; degree 2 is quadratic.",
+        "elaborate": "Expand x(x + 3) = 10 to see its hidden degree before judging its type.",
+        "evaluate": "Check your speed at spotting the degree below."
+      },
+      "i18n": {
+        "or": {
+          "needsHumanOdiaReview": true,
+          "objective": "ଏକ ଚଳରାଶି ବିଶିଷ୍ଟ ସମୀକରଣର ସର୍ବୋଚ୍ଚ ଘାତ (degree) ଚିହ୍ନଟ କରନ୍ତୁ।",
+          "phases": {
+            "engage": "x ବାହୁ ବିଶିଷ୍ଟ ଏକ ବର୍ଗାକାର ଟାଇଲ୍ କଥା ଭାବନ୍ତୁ। ଏହାର କ୍ଷେତ୍ରଫଳ x^2 ଏବଂ ପରିସୀମା 4x। x ଦୁଇଗୁଣ ହେଲେ କେଉଁଟି ଅଧିକ ଦ୍ରୁତ ବଢ଼େ?",
+            "explore": "4x = 20, x^2 = 25 ଏବଂ x^3 = 8 ରେ x ର ଘାତଗୁଡ଼ିକୁ ତୁଳନା କରନ୍ତୁ।",
+            "explain": "ଗୋଟିଏ ଚଳରାଶି ବିଶିଷ୍ଟ ସମୀକରଣର ସର୍ବୋଚ୍ଚ ପୂର୍ଣ୍ଣସଂଖ୍ୟା ଘାତକୁ ତାହାର ଡିଗ୍ରୀ କୁହାଯାଏ। ଡିଗ୍ରୀ 1 ହେଉଛି ରୈଖିକ ଓ ଡିଗ୍ରୀ 2 ହେଉଛି ଦ୍ୱିଘାତ।",
+            "elaborate": "x(x + 3) = 10 କୁ ବିସ୍ତାର କରି ଏହାର ପ୍ରକୃତ ଘାତ ଦେଖନ୍ତୁ।",
+            "evaluate": "ତଳେ ଦିଆଯାଇଥିବା ପ୍ରଶ୍ନଗୁଡ଼ିକର ଉତ୍ତର ଦିଅନ୍ତୁ।"
+          }
+        }
+      },
+      "misconceptions": [
+        {
+          "id": "M0",
+          "description": "Counts terms instead of finding the highest exponent.",
+          "remedial": {
+            "explanation": "Degree is the largest exponent on x, not the number of terms.",
+            "example": "x^2 = 9 has only two terms, yet its degree is 2.",
+            "checkItem": {
+              "id": "M0-C1",
+              "type": "numeric",
+              "prompt": "What is the degree of x^2 - 16 = 0?",
+              "difficulty": 1,
+              "answer": "2",
+              "hints": ["Look at the power written above x.", "The power is 2, even though there is no x term."],
+              "explanation": "The highest exponent of x is 2.",
+              "verify": { "method": "sympy", "expr": "degree(x**2 - 16, x)", "expect": "2" }
+            }
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "N1-I1",
+          "type": "mcq",
+          "prompt": "What is the degree of 5x - 7 = 0?",
+          "difficulty": 1,
+          "options": [
+            { "id": "a", "text": "1", "correct": true },
+            { "id": "b", "text": "2", "correct": false, "misconception": "M0" },
+            { "id": "c", "text": "3", "correct": false, "misconception": "M0" }
+          ],
+          "hints": ["Ignore the number of terms.", "A plain x means x^1."],
+          "explanation": "The only power of x is 1, so the degree is 1.",
+          "verify": { "method": "key" }
+        },
+        {
+          "id": "N1-I2",
+          "type": "numeric",
+          "prompt": "Expand x(x + 3) - 10 = 0. What is its degree?",
+          "difficulty": 2,
+          "answer": "2",
+          "hints": ["Multiply x by x first.", "x(x + 3) = x^2 + 3x."],
+          "explanation": "x^2 + 3x - 10 = 0 has highest power 2.",
+          "verify": { "method": "sympy", "expr": "degree(expand(x*(x + 3) - 10), x)", "expect": "2" }
+        },
+        {
+          "id": "N1-I3",
+          "type": "mcq",
+          "prompt": "Which equation has degree 2?",
+          "difficulty": 1,
+          "options": [
+            { "id": "a", "text": "x^2 = 25", "correct": true },
+            { "id": "b", "text": "2x + 3y + 4 = 0", "correct": false, "misconception": "M0" },
+            { "id": "c", "text": "x + 5 = 9", "correct": false, "misconception": "M0" }
+          ],
+          "hints": ["Check the exponent of x in each choice.", "Only one option contains x^2."],
+          "explanation": "x^2 = 25 becomes x^2 - 25 = 0, which has highest power 2.",
+          "verify": { "method": "key" }
+        }
+      ],
+      "rewards": { "onComplete": { "xp": 15, "badge": "Degree Detective" } }
+    },
+    {
+      "id": "MATH-10-CH04-N02",
+      "title": "Is it a quadratic equation?",
+      "title_or": "ଏହା ଏକ ଦ୍ୱିଘାତ ସମୀକରଣ କି?",
+      "objective": "Decide whether a given equation is quadratic and write it in standard form ax^2 + bx + c = 0.",
+      "estimatedMinutes": 4,
+      "prerequisites": ["MATH-10-CH04-N01"],
+      "coversSections": ["4.1", "4.2"],
+      "newIdeas": ["standard form", "a is not zero", "highest power is 2"],
+      "phases": {
+        "engage": "A ball is thrown up. Its height follows a rule with t squared in it. What kind of equation hides a squared term?",
+        "explore": "Look at three equations: 3x + 5 = 0, x^2 = 7 and x^3 - x = 0. Which one is different from the others, and why?",
+        "explain": "An equation is quadratic when it can be written as ax^2 + bx + c = 0 with a not equal to 0. The highest power of x is 2. If a were 0 the x^2 term would vanish and it would become a linear equation.",
+        "elaborate": "Write 2x^2 = 3x - 4 in standard form by moving every term to one side, then name a, b and c.",
+        "evaluate": "Answer the questions below. Use a hint if you are stuck."
+      },
+      "i18n": {
+        "or": {
+          "needsHumanOdiaReview": true,
+          "objective": "ଦିଆଯାଇଥିବା ସମୀକରଣଟି ଦ୍ୱିଘାତ କି ନୁହେଁ ନିର୍ଣ୍ଣୟ କରନ୍ତୁ ଏବଂ ଏହାକୁ ax^2 + bx + c = 0 ରୂପରେ ଲେଖନ୍ତୁ।",
+          "phases": {
+            "engage": "ଏକ ବଲ୍ ଉପରକୁ ଫିଙ୍ଗାଗଲା। ଏହାର ଉଚ୍ଚତା t^2 ନିୟମ ଅନୁସରଣ କରେ। ଏପରି ସମୀକରଣକୁ କ'ଣ କୁହାଯାଏ?",
+            "explore": "3x + 5 = 0, x^2 = 7 ଏବଂ x^3 - x = 0 ମଧ୍ୟରୁ କେଉଁଟି ଅଲଗା?",
+            "explain": "ଯେଉଁ ସମୀକରଣକୁ ax^2 + bx + c = 0 (ଯେଉଁଠାରେ a ≠ 0) ରୂପରେ ଲେଖିହୁଏ ତାହାକୁ ଦ୍ୱିଘାତ ସମୀକରଣ କୁହାଯାଏ।",
+            "elaborate": "2x^2 = 3x - 4 କୁ ମାନକ ରୂପରେ ଲେଖନ୍ତୁ ଏବଂ a, b, c ନିର୍ଣ୍ଣୟ କରନ୍ତୁ।",
+            "evaluate": "ତଳେ ଥିବା ପ୍ରଶ୍ନଗୁଡ଼ିକର ଉତ୍ତର ଦିଅନ୍ତୁ। ଅଟକିଗଲେ ହିଣ୍ଟ ନିଅନ୍ତୁ।"
+          }
+        }
+      },
+      "misconceptions": [
+        {
+          "id": "M1",
+          "description": "Thinks any equation with x in it is quadratic.",
+          "remedial": {
+            "explanation": "Only the highest power matters. 3x + 5 = 0 has highest power 1, so it is linear.",
+            "example": "In x^3 - x = 0 the highest power is 3, so it is cubic, not quadratic.",
+            "checkItem": {
+              "id": "M1-C1",
+              "type": "mcq",
+              "prompt": "What is the highest power of x in 5x + 2 = 0?",
+              "difficulty": 1,
+              "options": [
+                { "id": "a", "text": "1", "correct": true },
+                { "id": "b", "text": "2", "correct": false },
+                { "id": "c", "text": "0", "correct": false }
+              ],
+              "hints": ["Look at the exponent of x.", "x by itself means x to the power 1."],
+              "explanation": "x alone is x^1, so the highest power is 1.",
+              "verify": { "method": "key" }
+            }
+          }
+        },
+        {
+          "id": "M2",
+          "description": "Forgets that the equation must be moved to one side before reading a, b and c.",
+          "remedial": {
+            "explanation": "Put everything on one side so the other side is 0, then read the coefficients.",
+            "example": "x^2 = 7 becomes x^2 - 7 = 0, so a = 1, b = 0, c = -7.",
+            "checkItem": {
+              "id": "M2-C1",
+              "type": "numeric",
+              "prompt": "Write x^2 = 9 as x^2 + bx + c = 0. What is c?",
+              "difficulty": 1,
+              "answer": "-9",
+              "hints": ["Move 9 to the left side.", "x^2 - 9 = 0."],
+              "explanation": "Subtracting 9 from both sides gives x^2 - 9 = 0, so c = -9.",
+              "verify": { "method": "sympy", "expr": "expand(x**2 - 9)", "expect": "x**2 - 9" }
+            }
+          }
+        },
+        {
+          "id": "M3",
+          "description": "Thinks a quadratic equation needs both an x term and a number term.",
+          "remedial": {
+            "explanation": "b and c may be 0. The only rule is that a is not 0.",
+            "example": "x^2 = 7 is quadratic with b = 0.",
+            "checkItem": {
+              "id": "M3-C1",
+              "type": "mcq",
+              "prompt": "Is x^2 = 16 a quadratic equation?",
+              "difficulty": 1,
+              "options": [
+                { "id": "a", "text": "Yes, with b = 0", "correct": true },
+                { "id": "b", "text": "No, there is no x term", "correct": false, "misconception": "M3" },
+                { "id": "c", "text": "No, it has no number term", "correct": false, "misconception": "M3" }
+              ],
+              "hints": ["Move 16 to the left.", "Check the highest power and whether a is 0."],
+              "explanation": "x^2 - 16 = 0 has a = 1, so it is quadratic.",
+              "verify": { "method": "key" }
+            }
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "I1",
+          "type": "mcq",
+          "prompt": "Which of these is a quadratic equation?",
+          "difficulty": 1,
+          "options": [
+            { "id": "a", "text": "3x + 5 = 0", "correct": false, "misconception": "M1" },
+            { "id": "b", "text": "x^2 = 7", "correct": true },
+            { "id": "c", "text": "x^3 - x = 0", "correct": false, "misconception": "M1" },
+            { "id": "d", "text": "2x - 4 = 0", "correct": false, "misconception": "M1" }
+          ],
+          "hints": ["Find the highest power of x in each.", "A quadratic has highest power exactly 2."],
+          "explanation": "Only x^2 = 7 has highest power 2 and can be written as x^2 - 7 = 0.",
+          "verify": { "method": "key" },
+          "variants": [{ "prompt": "Which is a quadratic equation?", "answer": "x^2 + 3 = 0" }]
+        },
+        {
+          "id": "I2",
+          "type": "numeric",
+          "prompt": "Write 2x^2 = 3x - 4 in the form ax^2 + bx + c = 0. What is c?",
+          "difficulty": 2,
+          "answer": "4",
+          "hints": ["Move 3x and the -4 to the left side.", "2x^2 - 3x + 4 = 0."],
+          "explanation": "Subtracting (3x - 4) from both sides gives 2x^2 - 3x + 4 = 0, so c = 4.",
+          "verify": { "method": "sympy", "expr": "expand(2*x**2 - (3*x - 4))", "expect": "2*x**2 - 3*x + 4" },
+          "variants": [{ "prompt": "Write 3x^2 = 5x - 2 in standard form. What is c?", "answer": "2" }]
+        },
+        {
+          "id": "I3",
+          "type": "mcq",
+          "prompt": "For x^2 = 7, which pair gives b and c?",
+          "difficulty": 2,
+          "options": [
+            { "id": "a", "text": "b = 0, c = -7", "correct": true },
+            { "id": "b", "text": "b = 7, c = 0", "correct": false, "misconception": "M2" },
+            { "id": "c", "text": "There is no b or c, so it is not quadratic", "correct": false, "misconception": "M3" }
+          ],
+          "hints": ["First move 7 to the left side.", "x^2 - 7 = 0 has no x term."],
+          "explanation": "x^2 - 7 = 0, so there is no x term (b = 0) and the number term is -7.",
+          "verify": { "method": "key" }
+        }
+      ],
+      "rewards": { "onComplete": { "xp": 20, "badge": "Quadratic Spotter" } }
+    },
+    {
+      "id": "MATH-10-CH04-N03",
+      "title": "Solving by Factorisation",
+      "title_or": "ଉତ୍ପାଦକୀକରଣ ଦ୍ୱାରା ସମାଧାନ",
+      "objective": "Find the roots of factorable quadratic equations by splitting the middle term.",
+      "estimatedMinutes": 5,
+      "prerequisites": ["MATH-10-CH04-N02"],
+      "coversSections": ["4.3"],
+      "newIdeas": ["zero-product property", "middle-term split", "roots"],
+      "phases": {
+        "engage": "Two mystery numbers multiply to give 0. What MUST be true about at least one of them?",
+        "explore": "Notice (x - 2)(x - 3) = x^2 - 5x + 6. What happens when x = 2 or x = 3?",
+        "explain": "Factor ax^2 + bx + c = 0 into two linear factors. By the zero-product rule, set each factor equal to 0 to find the roots.",
+        "elaborate": "Check both roots back inside x^2 - 5x + 6 = 0 to verify LHS = RHS.",
+        "evaluate": "Solve the three quick checks below."
+      },
+      "misconceptions": [
+        {
+          "id": "M4",
+          "description": "Reads signs directly from the brackets instead of setting each factor to 0.",
+          "remedial": {
+            "explanation": "If (x - 2) = 0, add 2 to both sides to get x = +2, not -2.",
+            "example": "(x + 4)(x - 1) = 0 gives x = -4 or x = 1.",
+            "checkItem": {
+              "id": "M4-C1",
+              "type": "numeric",
+              "prompt": "Solve x - 7 = 0. What is x?",
+              "difficulty": 1,
+              "answer": "7",
+              "hints": ["Add 7 to both sides.", "x = 0 + 7."],
+              "explanation": "Moving -7 across changes its sign to +7.",
+              "verify": { "method": "sympy", "expr": "solve(x - 7, x)[0]", "expect": "7" }
+            }
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "N3-I1",
+          "type": "mcq",
+          "prompt": "What are the roots of (x - 2)(x - 3) = 0?",
+          "difficulty": 1,
+          "options": [
+            { "id": "a", "text": "2 and 3", "correct": true },
+            { "id": "b", "text": "-2 and -3", "correct": false, "misconception": "M4" },
+            { "id": "c", "text": "0 and 6", "correct": false, "misconception": "M4" }
+          ],
+          "hints": ["Set x - 2 = 0 and x - 3 = 0 separately.", "Solve each linear equation for x."],
+          "explanation": "x - 2 = 0 gives x = 2, and x - 3 = 0 gives x = 3.",
+          "verify": { "method": "key" }
+        },
+        {
+          "id": "N3-I2",
+          "type": "numeric",
+          "prompt": "What is the positive root of x^2 - 5x + 6 = 0?",
+          "difficulty": 2,
+          "answer": "3",
+          "hints": ["Split -5x into -2x and -3x.", "The two roots are 2 and 3; enter the larger positive root."],
+          "explanation": "x^2 - 5x + 6 = (x - 2)(x - 3) = 0 gives roots 2 and 3 (larger positive root is 3).",
+          "verify": { "method": "sympy", "expr": "max(solve(x**2 - 5*x + 6, x))", "expect": "3" }
+        },
+        {
+          "id": "N3-I3",
+          "type": "mcq",
+          "prompt": "If x + 5 = 0 is a factor equation, what is its root?",
+          "difficulty": 1,
+          "options": [
+            { "id": "a", "text": "-5", "correct": true },
+            { "id": "b", "text": "5", "correct": false, "misconception": "M4" },
+            { "id": "c", "text": "0", "correct": false, "misconception": "M4" }
+          ],
+          "hints": ["Subtract 5 from both sides.", "Check: (-5) + 5 = 0."],
+          "explanation": "x = -5 makes the factor equal zero.",
+          "verify": { "method": "key" }
+        }
+      ],
+      "rewards": { "onComplete": { "xp": 25, "badge": "Factor Finder" } }
+    },
+    {
+      "id": "MATH-10-CH04-N04",
+      "title": "Discriminant & Nature of Roots",
+      "title_or": "ବିଭେଦକ ଏବଂ ମୂଳର ପ୍ରକୃତି",
+      "objective": "Compute D = b^2 - 4ac and classify real roots as distinct, equal, or none.",
+      "estimatedMinutes": 5,
+      "prerequisites": ["MATH-10-CH04-N03"],
+      "coversSections": ["4.4"],
+      "newIdeas": ["discriminant D", "D > 0 two distinct real roots", "D = 0 equal real roots", "D < 0 no real roots"],
+      "phases": {
+        "engage": "Can every quadratic equation cross the x-axis twice, or could it touch just once—or never?",
+        "explore": "Compute b^2 - 4ac for x^2 - 4x + 4 = 0 and compare with x^2 + 1 = 0.",
+        "explain": "The discriminant D = b^2 - 4ac predicts the roots without full solving: D > 0 gives two distinct real roots; D = 0 gives two equal real roots; D < 0 gives no real roots.",
+        "elaborate": "Use D to find whether 2x^2 - 6x + 3 = 0 has two real roots before applying the quadratic formula.",
+        "evaluate": "Classify the discriminants below."
+      },
+      "misconceptions": [
+        {
+          "id": "M5",
+          "description": "Confuses D = 0 (equal real roots) with 'no real roots'.",
+          "remedial": {
+            "explanation": "When D = 0, sqrt(0) = 0, so the root -b/(2a) still exists as a repeated real root.",
+            "example": "x^2 - 4x + 4 = 0 has D = 16 - 16 = 0 and root x = 2 (repeated).",
+            "checkItem": {
+              "id": "M5-C1",
+              "type": "mcq",
+              "prompt": "If D = 0, how many distinct real roots exist?",
+              "difficulty": 1,
+              "options": [
+                { "id": "a", "text": "One repeated real value (two equal roots)", "correct": true },
+                { "id": "b", "text": "No real roots", "correct": false, "misconception": "M5" },
+                { "id": "c", "text": "Two different real roots", "correct": false, "misconception": "M5" }
+              ],
+              "hints": ["Remember sqrt(0) is a real number.", "Both roots equal -b / (2a)."],
+              "explanation": "D = 0 gives two equal real roots.",
+              "verify": { "method": "key" }
+            }
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "N4-I1",
+          "type": "numeric",
+          "prompt": "Compute D = b^2 - 4ac for x^2 - 4x + 4 = 0.",
+          "difficulty": 1,
+          "answer": "0",
+          "hints": ["Here a = 1, b = -4, c = 4.", "(-4)^2 = 16 and 4*1*4 = 16."],
+          "explanation": "D = (-4)^2 - 4(1)(4) = 16 - 16 = 0.",
+          "verify": { "method": "sympy", "expr": "(-4)**2 - 4*1*4", "expect": "0" }
+        },
+        {
+          "id": "N4-I2",
+          "type": "mcq",
+          "prompt": "When D = 0, the quadratic equation has:",
+          "difficulty": 1,
+          "options": [
+            { "id": "a", "text": "Two equal real roots", "correct": true },
+            { "id": "b", "text": "No real roots", "correct": false, "misconception": "M5" },
+            { "id": "c", "text": "Three real roots", "correct": false, "misconception": "M5" }
+          ],
+          "hints": ["Recall the sign rules of D.", "Only D < 0 means no real roots."],
+          "explanation": "D = 0 produces two equal real roots at -b/(2a).",
+          "verify": { "method": "key" }
+        },
+        {
+          "id": "N4-I3",
+          "type": "numeric",
+          "prompt": "Compute D for 2x^2 - 6x + 3 = 0.",
+          "difficulty": 2,
+          "answer": "12",
+          "hints": ["a = 2, b = -6, c = 3.", "36 - 4(2)(3) = 36 - 24."],
+          "explanation": "D = (-6)^2 - 4(2)(3) = 36 - 24 = 12 (> 0, so two distinct real roots).",
+          "verify": { "method": "sympy", "expr": "(-6)**2 - 4*2*3", "expect": "12" }
+        }
+      ],
+      "rewards": { "onComplete": { "xp": 30, "badge": "Discriminant Master" } }
+    }
+  ]
+}
