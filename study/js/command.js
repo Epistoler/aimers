@@ -2,7 +2,7 @@
 import { $, S, esc, need, toast, route } from "./core.js";
 import { view } from "./shell.js";
 import { renderProductionConsoleHtml, mountProductionConsole } from "./production_console.js?v=relay-chat";
-import { openTeacherRoom } from "./study-room.js";
+import { openTeacherRoom } from "./study-room.js?v=reference";
 
 const CHAPTER_CATALOG = [
   ["MATH-10-CH08", "Mathematics · 8. Introduction to Trigonometry (Board Theory)"],

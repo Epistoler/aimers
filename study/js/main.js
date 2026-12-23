@@ -1,7 +1,7 @@
 // Start-up: connect, check who is logged in, then show the right screens for a teacher or a student.
 import { $, S, loadConfig, saveConfig, connect, route, runRoute, go, here, isTeacher, esc } from "./core.js";
 import { authScreen, pendingScreen, setupScreen, loadMe } from "./auth.js";
-import { mountShell, soon } from "./shell.js";
+import { mountShell, soon } from "./shell.js?v=reference";
 import * as students from "./students.js";
 import * as lessons from "./lessons.js";
 import * as questions from "./questions.js";
@@ -17,7 +17,7 @@ import * as board from "./board.js";
 import * as settings from "./settings.js";
 import * as atlas from "./atlas.js";
 import * as command from "./command.js?v=relay-chat";
-import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js";
+import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js?v=reference";
 import { registerStudio } from "./studio.js";
 import { registerConnections } from "./connections.js";
 import { registerStudyPath } from "./study-path.js";

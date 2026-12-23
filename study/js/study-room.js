@@ -21,20 +21,22 @@ function openStudentRoom(preview = false) {
   const prefix = preview === true ? "/preview" : "";
   view(`<section class="welcome-flow">
     ${prefix ? '<p class="study-eyebrow">Read-only student preview</p>' : ""}
-    <h1 class="study-sr">Welcome to AIMERS</h1>
-    <button class="welcome-signal" aria-controls="welcome-paths" aria-expanded="false">
-      <span class="signal-light" aria-hidden="true"></span><span>Welcome</span>
-    </button>
+    <div class="reference-welcome">
+      <span class="reference-signal" aria-hidden="true"></span>
+      <p>Class 10</p>
+      <h1>Welcome to AIMERS</h1>
+      <button class="scene-icon reference-enter" type="button" aria-controls="welcome-paths"
+        aria-label="Open study options">${icon("arrow-right")}</button>
+    </div>
     <div id="welcome-paths" hidden>${destinations([
       [`${prefix}/learn`, "book-open-text", "Study", "Follow a chapter roadmap and open its textbook"],
       [`${prefix}/exams`, "pencil-line", "Practice", "Try chapter checkpoints or open a scheduled test"],
       [`${prefix}/progress`, "chart-no-axes-combined", "Check progress", "See completion and results"],
     ])}${prefix ? "" : '<details class="student-moments" hidden></details>'}</div>
   </section>`);
-  const signal = $(".welcome-signal");
+  const signal = $(".reference-enter");
   signal.onclick = () => {
-    signal.hidden = true;
-    signal.setAttribute("aria-expanded", "true");
+    signal.closest(".reference-welcome").hidden = true;
     const paths = $("#welcome-paths");
     paths.hidden = false;
     paths.querySelector("a").focus();
@@ -154,4 +156,11 @@ export function updateRoomFrame() {
   shell.classList.toggle("study-home", ["/command", "/workspace", "/home", "/preview"].includes(path));
   shell.classList.toggle("study-preview", path.startsWith("/preview"));
   shell.classList.toggle("signal-home", ["/workspace", "/home", "/preview"].includes(path));
+  shell.querySelectorAll("[data-study-navigation] a").forEach(link => {
+    const destination = link.hash.slice(1);
+    const current = path === destination || path.startsWith(destination + "/") ||
+      (destination === "/exams" && ["/practice", "/mytests"].includes(path));
+    if (current) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
 }
