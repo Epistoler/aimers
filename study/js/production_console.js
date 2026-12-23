@@ -4,6 +4,7 @@ import { $, S, esc, toast, api } from "./core.js";
 import { icon } from "./icons.js";
 import { studioLinks } from "./studio.js";
 import { makeProductionPlan, wantsPlan } from "./production-plan.js";
+import { providerChoiceMarkup, providerChoiceNames } from "./production-providers.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -180,16 +181,27 @@ export async function mountProductionConsole() {
       if (pendingProposal?.items?.length) {
         propEl.hidden = false;
         const proposed = pendingProposal;
+        const availableProviders = Array.isArray(host?.capabilities?.chapter_provider_choices)
+          ? host.capabilities.chapter_provider_choices : [];
         propEl.innerHTML = `
           <h2>Proposed schedule</h2>
           <label for="ai-plan-when">Start (IST)</label>
           <input id="ai-plan-when" type="datetime-local" value="${esc(proposed.when)}" ${proposed.locked ? "disabled" : ""}>
+          ${providerChoiceMarkup(availableProviders, proposed.providerChoices, proposed.locked)}
           <details ${proposed.items.length <= 5 ? "open" : ""}><summary>${proposed.items.length} jobs</summary>
           <ul>${proposed.items.map(item => `<li>${esc(item.label)} · ${esc(JOB_KINDS.find(([id]) => id === item.job_kind)?.[1] || item.job_kind)}</li>`).join("")}</ul></details>
           <button class="flow-action" id="btnApproveAiPlan" type="button">${proposed.items.length === 1 ? "Approve and queue" : `Approve ${proposed.items.length} jobs`} ${icon("arrow-right")}</button>
           <a class="flow-action" href="#/command/production">View production calendar ↗</a>`;
         const when = $("#ai-plan-when");
         when.oninput = () => { proposed.when = when.value; };
+        const choiceBox = propEl.querySelector("[data-provider-choices]");
+        if (choiceBox) choiceBox.onchange = () => {
+          proposed.providerChoices = Object.fromEntries(["draft", "review"].map(stage => [
+            stage, Array.from(choiceBox.querySelectorAll(`input[data-stage="${stage}"]:checked`), input => input.value),
+          ]));
+          choiceBox.querySelector("summary").textContent = Object.values(proposed.providerChoices).some(list => list.length)
+            ? "Provider selection" : "Providers · Automatic";
+        };
         $("#btnApproveAiPlan").onclick = async (event) => {
           const button = event.currentTarget;
           const date = proposed.when && new Date(proposed.when + ":00+05:30");
@@ -201,13 +213,14 @@ export async function mountProductionConsole() {
           queueing = true;
           button.disabled = true;
           when.disabled = true;
+          if (choiceBox) choiceBox.querySelectorAll("input").forEach(input => { input.disabled = true; });
           proposed.locked = true;
           try {
             while (proposed.items.length) {
               const item = proposed.items[0];
               const key = `ui:${proposed.id}:${item.chapter_code}:${item.job_kind}`;
               await addJob(item.chapter_code, item.job_kind, `${item.chapter_code} · ${item.job_kind}`,
-                date.toISOString(), item.priority, "", key);
+                date.toISOString(), item.priority, "", key, proposed.providerChoices);
               proposed.items.shift();
             }
             pendingProposal = null;
@@ -277,16 +290,27 @@ export async function mountProductionConsole() {
     }
   }
 
-  async function addJob(chapter_code, job_kind, title, whenIso, priority, recurrence = "", key = crypto.randomUUID()) {
+  async function addJob(chapter_code, job_kind, title, whenIso, priority, recurrence = "", key = crypto.randomUUID(), choices = {}) {
     if (!chapter_code) throw Error("Enter a chapter code.");
     const job = {
       chapter_code, job_kind, title, scheduled_for: whenIso || new Date().toISOString(),
       priority: Number(priority) || 3, recurrence_rule: recurrence || null,
       timezone_name: "Asia/Kolkata", idempotency_key: key,
     };
+    const selected = Object.fromEntries(Object.entries(choices).filter(([,families]) => families.length));
+    if (Object.keys(selected).length) {
+      job.estimated_resources = { paid_cloud_usd: 0, provider_choices: selected };
+    }
     const rt = await runtimeCall("/api/v1/educator/production/jobs", "POST", job);
     const saved = rt?.id ? rt : (await api("prod_schedule", job)).job;
     if (!saved?.id) throw Error("The server did not confirm this job.");
+    const confirmed = saved.estimated_resources?.provider_choices;
+    if (Object.entries(selected).some(([stage, families]) => {
+      const accepted = Array.isArray(confirmed?.[stage]) ? confirmed[stage] : [];
+      return accepted.length !== families.length || families.some(family => !accepted.includes(family));
+    })) {
+      throw Error(`The server did not confirm ${providerChoiceNames(selected)} for this job. Check the production queue before retrying.`);
+    }
     state.jobs = [saved, ...state.jobs.filter(row => row.id !== saved.id)];
   }
 
