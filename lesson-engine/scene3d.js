@@ -14,6 +14,7 @@
   const ALLOWED_MAPS = ["gujarat-salt-march", "narmada-watershed"];
   const ALLOWED_ENGINES = ["phaser-world3d", "webgl-lite", "fallback-2d"];
   const ALLOWED_THEMES = ["abstract-motion-v1"];
+  const ALLOWED_SFX = ["tap", "select", "toggle", "correct", "wrong", "combo", "xp", "step_clear", "fanfare", "whoosh", "footstep", "water_splash", "chem_pop", "paper_flip"];
   const STORY_LAYERS = ["illustrated", "map", "cross_section", "reveal_3d"];
   const STORY_ILLUSTRATIONS = ["salt_everyday", "salt_tax", "dandi_act"];
   const FIGURE_POSES = ["walker", "leader_walk", "march_group", "dandi_bend", "family_salt", "tax_barrier", "farmer_bare", "farmer_green"];
@@ -420,6 +421,9 @@
           if (b.motionPreset !== undefined && !["hero_settle", "map_focus", "reveal_3d", "still"].includes(b.motionPreset)) {
             bad(bp + ".motionPreset", "Invalid motionPreset.");
           }
+          if (b.soundEffect !== undefined && !ALLOWED_SFX.includes(b.soundEffect)) {
+            bad(bp + ".soundEffect", "Unknown soundEffect cue.");
+          }
           if (b.highlightPlaceId !== undefined && !isStr(b.highlightPlaceId, 48)) {
             bad(bp + ".highlightPlaceId", "Invalid highlightPlaceId.");
           }
@@ -508,6 +512,9 @@
       } else if (ch.type === "map_tap") {
         if (!isStr(ch.placeId, 48)) bad(q + ".placeId", "map_tap requires target placeId.");
       }
+      if (ch.soundEffect !== undefined && !ALLOWED_SFX.includes(ch.soundEffect)) {
+        bad(q + ".soundEffect", "Unknown soundEffect cue.");
+      }
     });
   }
 
@@ -520,6 +527,7 @@
     if (!isStr(activity.summary, 300) || hasUnsafeText(activity.summary)) bad("summary", "Summary required.");
     if (activity.tool !== undefined && !/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/.test(activity.tool)) bad("tool", "Invalid tool id.");
     if (activity.accent !== undefined && !Object.prototype.hasOwnProperty.call(ACCENTS, activity.accent)) bad("accent", "Unknown accent.");
+    if (activity.soundEffect !== undefined && !ALLOWED_SFX.includes(activity.soundEffect)) bad("soundEffect", "Unknown soundEffect cue.");
     validateScene(activity.scene, "scene", bad);
     if (!errors.length) {
       validateControls(activity.controls, activity.scene, "controls", bad);
@@ -574,6 +582,7 @@
       }
       if (node.tool !== undefined && (!isStr(node.tool, 64) || !/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/.test(node.tool))) bad(p + ".tool", "Invalid tool id.");
       if (node.motionPreset !== undefined && !["hero_settle", "map_focus", "reveal_3d", "still"].includes(node.motionPreset)) bad(p + ".motionPreset", "Invalid motionPreset.");
+      if (node.soundEffect !== undefined && !ALLOWED_SFX.includes(node.soundEffect)) bad(p + ".soundEffect", "Unknown soundEffect cue.");
       if (node.miniActivity !== undefined) validateMiniActivity(node.miniActivity).forEach((m) => bad(p + ".miniActivity", m));
     });
 
@@ -756,7 +765,7 @@
 
   root.AimersScene3D = Object.freeze({
     FORMAT, LEGACY_FORMAT, VERSION, PHASES, SCENE_KINDS, ACTION_TYPES, OBJECT_TYPES, COLOR_ROLES,
-    CONTROL_KINDS, CHECK_TYPES, ALLOWED_MAPS, ALLOWED_ENGINES, ALLOWED_THEMES, STORY_LAYERS, FIGURE_POSES, ACCENTS, MASS, RADII,
+    CONTROL_KINDS, CHECK_TYPES, ALLOWED_MAPS, ALLOWED_ENGINES, ALLOWED_THEMES, ALLOWED_SFX, STORY_LAYERS, FIGURE_POSES, ACCENTS, MASS, RADII,
     formatSubscripts, parseFormula, equationState, tokenizeFormula, moleculeTemplate,
     quadraticInfo, watershedInfo, watershedCompareInfo, formatNumber, formatQuadratic,
     validate, validateMiniActivity, scoreCheck, evaluateReason,

@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { isSfxEnabled, setSfxEnabled, playSfx, unlockSfx, onSfxChange } from "./aimers-sfx.js";
 
 let musicEnabled = true;
 const cues = {
@@ -14,12 +15,13 @@ let unlock;
 let unavailable = false;
 
 export function soundControls() {
+  const sfxOn = isSfxEnabled();
   return `<details class="study-audio">
-    <summary class="scene-icon" aria-label="Study sounds" title="Study sounds">${icon("volume-2")}</summary>
+    <summary class="scene-icon" aria-label="Study sounds" title="Study sounds">${icon(sfxOn ? "volume-2" : "volume-x")}</summary>
     <div class="study-audio-options" aria-label="Study sounds">
+      <button type="button" data-study-sfx aria-pressed="${sfxOn}">${sfxOn ? "Sound effects: On" : "Sound effects: Off"}</button>
       <button type="button" data-study-music aria-pressed="${musicEnabled}">Ambient music</button>
       <small>“Meditation Impromptu 01” by <a href="https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100163" target="_blank" rel="noopener">Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></small>
-      <small>Sound effects are on</small>
       <small data-audio-status role="status"></small>
     </div>
   </details>`;
@@ -91,14 +93,14 @@ function stopMusic() {
 }
 
 function playCue(kind) {
-  if (context?.state !== "running" || document.hidden) return;
-  cues[kind]?.forEach((pitch, index) =>
-    note(context.destination, pitch, context.currentTime + .03 + index * .09, .34, .055, .02, "triangle"));
+  if (document.hidden || !isSfxEnabled()) return;
+  const map = { open: "select", retry: "wrong", clear: "correct", finish: "fanfare", tap: "tap", xp: "xp", combo: "combo", step_clear: "step_clear" };
+  playSfx(map[kind] || kind);
 }
 
 export function studyCue(kind) {
-  if (context?.state === "running") playCue(kind);
-  else if (unlock) unlock.then(ready => { if (ready) playCue(kind); });
+  unlockSfx();
+  playCue(kind);
 }
 
 export function mountStudyAudio(root) {
@@ -110,7 +112,21 @@ export function mountStudyAudio(root) {
   };
   root.addEventListener("click", firstGesture, true);
   root.addEventListener("keydown", firstGesture, true);
+  const syncSfxButtons = (on) => {
+    root.querySelectorAll("[data-study-sfx]").forEach(control => {
+      control.setAttribute("aria-pressed", String(on));
+      control.textContent = on ? "Sound effects: On" : "Sound effects: Off";
+    });
+    root.querySelectorAll(".study-audio > summary").forEach(sum => {
+      sum.innerHTML = icon(on ? "volume-2" : "volume-x");
+    });
+  };
+  onSfxChange(syncSfxButtons);
   root.addEventListener("click", event => {
+    if (event.target.closest("[data-study-sfx]")) {
+      setSfxEnabled(!isSfxEnabled());
+      return;
+    }
     if (event.target.closest("[data-study-music]")) {
       musicEnabled = !musicEnabled;
       root.querySelectorAll("[data-study-music]").forEach(control =>

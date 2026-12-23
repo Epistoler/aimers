@@ -19,6 +19,7 @@
       "action": "move",
       "tool": "geography.map_layers",
       "motionPreset": "map_focus",
+      "soundEffect": "water_splash",
       "title": "Follow rain through the basin",
       "titleEmphasis": "through the basin",
       "body": "Trace a raindrop from the highlands to the sea, then zoom into the soil and replay the same rain with trees.",
@@ -39,6 +40,7 @@
           {
             "id": "drop_downstream",
             "layer": "map",
+            "soundEffect": "whoosh",
             "mapId": "narmada-watershed",
             "mapLayers": ["coast", "rivers", "basin", "route", "places", "labels"],
             "camera": { "mode": "wide" },
@@ -50,6 +52,7 @@
           {
             "id": "soil_replay",
             "layer": "cross_section",
+            "soundEffect": "water_splash",
             "crossSection": {
               "vegetation": "barren",
               "rainMm": 75,

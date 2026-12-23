@@ -10,6 +10,8 @@ import { createStoryStage } from "./story-stage.js";
 import { AIMERS_THEME } from "./aimers-theme.js";
 import { AimersToolRegistry } from "./tool-registry.js";
 import { loadPhaserEngine } from "./scene3d-loader.js";
+import { playSfx, isSfxEnabled, toggleSfx, onSfxChange, unlockSfx } from "./aimers-sfx.js";
+import { loadGamify, awardXp, levelForXp, getDailyGoal, spawnXpPop, launchConfetti } from "./aimers-gamify.js";
 
 const S3D = () => globalThis.AimersScene3D;
 const CAT3D = () => globalThis.AimersScene3DCatalog;
@@ -74,6 +76,14 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
   let lessonFinished = false;
   let pulseFired = new Set();
   let missedCurveOnce = false;
+  let sessionXp = 0;
+  let combo = 0;
+  let bestCombo = 0;
+  let correctChecks = 0;
+  let wrongAttempts = 0;
+  let rewardedChecks = new Set();
+  let rewardedBeats = new Set();
+  let userInteracted = false;
 
   // Root shell — full viewport, never unmounted when Ask AIMERS opens!
   container.replaceChildren();
@@ -103,6 +113,19 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
 
   const badge = preview ? el("span", "p3-badge", options.previewBadge || "Preview") : null;
 
+  const sfxBtn = el("button", "p3-icon-btn");
+  sfxBtn.type = "button";
+  sfxBtn.setAttribute("aria-label", "Toggle sound effects");
+  sfxBtn.title = "Sound effects";
+  const syncSfxBtn = () => {
+    const on = isSfxEnabled();
+    sfxBtn.setAttribute("aria-pressed", String(on));
+    sfxBtn.innerHTML = icon(on ? "volume-2" : "volume-x");
+  };
+  syncSfxBtn();
+  const offSfxListener = onSfxChange(syncSfxBtn);
+  sfxBtn.onclick = () => { unlockSfx(); toggleSfx(); };
+
   const powerBtn = el("button", "p3-icon-btn");
   powerBtn.type = "button";
   powerBtn.setAttribute("aria-label", "Toggle low-power and reduced-motion view");
@@ -121,7 +144,39 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
 
   headerRow.append(backBtn, meta);
   if (badge) headerRow.append(badge);
-  headerRow.append(powerBtn, resetBtn);
+  headerRow.append(sfxBtn, powerBtn, resetBtn);
+
+  // Compact Duolingo-style live HUD strip: XP, Streak Flame, Combo multiplier, Daily Goal bar!
+  const hudStrip = el("div", "p3-hud-strip");
+  const xpPill = el("span", "p3-hud-pill is-xp");
+  const streakPill = el("span", "p3-hud-pill is-streak");
+  const comboPill = el("span", "p3-hud-pill is-combo");
+  comboPill.hidden = true;
+  hudStrip.append(xpPill, streakPill, comboPill);
+  const bump = (node) => {
+    if (reducedMotion || lowPower) return;
+    node.classList.remove("is-bump");
+    void node.offsetWidth;
+    node.classList.add("is-bump");
+  };
+  const syncHud = (opts = {}) => {
+    const g = loadGamify();
+    const goal = getDailyGoal();
+    xpPill.innerHTML = `${icon("zap")} <span>${g.xp} XP</span>`;
+    streakPill.innerHTML = `${icon("flame")} <span>${g.streakDays}</span>`;
+    if (combo >= 2) {
+      comboPill.hidden = false;
+      comboPill.textContent = `${combo}× combo`;
+      if (opts.comboBump) bump(comboPill);
+    } else {
+      comboPill.hidden = true;
+    }
+    if (opts.xpBump) bump(xpPill);
+    if (opts.goalHit) {
+      spawnXpPop(root, `Daily goal ${goal} XP!`, { tone: "goal", x: root.clientWidth * 0.5, y: 120, silent: true });
+    }
+  };
+  syncHud();
 
   const progressWrap = el("div", "p3-progress");
   progressWrap.setAttribute("role", "progressbar");
@@ -129,7 +184,7 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
   progressWrap.setAttribute("aria-valuemax", String(lessonDoc.nodes.length));
   const progressBar = el("div", "p3-progress-bar");
   progressWrap.append(progressBar);
-  header.append(headerRow, progressWrap);
+  header.append(headerRow, hudStrip, progressWrap);
 
   // Quiet single-idea floating prompt right above the hero!
   const promptOverlay = el("div", "p3-prompt-overlay");
@@ -191,6 +246,79 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
 
   root.append(stage, header, promptOverlay, modelNoteCard, dock, navBar);
   container.append(root);
+
+  const markGesture = () => { userInteracted = true; unlockSfx(); };
+  root.addEventListener("pointerdown", markGesture, { passive: true });
+  root.addEventListener("keydown", markGesture, { passive: true });
+
+  const celebOverlay = el("div", "p3-celeb-overlay");
+  celebOverlay.hidden = true;
+  celebOverlay.setAttribute("role", "dialog");
+  celebOverlay.setAttribute("aria-label", "Lesson complete");
+  root.append(celebOverlay);
+
+  function showCelebration(resAward) {
+    const g = resAward?.state || loadGamify();
+    const goal = getDailyGoal();
+    const lvl = levelForXp(g.xp);
+    const totalAttempts = Math.max(1, correctChecks + wrongAttempts);
+    const acc = Math.round((correctChecks / totalAttempts) * 100);
+    const goalPct = Math.min(100, Math.round((g.todayXp / goal) * 100));
+    const badgeHtml = (resAward?.newBadges || []).map((b) => `<span class="p3-celeb-badge">${icon("award")} ${b.label}</span>`).join("");
+    celebOverlay.innerHTML = `<div class="p3-celeb-card">
+      <div class="p3-celeb-trophy">${icon("trophy")}</div>
+      <p class="p3-celeb-kick">${preview ? "PREVIEW COMPLETE · UNPUBLISHED SAMPLE" : "LESSON COMPLETE"}</p>
+      <h2>Awesome work!</h2>
+      <p class="p3-celeb-sub">${lessonDoc.title} · Level ${lvl.level} ${lvl.title}</p>
+      <div class="p3-celeb-stats">
+        <div><strong>+${sessionXp}</strong><span>XP earned</span></div>
+        <div><strong>${bestCombo || 1}×</strong><span>Best combo</span></div>
+        <div><strong>${correctChecks ? acc + "%" : "100%"}</strong><span>Accuracy</span></div>
+      </div>
+      <div class="p3-celeb-goal">
+        <div class="p3-celeb-goal-row"><span>Daily goal</span><span>${Math.min(g.todayXp, goal)} / ${goal} XP</span></div>
+        <div class="p3-celeb-goal-bar"><i style="width:${goalPct}%"></i></div>
+      </div>
+      ${badgeHtml ? `<div class="p3-celeb-badges">${badgeHtml}</div>` : ""}
+      <div class="p3-celeb-actions">
+        ${preview ? `<button type="button" class="p3-primary-btn p3-celeb-practice">${icon("zap")} Try Practice</button>` : ""}
+        <button type="button" class="p3-secondary-btn p3-celeb-replay">${icon("rotate-ccw")} Replay</button>
+        <button type="button" class="p3-primary-btn p3-celeb-done">${options.backLabel || "Done"}</button>
+      </div>
+    </div>`;
+    celebOverlay.hidden = false;
+    celebOverlay.querySelector(".p3-celeb-replay").onclick = () => {
+      celebOverlay.hidden = true;
+      lessonFinished = false;
+      nodeIndex = 0;
+      checkStates = new Map();
+      pulseFired = new Set();
+      sceneState = initStateForNode(lessonDoc.nodes[0]);
+      renderNode(true);
+    };
+    celebOverlay.querySelector(".p3-celeb-done").onclick = () => {
+      playSfx("select");
+      celebOverlay.hidden = true;
+      options.onBack?.();
+    };
+    const prac = celebOverlay.querySelector(".p3-celeb-practice");
+    if (prac) prac.onclick = () => {
+      playSfx("select");
+      celebOverlay.hidden = true;
+      if (options.onOpenPractice) options.onOpenPractice();
+      else location.hash = "#practice-preview";
+    };
+  }
+
+  function rewardMicroXp(key, amount, label, x, y, sfxId = "xp") {
+    if (rewardedBeats.has(key)) return;
+    rewardedBeats.add(key);
+    sessionXp += amount;
+    const res = awardXp(amount);
+    syncHud({ xpBump: true, goalHit: res.goalJustHit });
+    spawnXpPop(root, label || `+${amount} XP`, { x: x ?? root.clientWidth * 0.5, y: y ?? Math.max(130, root.clientHeight * 0.3), silent: sfxId === null });
+    if (sfxId && sfxId !== "xp" && userInteracted) playSfx(sfxId);
+  }
 
   function activeNode() {
     if (tempActivity) {
@@ -396,7 +524,33 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
     if (!preview && attempt.checkId && typeof attempt.correct === "boolean") {
       options.onAnswer?.({ concept: lessonDoc.concept, checkId: attempt.checkId, slideNo: nodeIndex + 1, correct: attempt.correct });
     }
-    if (["subscript_attempt", "check_wrong", "curve_too_high", "tap_miss", "balance_non_minimal"].includes(attempt.kind)) {
+    if (attempt.kind === "check_correct" && attempt.checkId && !rewardedChecks.has(attempt.checkId)) {
+      rewardedChecks.add(attempt.checkId);
+      correctChecks++;
+      combo++;
+      if (combo > bestCombo) bestCombo = combo;
+      const bonus = combo >= 3 ? 5 : 0;
+      const pts = 15 + bonus;
+      sessionXp += pts;
+      const res = awardXp(pts, { combo });
+      syncHud({ xpBump: true, comboBump: combo >= 2, goalHit: res.goalJustHit });
+      if (userInteracted) playSfx("correct", { combo });
+      spawnXpPop(root, bonus ? `+${pts} XP · ${combo}×!` : `+${pts} XP`, {
+        combo,
+        x: root.clientWidth * 0.5,
+        y: Math.max(150, root.clientHeight * 0.34),
+        silent: combo < 3,
+      });
+      launchConfetti(root, { reducedMotion: reducedMotion || lowPower, count: combo >= 3 ? 52 : 28 });
+    } else if (["subscript_attempt", "check_wrong", "curve_too_high", "tap_miss", "balance_non_minimal"].includes(attempt.kind)) {
+      if (attempt.kind === "check_wrong" || attempt.kind === "subscript_attempt" || attempt.kind === "tap_miss") {
+        wrongAttempts++;
+        combo = 0;
+        syncHud();
+        if (userInteracted) playSfx("wrong");
+      } else if (userInteracted) {
+        playSfx("toggle");
+      }
       tutor.recordAttemptEvent(recentAttempt);
     }
   }
@@ -472,6 +626,7 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
     if (sceneState.tappedIds.has(ht.id)) return;
     sceneState.tappedIds.add(ht.id);
     sceneState.tappedCount = sceneState.tappedIds.size;
+    if (userInteracted) playSfx("chem_pop", { combo: sceneState.tappedCount });
     renderer.updateState(sceneState);
     renderer.triggerPulse(sceneState.tappedCount >= sceneState.tapTotal ? "balance" : "hint", [ht.side === "left" ? -1.8 : 2.1, 0.2, 0]);
     updateLiveChip(node);
@@ -631,6 +786,10 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
     storyBadge.textContent = beat.badge || (beat.layer === "reveal_3d" ? "3D Spatial Reveal · World3D" : beat.layer === "map" ? "Real map · Natural Earth 1:10m" : beat.layer === "cross_section" ? "Simplified model · Illustrative units" : "Illustrated reconstruction");
     storyCaptionText.textContent = liveCaption;
     storyCaptionBar.hidden = false;
+    if (userInteracted && beat.soundEffect) playSfx(beat.soundEffect);
+    if (storyBeatIdx > 0 && !tempActivity) {
+      rewardMicroXp(`beat:${node.id}:${beat.id}`, 5, "+5 XP", root.clientWidth * 0.5, Math.max(150, root.clientHeight * 0.25), null);
+    }
 
     // Purposeful 3D spatial reveal inside a story lesson (uses Phaser World3D or 2D fallback!).
     if (beat.layer === "reveal_3d") {
@@ -873,14 +1032,14 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
       dec.dataset.decIdx = String(idx);
       dec.setAttribute("aria-label", `Remove one ${core.formatSubscripts(formula)} molecule`);
       dec.disabled = sceneState.coeffs[idx] <= 1;
-      dec.onclick = () => { sceneState.coeffs[idx] = Math.max(1, sceneState.coeffs[idx] - 1); onChange(); };
+      dec.onclick = () => { if (userInteracted) playSfx("select"); sceneState.coeffs[idx] = Math.max(1, sceneState.coeffs[idx] - 1); onChange(); };
 
       const inc = el("button", "p3-step-btn", "+");
       inc.type = "button";
       inc.dataset.incIdx = String(idx);
       inc.setAttribute("aria-label", `Add one ${core.formatSubscripts(formula)} molecule`);
       inc.disabled = sceneState.coeffs[idx] >= maxC;
-      inc.onclick = () => { sceneState.coeffs[idx] = Math.min(maxC, sceneState.coeffs[idx] + 1); onChange(); };
+      inc.onclick = () => { if (userInteracted) playSfx("chem_pop", { combo: sceneState.coeffs[idx] }); sceneState.coeffs[idx] = Math.min(maxC, sceneState.coeffs[idx] + 1); onChange(); };
       pair.append(dec, inc);
       sp.append(fRow, pair);
       strip.append(sp);
@@ -1237,6 +1396,7 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
     syncScene(reveal);
     syncNav();
     tutor.refreshContext();
+    if (reveal && userInteracted && node.soundEffect && node.scene.kind !== "story_stage") playSfx(node.soundEffect);
     if (!preview && !tempActivity) options.onProgress?.({ slideNo: nodeIndex + 1, total: lessonDoc.nodes.length, done: lessonFinished });
   }
 
@@ -1255,6 +1415,7 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
     tempActivity = activity;
     sceneState = initStateForNode(activity);
     renderNode(true);
+    if (userInteracted && activity.soundEffect) playSfx(activity.soundEffect);
   }
 
   function exitMiniActivity() {
@@ -1340,9 +1501,15 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
     } else {
       lessonFinished = true;
       renderer.triggerPulse("balance", [0, 0.2, 0]);
+      sessionXp += 30;
+      const finAward = awardXp(30, { lessonId: lessonDoc.id, combo: bestCombo || 1 });
+      syncHud({ xpBump: true, goalHit: finAward.goalJustHit });
+      if (userInteracted) playSfx("fanfare");
+      launchConfetti(root, { reducedMotion: reducedMotion || lowPower, count: 90 });
       showFeedback(preview ? "Preview complete — unpublished sample." : "Lesson complete!", "good");
       syncNav();
-      if (!preview) options.onComplete?.({ lessonId: lessonDoc.id, total: lessonDoc.nodes.length });
+      showCelebration(finAward);
+      if (!preview) options.onComplete?.({ lessonId: lessonDoc.id, total: lessonDoc.nodes.length, xp: sessionXp });
     }
   };
 
@@ -1372,6 +1539,10 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
       engineMode: renderer.mode,
       themeId: AIMERS_THEME.id,
       registeredTools: AimersToolRegistry.listTools().map((t) => t.id),
+      sfxEnabled: isSfxEnabled(),
+      sessionXp,
+      combo,
+      bestCombo,
       lastTouchLatencyMs,
       isTemporaryActivity: Boolean(tempActivity),
       isCompareMode: Boolean(sceneState.compareSideBySide),
@@ -1395,8 +1566,9 @@ export function mountLesson3D(container, lessonDoc, options = {}) {
       }
     },
     dispose() {
+      offSfxListener?.();
       root.classList.remove("has-story");
-    clearStoryTimer();
+      clearStoryTimer();
       storyStage?.dispose();
       tutor.dispose();
       renderer.dispose();
