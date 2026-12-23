@@ -303,8 +303,8 @@ export async function mountProductionConsole() {
       log.hidden = !state.chat.length;
       const start = $("#aiChatStart");
       if (start) start.hidden = state.chat.length > 0;
-      if (showLatest) {
-        const latest = log.lastElementChild;
+      const latest = log.lastElementChild;
+      if (showLatest && latest) {
         transcript.scrollTop += latest.getBoundingClientRect().top - transcript.getBoundingClientRect().top;
       } else if (!state.chat.length) {
         transcript.scrollTop = 0;
