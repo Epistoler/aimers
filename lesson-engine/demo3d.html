@@ -3,35 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>AIMERS 3D Lesson Review · Unpublished Samples</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2307090d' stroke='%236fd0c0' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
-  <link rel="stylesheet" href="../study/css/player3d.css">
+  <title>AIMERS · Interactive Lessons, Practice &amp; Test Previews</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2307090d' stroke='%234fd1c5' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
+  <link rel="stylesheet" href="../study/css/player3d.css?v=duo-sfx-v1">
   <style>
     html, body { margin: 0; background: #07090d; color: #f3ead8; font-family: Lexend, system-ui, -apple-system, sans-serif; min-height: 100%; }
-    .hub { max-width: 680px; margin: 0 auto; padding: 36px 18px 48px; }
-    .hub .kick { font: 500 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; color: #6fd0c0; margin: 0 0 10px; }
-    .hub h1 { font: 400 clamp(2rem, 6vw, 3.2rem)/1.08 Georgia, serif; margin: 0 0 12px; letter-spacing: -.02em; }
-    .hub p { color: #b9b1a1; line-height: 1.55; margin: 0 0 24px; }
+    .hub { max-width: 680px; margin: 0 auto; padding: 28px 18px 56px; }
+    .hub-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .hub .kick { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; text-transform: uppercase; color: #4fd1c5; margin: 0; }
+    .sfx-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(243,234,216,.24); background: rgba(255,255,255,.04); color: #f3ead8; font: 600 12px/1 Lexend, system-ui, sans-serif; cursor: pointer; }
+    .sfx-chip .tool-icon { width: 16px; height: 16px; }
+    .hub h1 { font: 400 clamp(1.9rem, 6vw, 3rem)/1.08 Georgia, serif; margin: 0 0 10px; letter-spacing: -.02em; }
+    .hub p { color: #b9b1a1; line-height: 1.5; margin: 0 0 18px; font-size: 14px; }
+    .goal-card { padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(88,204,2,.11) 0%, rgba(242,179,94,.08) 100%); border: 1px solid rgba(243,234,216,.18); margin-bottom: 22px; }
+    .goal-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .goal-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+    .g-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; background: rgba(7,9,13,.65); border: 1px solid rgba(243,234,216,.16); font: 700 12px/1 ui-monospace, monospace; }
+    .g-pill .tool-icon { width: 14px; height: 14px; }
+    .g-pill.xp { color: #f7c948; }
+    .g-pill.streak { color: #ff9600; }
+    .g-pill.lvl { color: #4fd1c5; }
+    .goal-bar { height: 10px; border-radius: 99px; background: rgba(243,234,216,.12); overflow: hidden; }
+    .goal-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #58cc02, #f7c948); }
+    .goal-sub { font-size: 12px; color: #c9c0ad; margin-top: 6px; display: flex; justify-content: space-between; }
+    .sec-title { font: 700 11px/1 ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; color: #c9c0ad; margin: 22px 0 10px; }
     .cards { display: grid; gap: 12px; }
-    .card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(243,234,216,.18); background: rgba(255,255,255,.03); color: inherit; text-decoration: none; min-height: 68px; cursor: pointer; text-align: left; }
+    .card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 17px; border-radius: 15px; border: 1px solid rgba(243,234,216,.18); border-bottom: 3px solid rgba(243,234,216,.24); background: rgba(255,255,255,.035); color: inherit; text-decoration: none; min-height: 68px; cursor: pointer; text-align: left; transition: transform .08s ease, border-color .14s ease; }
     .card:hover { border-color: #f2b35e; }
+    .card:active { transform: translateY(2px); border-bottom-width: 1px; }
     .card strong { display: block; font-size: 16px; color: #f3ead8; }
     .card small { display: block; color: #b9b1a1; margin-top: 3px; font-size: 13px; }
-    .pill { font: 500 10px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #07090d; padding: 5px 9px; border-radius: 99px; white-space: nowrap; }
-    .pill.teal { background: #6fd0c0; }
+    .pill { font: 700 10px/1 ui-monospace, monospace; letter-spacing: .11em; text-transform: uppercase; color: #07090d; padding: 5px 9px; border-radius: 99px; white-space: nowrap; }
+    .pill.teal { background: #4fd1c5; }
     .pill.amber { background: #f2b35e; }
     .pill.sky { background: #7ec4f2; }
     .pill.sage { background: #8fd49b; }
-    .opts { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #b9b1a1; }
+    .pill.lime { background: #58cc02; color: #071204; }
+    .opts { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #b9b1a1; }
     .opts label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
   </style>
 </head>
 <body>
   <div id="mount"></div>
-  <script src="./scene3d.js"></script>
-  <script src="./scene3d-catalog.js"></script>
+  <script src="./scene3d.js?v=duo-sfx-v1"></script>
+  <script src="./scene3d-catalog.js?v=duo-sfx-v1"></script>
   <script type="module">
-    import { mountLesson3D } from "../study/js/player3d.js";
+    import { mountLesson3D } from "../study/js/player3d.js?v=duo-sfx-v1";
+    import { mountQuizPreview } from "../study/js/quiz-preview.js?v=duo-sfx-v1";
+    import { loadGamify, levelForXp, getDailyGoal } from "../study/js/aimers-gamify.js?v=duo-sfx-v1";
+    import { isSfxEnabled, toggleSfx, unlockSfx, playSfx } from "../study/js/aimers-sfx.js?v=duo-sfx-v1";
+    import { icon } from "../study/js/icons.js?v=duo-sfx-v1";
 
     const mount = document.getElementById("mount");
     const params = new URLSearchParams(location.search);
@@ -43,51 +64,95 @@
     const SAMPLES = {
       chemistry: { file: "./samples/chemistry-balancing.json", subject: "Science", title: "Balancing Equations", accent: "teal", desc: "H₂ + O₂ → H₂O · tap oxygen atoms, add whole molecules, compare H₂O vs H₂O₂ side by side." },
       maths: { file: "./samples/maths-quadratics.json", subject: "Mathematics", title: "Quadratic Roots", accent: "amber", desc: "y = x² + c · drag the parabola upward, tap where roots meet, explain without a card form." },
-      history: { file: "./drafts/history-salt-march.json", subject: "History", title: "The Salt March (1930)", accent: "sky", desc: "Draft · Illustrated salt story, real Gujarat map, 2D marchers, Dandi act, tappable stops, and timeline recap." },
-      geography: { file: "./drafts/geography-watershed-runoff.json", subject: "Geography", title: "Watershed Runoff", accent: "sage", desc: "Draft · Real Narmada Basin map, raindrop trace, soil cross-section replay, and transfer check." },
+      history: { file: "./drafts/history-salt-march.json", subject: "History", title: "The Salt March (1930)", accent: "sky", desc: "Draft · Illustrated salt story, real Gujarat map, 2D marchers, 3D spatial reveal & timeline recap." },
+      geography: { file: "./drafts/geography-watershed-runoff.json", subject: "Geography", title: "Watershed Runoff", accent: "sage", desc: "Draft · Real Narmada Basin map, raindrop trace, soil cross-section replay & transfer check." },
     };
 
-    let activePlayer = null;
+    let activeView = null;
     window.__aimersPlayer = null;
+
+    function goHome() {
+      history.replaceState(null, "", location.pathname + location.search);
+      renderHub();
+    }
 
     async function openSample(key) {
       const meta = SAMPLES[key];
       if (!meta) return renderHub();
-      if (activePlayer) { activePlayer.dispose(); activePlayer = null; }
+      if (activeView) { activeView.dispose(); activeView = null; }
       const resp = await fetch(meta.file, { cache: "no-store" });
       const doc = await resp.json();
-      activePlayer = mountLesson3D(mount, doc, {
+      activeView = mountLesson3D(mount, doc, {
         preview: true,
-        previewBadge: "Review sample · Unpublished",
-        backLabel: "All samples",
+        previewBadge: "Review sample",
+        backLabel: "All previews",
         forceFallback,
         engine: engineParam,
         lowPower: lowPowerParam,
         reducedMotion: reducedParam,
         cloudClient: null,
-        onBack: () => {
-          history.replaceState(null, "", location.pathname + location.search);
-          renderHub();
-        },
+        onBack: goHome,
+        onOpenPractice: () => { location.hash = "#practice-preview"; },
       });
-      window.__aimersPlayer = activePlayer;
+      window.__aimersPlayer = activeView;
       window.__aimersSampleSize = new TextEncoder().encode(JSON.stringify(doc)).length;
     }
 
+    function openQuiz(mode) {
+      if (activeView) { activeView.dispose(); activeView = null; }
+      activeView = mountQuizPreview(mount, mode, { onBack: goHome });
+      window.__aimersPlayer = activeView;
+    }
+
     function renderHub() {
-      if (activePlayer) { activePlayer.dispose(); activePlayer = null; window.__aimersPlayer = null; }
+      if (activeView) { activeView.dispose(); activeView = null; window.__aimersPlayer = null; }
+      const g = loadGamify();
+      const lvl = levelForXp(g.xp);
+      const goal = getDailyGoal();
+      const pct = Math.min(100, Math.round((g.todayXp / goal) * 100));
+      const sfxOn = isSfxEnabled();
       mount.innerHTML = `<main class="hub">
-        <p class="kick">Teacher AIMERS · Review Harness · Unpublished</p>
-        <h1>3D Lesson Samples</h1>
-        <p>Both subjects run inside the exact same reusable AIMERS 3D player with shared rendering code, deterministic scoring, Ask AIMERS bottom-sheet/overlay tutor, reduced-motion/low-power view, and automatic 2D WebGL fallback.</p>
+        <div class="hub-top">
+          <p class="kick">AIMERS · Preview Hub · Unpublished</p>
+          <button type="button" class="sfx-chip" id="hub-sfx" aria-pressed="${sfxOn}">${icon(sfxOn ? "volume-2" : "volume-x")} <span>${sfxOn ? "Sound On" : "Sound Off"}</span></button>
+        </div>
+        <h1>Lessons, Practice &amp; Tests</h1>
+        <p>Experience the Duolingo-style XP, streaks, combo bursts, and game sound effects across interactive 3D/story lessons, bite-sized Practice, and a quiet timed Test preview. All samples remain unpublished.</p>
+        <section class="goal-card" aria-label="Daily progress">
+          <div class="goal-row">
+            <div class="goal-stats">
+              <span class="g-pill xp">${icon("zap")} ${g.xp} XP</span>
+              <span class="g-pill streak">${icon("flame")} ${g.streakDays} day${g.streakDays === 1 ? "" : "s"}</span>
+              <span class="g-pill lvl">${icon("award")} Lv ${lvl.level} · ${lvl.title}</span>
+            </div>
+          </div>
+          <div class="goal-bar"><i style="width:${pct}%"></i></div>
+          <div class="goal-sub"><span>Daily goal</span><span>${Math.min(g.todayXp, goal)} / ${goal} XP</span></div>
+        </section>
+        <p class="sec-title">Interactive Lessons (Phaser 4.3 + World3D)</p>
         <div class="cards">
           ${Object.entries(SAMPLES).map(([k, s]) => `<a class="card" href="#${k}"><span><strong>${s.title}</strong><small>${s.subject} · ${s.desc}</small></span><span class="pill ${s.accent}">${s.subject}</span></a>`).join("")}
+        </div>
+        <p class="sec-title">Practice &amp; Tests Previews</p>
+        <div class="cards">
+          <a class="card" href="#practice-preview"><span><strong>Duolingo-Style Practice</strong><small>5 quick Class 10 questions · hearts, combo multiplier, instant feedback, confetti &amp; XP.</small></span><span class="pill lime">Practice</span></a>
+          <a class="card" href="#test-preview"><span><strong>Timed Mock Test Preview</strong><small>5:00 countdown · question palette, autosave, quiet focus mode, full result breakdown.</small></span><span class="pill sky">Test</span></a>
         </div>
         <div class="opts">
           <label><input type="checkbox" id="opt-fb" ${forceFallback ? "checked" : ""}> Force 2D WebGL fallback</label>
           <label><input type="checkbox" id="opt-lp" ${lowPowerParam === true ? "checked" : ""}> Start in low-power view</label>
         </div>
       </main>`;
+      const sfxBtn = document.getElementById("hub-sfx");
+      sfxBtn.onclick = () => {
+        unlockSfx();
+        const on = toggleSfx();
+        sfxBtn.setAttribute("aria-pressed", String(on));
+        sfxBtn.innerHTML = `${icon(on ? "volume-2" : "volume-x")} <span>${on ? "Sound On" : "Sound Off"}</span>`;
+      };
+      mount.querySelectorAll(".card").forEach((a) => {
+        a.addEventListener("click", () => { unlockSfx(); playSfx("select"); });
+      });
       const syncOpts = () => {
         const q = new URLSearchParams();
         if (document.getElementById("opt-fb").checked) q.set("fallback", "1");
@@ -102,6 +167,8 @@
     function route() {
       const key = location.hash.replace(/^#/, "");
       if (SAMPLES[key]) openSample(key);
+      else if (key === "practice-preview") openQuiz("practice");
+      else if (key === "test-preview") openQuiz("test");
       else renderHub();
     }
     addEventListener("hashchange", route);

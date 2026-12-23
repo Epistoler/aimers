@@ -1,11 +1,11 @@
 // Start-up: connect, check who is logged in, then show the right screens for a teacher or a student.
 import { $, S, loadConfig, saveConfig, connect, route, runRoute, go, here, isTeacher, esc } from "./core.js";
 import { authScreen, pendingScreen, setupScreen, loadMe } from "./auth.js";
-import { mountShell, soon } from "./shell.js?v=reference";
+import { mountShell, soon } from "./shell.js?v=duo-sfx-v1";
 import * as students from "./students.js";
 import * as lessons from "./lessons.js";
 import * as questions from "./questions.js";
-import * as learn from "./learn.js?v=phaser-world3d";
+import * as learn from "./learn.js?v=duo-sfx-v1";
 import * as practice from "./practice.js";
 import * as tests from "./tests.js";
 import * as mytests from "./mytests.js";
@@ -17,8 +17,8 @@ import * as board from "./board.js";
 import * as settings from "./settings.js";
 import * as atlas from "./atlas.js";
 import * as command from "./command.js?v=production-activity";
-import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js?v=phaser-world3d";
-import { registerStudio } from "./studio.js?v=phaser-world3d";
+import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js?v=duo-sfx-v1";
+import { registerStudio } from "./studio.js?v=duo-sfx-v1";
 import { registerConnections } from "./connections.js";
 import { registerStudyPath } from "./study-path.js";
 

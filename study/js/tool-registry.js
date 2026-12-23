@@ -78,6 +78,18 @@ export function buildToolMiniActivity(toolId, params = {}, meta = {}) {
     return { error: `Tool "${toolId}" is not enabled for temporary tutor activities.`, activity: null };
   }
   const activity = tool.toMiniActivity(params, meta);
+  const sfxDefault = {
+    "science.molecule_group": "chem_pop",
+    "maths.function_plot": "whoosh",
+    "geography.runoff_compare": "water_splash",
+    "history.route_reveal_3d": "step_clear",
+  }[toolId];
+  const allowedSfx = globalThis.AimersScene3D?.ALLOWED_SFX || [];
+  if (meta.soundEffect && (!allowedSfx.length || allowedSfx.includes(meta.soundEffect))) {
+    activity.soundEffect = meta.soundEffect;
+  } else if (!activity.soundEffect && sfxDefault) {
+    activity.soundEffect = sfxDefault;
+  }
   return { error: null, activity };
 }
 

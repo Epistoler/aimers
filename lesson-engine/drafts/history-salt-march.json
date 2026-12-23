@@ -19,6 +19,7 @@
       "action": "tap",
       "tool": "history.map_figures",
       "motionPreset": "map_focus",
+      "soundEffect": "paper_flip",
       "title": "Follow the Salt March",
       "titleEmphasis": "Salt March",
       "body": "Watch why salt united every home, follow the march across Gujarat, then tap Dandi or any stop to read its source.",
@@ -45,6 +46,7 @@
           {
             "id": "gujarat_overview",
             "layer": "map",
+            "soundEffect": "whoosh",
             "mapId": "gujarat-salt-march",
             "mapLayers": ["coast", "rivers", "labels"],
             "camera": { "mode": "wide" },
@@ -55,6 +57,7 @@
           {
             "id": "march_south",
             "layer": "map",
+            "soundEffect": "footstep",
             "mapId": "gujarat-salt-march",
             "mapLayers": ["coast", "rivers", "route", "places", "labels"],
             "camera": { "mode": "focus" },
@@ -66,6 +69,7 @@
           {
             "id": "dandi_shore",
             "layer": "illustrated",
+            "soundEffect": "water_splash",
             "illustration": "dandi_act",
             "tool": "history.illustrated_event",
             "badge": "Illustrated reconstruction · 6 April 1930",
@@ -75,6 +79,7 @@
           {
             "id": "gujarat_reveal_3d",
             "layer": "reveal_3d",
+            "soundEffect": "step_clear",
             "mapId": "gujarat-salt-march",
             "highlightPlaceId": "dandi",
             "tool": "history.route_reveal_3d",
