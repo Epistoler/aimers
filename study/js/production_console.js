@@ -5,6 +5,8 @@ import { icon } from "./icons.js";
 import { studioLinks } from "./studio.js";
 import { makeProductionPlan, wantsPlan } from "./production-plan.js";
 import { providerChoiceMarkup, providerChoiceNames } from "./production-providers.js";
+import { teacherReplyMarkup, wantsContentCounts, fetchContentCounts } from "./teacher-chat.js";
+import { teacherChatHistory, fetchTeacherChatHistory, fetchTeacherChatTurns } from "./teacher-chat-history.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -47,7 +49,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
   return `
   <section class="study-focus flow-heading" id="prodConsoleRoot" aria-label="${title}" data-console-view="${focus}">
     ${focus === "ask" ? "" : studioLinks()}
-    <h1>${title}</h1>
+    ${focus === "ask" ? "" : `<h1>${title}</h1>`}
     <div class="row study-connection" ${focus === "production" ? "" : "hidden"}>
       <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
         <div class="sg-host-pill" id="pcHostBeacon">
@@ -62,16 +64,32 @@ export function renderProductionConsoleHtml(focus = "ask") {
     </div>
 
     <div>
-      <!-- Persistent AIMERS AI Assistant -->
-      <div class="study-panel study-chat" ${focus === "ask" ? "" : "hidden"}>
-        <p class="study-chat-start" id="aiChatStart">What would you like to prepare?</p>
-        <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
-        <div id="aiPlanProposalCard" class="okb small" style="margin-bottom:10px" hidden></div>
-        <div class="row" style="gap:8px">
-          <textarea id="aiChatInput" rows="2" maxlength="2000" class="grow" placeholder="Try: Prepare Maths Ch 1" aria-label="Message AIMERS AI"></textarea>
-          <button class="scene-icon" id="btnAiSend" type="button" aria-label="Send" title="Send">${icon("arrow-up")}</button>
-        </div>
-      </div>
+      ${focus === "ask" ? `
+        <div class="teacher-chat-room">
+          <details class="teacher-chat-history" id="aiChatHistory">
+            <summary>Conversations</summary>
+            <button id="btnNewAiChat" type="button">${icon("pencil-line")} New chat</button>
+            <p id="aiChatHistoryStatus" class="small" role="status"></p>
+            <ul id="aiChatThreads" aria-label="Saved conversations"></ul>
+          </details>
+          <div class="teacher-chat-main">
+            <h1>${title}</h1>
+            <div class="teacher-chat-transcript" id="aiChatTranscript">
+              <div class="study-chat-start" id="aiChatStart">
+                ${icon("sparkles")}
+                <h2>What are you working on?</h2>
+                <button type="button" id="btnAiChatExample">Check how much content is ready ${icon("arrow-right")}</button>
+              </div>
+              <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
+              <div id="aiPlanProposalCard" class="okb small" hidden></div>
+              <p id="aiChatStatus" role="status"></p>
+            </div>
+            <form class="teacher-chat-composer" id="aiChatForm">
+              <textarea id="aiChatInput" rows="1" maxlength="2000" placeholder="Message AIMERS" aria-label="Message AIMERS" required></textarea>
+              <button class="scene-icon" id="btnAiSend" type="submit" aria-label="Send" title="Send">${icon("arrow-up")}</button>
+            </form>
+          </div>
+        </div>` : ""}
 
       <!-- IST Production Calendar & Queue -->
       <div class="study-panel" ${focus === "production" ? "" : "hidden"}>
@@ -137,10 +155,78 @@ export async function mountProductionConsole() {
     }
   }
 
-  await getStatus();
   if (!root?.isConnected) return;
 
   let pendingProposal = null;
+  let renderedTurns = -1;
+  let sending = false, queueing = false, opening = false;
+  const chat = root.dataset.consoleView === "ask";
+  const accountId = S.user?.id;
+  const history = chat && accountId ? teacherChatHistory(accountId) : null;
+  const transcript = root.querySelector("#aiChatTranscript");
+  const status = root.querySelector("#aiChatStatus");
+  const historyStatus = root.querySelector("#aiChatHistoryStatus");
+  const input = root.querySelector("#aiChatInput");
+  const submit = root.querySelector("#btnAiSend");
+  const threads = root.querySelector("#aiChatThreads");
+  const historyPanel = root.querySelector("#aiChatHistory");
+  const newChat = root.querySelector("#btnNewAiChat");
+  const desktop = window.matchMedia("(min-width: 760px)");
+  let activeId = null;
+  let cloudThreads = [];
+
+  function renderHistory() {
+    if (!history || !root.isConnected) return;
+    const local = history.threads();
+    const localCloudIds = new Set(local.map(thread => thread.conversationId));
+    const all = [...local, ...cloudThreads.filter(thread => !localCloudIds.has(thread.id))]
+      .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
+    threads.innerHTML = all.map(thread => `<li><button type="button" data-thread="${esc(thread.id)}"
+      ${thread.id === activeId ? 'aria-current="true"' : ""}>${esc(thread.title || "Conversation")}</button></li>`).join("");
+  }
+
+  function saveChat() {
+    if (!history || !state.chat.length) return;
+    activeId ||= crypto.randomUUID();
+    const title = state.chat.find(turn => turn.role === "user")?.content.replace(/\s+/g, " ").slice(0, 64);
+    const saved = history.save({
+      id: activeId, title, updated_at: new Date().toISOString(),
+      conversationId: state.conversation_id, turns: state.chat.slice(-250), proposal: pendingProposal,
+    });
+    if (root.isConnected && (!saved || cloudThreads.length === 0)) {
+      historyStatus.textContent = saved ? "" : "This browser could not save the conversation locally.";
+    }
+    renderHistory();
+  }
+
+  async function openThread(id) {
+    if (sending || queueing || opening || id === activeId) return;
+    const local = history?.threads().find(thread => thread.id === id);
+    const cloud = cloudThreads.find(thread => thread.id === id);
+    opening = true;
+    input.disabled = submit.disabled = true;
+    status.textContent = "Opening conversation…";
+    try {
+      const turns = local?.turns || (cloud ? await fetchTeacherChatTurns(S.sb, accountId, id) : []);
+      if (!root.isConnected) return;
+      activeId = id;
+      state.chat = turns;
+      state.conversation_id = local?.conversationId || cloud?.id || null;
+      pendingProposal = local?.proposal || null;
+      renderedTurns = -1;
+      input.value = "";
+      status.textContent = "";
+      renderAll();
+      renderHistory();
+      if (!desktop.matches) historyPanel.open = false;
+    } catch {
+      status.textContent = "This conversation could not be opened. Try again.";
+    } finally {
+      opening = false;
+      input.disabled = submit.disabled = false;
+      if (activeId === id && root.isConnected) input.focus({preventScroll: true});
+    }
+  }
 
   function renderAll() {
     if (!root.isConnected) return;
@@ -161,18 +247,25 @@ export async function mountProductionConsole() {
 
     // 2. Chat log
     const log = $("#aiChatLog");
-    if (log) {
+    if (log && renderedTurns !== state.chat.length) {
+      const showLatest = renderedTurns < state.chat.length;
       log.innerHTML = state.chat.map((t) => `
         <div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
           <small class="chat-author">${t.role === "user" ? "You" : "AIMERS"}</small>
-          <div class="chat-message">${esc(t.content)}</div>
+          <div class="chat-message">${t.role === "user" ? esc(t.content) : teacherReplyMarkup(t.content)}</div>
           ${t.model ? `<small class="mut">Answered by ${esc(t.model)}</small>` : ""}
           ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
         </div>`).join("");
       log.hidden = !state.chat.length;
       const start = $("#aiChatStart");
       if (start) start.hidden = state.chat.length > 0;
-      log.scrollTop = log.scrollHeight;
+      if (showLatest) {
+        const latest = log.lastElementChild;
+        transcript.scrollTop += latest.getBoundingClientRect().top - transcript.getBoundingClientRect().top;
+      } else if (!state.chat.length) {
+        transcript.scrollTop = 0;
+      }
+      renderedTurns = state.chat.length;
     }
 
     // 3. Plan proposal approval card
@@ -195,7 +288,7 @@ export async function mountProductionConsole() {
           <button class="flow-action" id="btnApproveAiPlan" type="button">${proposed.items.length === 1 ? "Approve and queue" : `Approve ${proposed.items.length} jobs`} ${icon("arrow-right")}</button>
           <a class="flow-action" href="#/command/production">View production calendar ↗</a>`;
         const when = $("#ai-plan-when");
-        when.oninput = () => { proposed.when = when.value; };
+        when.oninput = () => { proposed.when = when.value; saveChat(); };
         const choiceBox = propEl.querySelector("[data-provider-choices]");
         if (choiceBox) choiceBox.onchange = () => {
           proposed.providerChoices = Object.fromEntries(["plan", "draft", "review"].map(stage => [
@@ -203,6 +296,7 @@ export async function mountProductionConsole() {
           ]));
           choiceBox.querySelector("summary").textContent = Object.values(proposed.providerChoices).some(list => list.length)
             ? "Provider selection" : "Providers · Automatic";
+          saveChat();
         };
         $("#btnApproveAiPlan").onclick = async (event) => {
           const button = event.currentTarget;
@@ -217,6 +311,7 @@ export async function mountProductionConsole() {
           when.disabled = true;
           if (choiceBox) choiceBox.querySelectorAll("input").forEach(input => { input.disabled = true; });
           proposed.locked = true;
+          saveChat();
           try {
             while (proposed.items.length) {
               const item = proposed.items[0];
@@ -224,6 +319,7 @@ export async function mountProductionConsole() {
               await addJob(item.chapter_code, item.job_kind, `${item.chapter_code} · ${item.job_kind}`,
                 date.toISOString(), item.priority, "", key, proposed.providerChoices);
               proposed.items.shift();
+              saveChat();
             }
             pendingProposal = null;
             state.chat.push({ role: "assistant", content: "AIMERS confirmed the jobs in the production queue. Drafts appear for review after a worker finishes them." });
@@ -232,6 +328,7 @@ export async function mountProductionConsole() {
           } finally {
             queueing = false;
           }
+          saveChat();
           renderAll();
         };
       } else {
@@ -326,8 +423,6 @@ export async function mountProductionConsole() {
     } catch (error) { toast(error.message, "bad"); }
   }
 
-  let sending = false, queueing = false;
-
   async function planFromMessage(message, id) {
     const known = await S.sb.from("curriculum_backlog").select("chapter_code,chapter_title,status").order("chapter_code");
     if (known.error) throw Error("The curriculum scope could not be verified.");
@@ -335,68 +430,90 @@ export async function mountProductionConsole() {
   }
 
   async function sendChat() {
-    const input = $("#aiChatInput");
     const message = (input?.value || "").trim();
-    if (!message || sending || queueing) return;
+    if (!message || sending || queueing || opening) return;
     sending = true;
     const request_id = crypto.randomUUID();
-    const submit = $("#btnAiSend");
-    if (submit) submit.disabled = true;
+    submit.disabled = true;
+    input.value = "";
+    state.chat.push({role:"user", content:message});
+    status.textContent = "AIMERS is working…";
+    renderAll();
     try {
-      const planning = wantsPlan(message);
-      if (planning) {
+      if (wantsContentCounts(message)) {
+        const content = await fetchContentCounts(S.sb);
+        state.chat.push({role:"assistant", content});
+      } else if (wantsPlan(message)) {
         try {
           pendingProposal = await planFromMessage(message, request_id);
+          state.chat.push({role:"assistant",
+            content:`I found ${pendingProposal.scope}. Choose a start time and review the provider choices before queuing.`});
         } catch (error) {
-          pendingProposal = null;
-          state.chat.push({role:"user",content:message}, {role:"assistant",content:error.message});
-          if (input.value.trim() === message) input.value = "";
-          renderAll();
-          return;
+          state.chat.push({role:"assistant", content:error.message});
         }
-      }
-      let reply = "", result_meta = null;
-      try {
-        if (planning) {
-          state.chat.push({ role: "user", content: message }, { role: "assistant",
-            content: `I found ${pendingProposal.scope}. Choose a start time and review the provider choices before queuing.` });
-          if (input.value.trim() === message) input.value = "";
-          renderAll();
-          return;
-        }
+      } else {
         const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata"};
         const rt = await runtimeCall("/api/v1/educator/assistant/chat", "POST", request);
         const result = rt || await api("educator_chat", request);
-        result_meta = result;
-        reply = String(result?.reply || result?.turn?.text || "").trim();
+        const reply = String(result?.reply || result?.turn?.text || "").trim();
         if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
         state.conversation_id = result.conversation_id;
-      } catch (error) {
-        if (!planning) throw error;
+        const statusReply = /^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply);
+        const model = String(result.provider || result.model || result.turn?.provider || result.turn?.model || "").trim().slice(0, 120);
+        const turn = statusReply
+          ? {content:"AIMERS couldn’t get a chat reply. You can check the API connections or still prepare a schedule here.", connections:true}
+          : {content:reply, model};
+        state.chat.push({role:"assistant", ...turn});
       }
-      const statusReply = /^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply);
-      const model = String(result_meta?.provider || result_meta?.model || result_meta?.turn?.provider || result_meta?.turn?.model || "").trim().slice(0, 120);
-      const planNote = planning
-        ? `I found ${pendingProposal.scope}. ${pendingProposal.when ? "Review the start time and approve when ready." : "Choose a start time in IST, then approve to queue the work."}`
-        : "";
-      const turn = statusReply
-        ? {content:[planNote, "You can prepare a schedule here. If you need open-ended AI help, check your approved models in API connections."].filter(Boolean).join("\n\n"), connections:true}
-        : {content:[reply, planNote].filter(Boolean).join("\n\n"), model};
-      state.chat.push({role:"user",content:message},{role:"assistant",...turn});
-      if (!root.isConnected) return;
-      if (input.value.trim() === message) input.value = "";
-      renderAll();
+      saveChat();
+      status.textContent = "";
     } catch (error) {
-      toast(error.message || "Could not reach AIMERS.", "bad");
+      state.chat.pop();
+      if (!input.value) input.value = message;
+      status.textContent = error.message || "Could not reach AIMERS. Try again.";
     } finally {
       sending = false;
-      if (submit) submit.disabled = false;
+      submit.disabled = false;
+      renderAll();
     }
   }
 
-  if ($("#btnAiSend")) $("#btnAiSend").onclick = sendChat;
-  if ($("#aiChatInput")) {
-    $("#aiChatInput").onkeydown = (ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); sendChat(); } };
+  if (chat) {
+    const form = root.querySelector("#aiChatForm");
+    form.onsubmit = event => { event.preventDefault(); sendChat(); };
+    input.onkeydown = event => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    };
+    root.querySelector("#btnAiChatExample").onclick = () => {
+      if (opening || sending || queueing) return;
+      input.value = "How many chapters and questions have been prepared?";
+      input.focus();
+    };
+    historyPanel.open = desktop.matches;
+    newChat.onclick = () => {
+      if (activeId) openThread(null);
+      else if (!opening && !sending && !queueing) input.focus();
+    };
+    threads.onclick = event => {
+      const button = event.target.closest("button[data-thread]");
+      if (button) openThread(button.dataset.thread);
+    };
+    renderHistory();
+    if (history) {
+      historyStatus.textContent = "Loading conversations…";
+      fetchTeacherChatHistory(S.sb, accountId).then(items => {
+        cloudThreads = items;
+        if (root.isConnected) {
+          historyStatus.textContent = items.length || history.threads().length ? "" : "No saved conversations yet.";
+          renderHistory();
+        }
+      }).catch(() => {
+        if (root.isConnected) historyStatus.textContent = "Online history is unavailable. Chats saved here are still available.";
+      });
+    }
   }
   if ($("#btnAddProdJob")) {
     $("#btnAddProdJob").onclick = async (event) => {
@@ -415,5 +532,7 @@ export async function mountProductionConsole() {
     };
   }
 
+  renderAll();
+  await getStatus();
   renderAll();
 }
