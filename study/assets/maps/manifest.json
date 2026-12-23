@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-23T14:54:40.189Z",
+  "source": "Natural Earth Vector (https://github.com/nvkelso/natural-earth-vector)",
+  "license": "Public Domain (Natural Earth)",
+  "datasets": [
+    "ne_10m_coastline.geojson",
+    "ne_10m_rivers_lake_centerlines.geojson"
+  ],
+  "simplification": "Ramer-Douglas-Peucker (0.022-0.032 deg), coordinates rounded to 3 decimal places",
+  "assets": [
+    {
+      "id": "gujarat-salt-march",
+      "file": "gujarat-salt-march.json",
+      "bytes": 4548
+    },
+    {
+      "id": "narmada-watershed",
+      "file": "narmada-watershed.json",
+      "bytes": 4049
+    }
+  ],
+  "notes": "Historical stop coordinates compiled from documented Gujarat towns along the 1930 Dandi March. Basin divide on narmada-watershed.json is explicitly marked as a schematic outline around the real Natural Earth 10m Narmada River centerline."
+}

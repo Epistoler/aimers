@@ -1,0 +1,262 @@
+{
+  "format": "aimers-3d-v2",
+  "version": 2,
+  "engine": "phaser-world3d",
+  "theme": "abstract-motion-v1",
+  "id": "hist-salt-march-draft",
+  "subject": "history",
+  "chapterTitle": "Nationalism in India",
+  "title": "The Salt March (1930)",
+  "concept": "Salt March and Civil Disobedience",
+  "accent": "sky",
+  "status": "draft",
+  "sourceRef": "NCERT Class 10, India and the Contemporary World–II, Ch. 2: Nationalism in India (https://ncert.nic.in/textbook.php?jess3=3-3)",
+  "sourceAnchor": "Adapted summary grounded in CBSE 2026–27 SST-10-H02 scope: connect everyday salt and the colonial monopoly to the 1930 Dandi March and Civil Disobedience.",
+  "nodes": [
+    {
+      "id": "salt-march-story",
+      "phase": "Engage",
+      "action": "tap",
+      "tool": "history.map_figures",
+      "motionPreset": "map_focus",
+      "title": "Follow the Salt March",
+      "titleEmphasis": "Salt March",
+      "body": "Watch why salt united every home, follow the march across Gujarat, then tap Dandi or any stop to read its source.",
+      "scene": {
+        "kind": "story_stage",
+        "mapAttribution": "Map coastline & rivers: Natural Earth 1:10m (public domain). Documented 1930 route stops plotted separately.",
+        "beats": [
+          {
+            "id": "salt_everyday",
+            "layer": "illustrated",
+            "illustration": "salt_everyday",
+            "badge": "Illustrated reconstruction · Historical context",
+            "caption": "Every kitchen — rich or poor — needed salt daily to cook and preserve food.",
+            "durationMs": 2600
+          },
+          {
+            "id": "salt_law",
+            "layer": "illustrated",
+            "illustration": "salt_tax",
+            "badge": "Illustrated reconstruction · Historical context",
+            "caption": "British law held a monopoly on making salt and taxed it, turning a basic need into a shared grievance.",
+            "durationMs": 2800
+          },
+          {
+            "id": "gujarat_overview",
+            "layer": "map",
+            "mapId": "gujarat-salt-march",
+            "mapLayers": ["coast", "rivers", "labels"],
+            "camera": { "mode": "wide" },
+            "badge": "Real map · Natural Earth 1:10m (public domain)",
+            "caption": "Pull back to Gujarat on the Arabian Sea, where the Gulf of Khambhat meets the coastal salt plains.",
+            "durationMs": 2600
+          },
+          {
+            "id": "march_south",
+            "layer": "map",
+            "mapId": "gujarat-salt-march",
+            "mapLayers": ["coast", "rivers", "route", "places", "labels"],
+            "camera": { "mode": "focus" },
+            "routeProgress": [0, 0.65],
+            "badge": "Real map · Documented 1930 route",
+            "caption": "On 12 March 1930, marchers left Sabarmati Ashram and walked south village by village toward Bharuch.",
+            "durationMs": 2800
+          },
+          {
+            "id": "dandi_shore",
+            "layer": "illustrated",
+            "illustration": "dandi_act",
+            "tool": "history.illustrated_event",
+            "badge": "Illustrated reconstruction · 6 April 1930",
+            "caption": "After 240 miles at Dandi, lifting natural sea salt peacefully broke the colonial Salt Law.",
+            "durationMs": 2800
+          },
+          {
+            "id": "gujarat_reveal_3d",
+            "layer": "reveal_3d",
+            "mapId": "gujarat-salt-march",
+            "highlightPlaceId": "dandi",
+            "tool": "history.route_reveal_3d",
+            "motionPreset": "reveal_3d",
+            "badge": "3D Spatial Reveal · Natural Earth 1:10m + World3D",
+            "caption": "See the entire 240-mile coastal route rise in 3D from Sabarmati to Dandi.",
+            "durationMs": 3200
+          },
+          {
+            "id": "explore_route",
+            "layer": "map",
+            "mapId": "gujarat-salt-march",
+            "mapLayers": ["coast", "rivers", "route", "places", "labels"],
+            "camera": { "mode": "focus" },
+            "routeProgress": [0, 1],
+            "badge": "Interactive map · Tap stops to inspect sources",
+            "caption": "Tap Dandi on the coast to finish exploring — or tap Sabarmati, Nadiad, Bharuch, or Surat to read each stop.",
+            "durationMs": 1400
+          }
+        ],
+        "placeNotes": {
+          "sabarmati": {
+            "title": "Sabarmati Ashram · 12 Mar 1930",
+            "text": "Gandhiji and 78 trusted volunteers began the 240-mile march here after announcing their plan to break the Salt Law peacefully.",
+            "citation": "Historical source: Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)"
+          },
+          "nadiad": {
+            "title": "Nadiad · 15 Mar 1930",
+            "text": "Crowds gathered along the route in central Gujarat as volunteers explained why refusing the salt tax mattered to every household.",
+            "citation": "Historical source: Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)"
+          },
+          "bharuch": {
+            "title": "Bharuch · 26 Mar 1930",
+            "text": "Passing the Narmada crossing near Bharuch, local supporters joined meetings and kept the march moving toward the coast.",
+            "citation": "Historical source: Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)"
+          },
+          "surat": {
+            "title": "Surat · 1 Apr 1930",
+            "text": "By the time marchers passed Surat near the Tapi estuary, thousands were listening to calls for non-violent civil disobedience.",
+            "citation": "Historical source: Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)"
+          },
+          "dandi": {
+            "title": "Dandi · 6 Apr 1930",
+            "text": "On the Arabian Sea shore at Dandi, Gandhiji and volunteers violated the law by manufacturing salt from seawater — sparking civil disobedience nationwide.",
+            "citation": "Historical source: Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)"
+          }
+        }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "hist_map_dandi",
+          "type": "map_tap",
+          "placeId": "dandi",
+          "prompt": "Tap Dandi on the Gujarat map to inspect the final act of the march.",
+          "feedback": "Yes — Dandi (6 April 1930) was where the Salt Law was peacefully broken on the coast.",
+          "hint": "Look at the southern coastal pin at the end of the glowing route (step 6 on the map).",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "timeline-recap",
+      "phase": "Explore",
+      "action": "sequence",
+      "title": "Recap the march in order",
+      "titleEmphasis": "in order",
+      "body": "Tap all four movements from earliest to latest along the timeline rail.",
+      "scene": {
+        "kind": "timeline_stage",
+        "events": [
+          { "year": "1919", "label": "Rowlatt Satyagraha" },
+          { "year": "1920", "label": "Non-Cooperation" },
+          { "year": "1930", "label": "Dandi Salt March" },
+          { "year": "1942", "label": "Quit India" }
+        ],
+        "route": {
+          "label": "Salt March · 240 miles",
+          "stops": [
+            { "label": "Sabarmati", "x": -2.4, "y": 1.15 },
+            { "label": "Nadiad", "x": -1.45, "y": 0.72 },
+            { "label": "Anand", "x": -0.55, "y": 0.56 },
+            { "label": "Bharuch", "x": 0.55, "y": 0.42 },
+            { "label": "Surat", "x": 1.48, "y": 0.36 },
+            { "label": "Dandi", "x": 2.38, "y": 0.25 }
+          ]
+        },
+        "sources": [
+          {
+            "id": "src_a",
+            "title": "Source A · Why salt?",
+            "citation": "Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)",
+            "text": "Salt was an essential daily food used by rich and poor alike, yet the colonial government kept a monopoly over producing it and charged a tax on it."
+          },
+          {
+            "id": "src_b",
+            "title": "Source B · Dandi protest",
+            "citation": "Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)",
+            "text": "In March 1930, volunteers marched 240 miles from Sabarmati Ashram to Dandi on the coast and boiled seawater to make salt as a peaceful act of civil disobedience."
+          }
+        ],
+        "camera": { "pos": [0, 1.05, 9.0], "target": [0, 0.05, 0], "fov": 40, "revealFrom": [0, 2.0, 11.4] },
+        "particles": { "count": 24, "spread": 13 }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "hist_seq_1930",
+          "type": "sequence_order",
+          "prompt": "Place all four movements chronologically from earliest to latest.",
+          "feedback": "Exact recap — the 1930 Dandi Salt March stood between Non-Cooperation (1920) and Quit India (1942).",
+          "hint": "Start with 1919 Rowlatt Satyagraha, then 1920, 1930, and 1942.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "salt-evidence-link",
+      "phase": "Evaluate",
+      "action": "compare",
+      "title": "Why choose salt as protest?",
+      "titleEmphasis": "choose salt",
+      "body": "Pick the evidence that fits Source A and explain in your own words why salt united people.",
+      "scene": {
+        "kind": "timeline_stage",
+        "events": [
+          { "year": "1919", "label": "Rowlatt" },
+          { "year": "1920", "label": "Non-Coop." },
+          { "year": "1930", "label": "Dandi" },
+          { "year": "1942", "label": "Quit India" }
+        ],
+        "route": {
+          "label": "Salt March · 240 miles",
+          "stops": [
+            { "label": "Sabarmati", "x": -2.4, "y": 1.15 },
+            { "label": "Nadiad", "x": -1.45, "y": 0.72 },
+            { "label": "Anand", "x": -0.55, "y": 0.56 },
+            { "label": "Bharuch", "x": 0.55, "y": 0.42 },
+            { "label": "Surat", "x": 1.48, "y": 0.36 },
+            { "label": "Dandi", "x": 2.38, "y": 0.25 }
+          ]
+        },
+        "sources": [
+          {
+            "id": "src_a",
+            "title": "Source A · Why salt?",
+            "citation": "Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)",
+            "text": "Salt was an essential daily food used by rich and poor alike, yet the colonial government kept a monopoly over producing it and charged a tax on it."
+          },
+          {
+            "id": "src_b",
+            "title": "Source B · Dandi protest",
+            "citation": "Adapted summary · NCERT Class 10, Nationalism in India (Ch. 2)",
+            "text": "In March 1930, volunteers marched 240 miles from Sabarmati Ashram to Dandi on the coast and boiled seawater to make salt as a peaceful act of civil disobedience."
+          }
+        ],
+        "camera": { "pos": [0, 1.0, 8.9], "target": [0, 0.08, 0], "fov": 40 },
+        "particles": { "count": 20, "spread": 13 }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "hist_ev_salt",
+          "type": "evidence_reason",
+          "prompt": "Pick the evidence that explains why salt united people, then explain briefly.",
+          "evidenceOptions": [
+            { "id": "ev_daily", "label": "Daily essential taxed by monopoly" },
+            { "id": "ev_luxury", "label": "Luxury item for elites only" },
+            { "id": "ev_peace", "label": "Peaceful coastal act everyone grasped" }
+          ],
+          "requiredEvidenceIds": ["ev_daily"],
+          "evidenceGood": "Evidence matches Source A — salt affected every household.",
+          "evidenceHint": "Check Source A: who needed salt, and who taxed it?",
+          "conceptGroups": [
+            ["everyone", "rich", "poor", "daily", "essential", "tax", "monopoly", "unite", "common", "everybody", "all"]
+          ],
+          "minGroups": 1,
+          "feedback": "Clear evidence and reasoning — taxing a daily essential gave diverse Indians a shared, peaceful symbol of resistance.",
+          "hint": "Mention how salt reached both rich and poor households under the colonial tax monopoly.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

@@ -32,7 +32,7 @@ function openStudentRoom(preview = false) {
       [`${prefix}/learn`, "book-open-text", "Study", "Follow a chapter roadmap and open its textbook"],
       [`${prefix}/exams`, "pencil-line", "Practice", "Try chapter checkpoints or open a scheduled test"],
       [`${prefix}/progress`, "chart-no-axes-combined", "Check progress", "See completion and results"],
-    ])}${prefix ? "" : '<details class="student-moments" hidden></details>'}</div>
+    ])}${prefix ? '<p style="margin-top:18px;text-align:center"><a class="flow-action" href="#/preview/samples">Review unpublished 3D samples →</a></p>' : '<details class="student-moments" hidden></details>'}</div>
   </section>`);
   const signal = $(".reference-enter");
   signal.onclick = () => {

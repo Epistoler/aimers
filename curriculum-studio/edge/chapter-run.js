@@ -38,7 +38,15 @@ export function validateBatch(value, text, sourceIndex) {
   });
 }
 
-function validateDraft(lesson, node, engine) {
+function validateDraft(lesson, node, engine, scene3d) {
+  const is3D = lesson?.format === "aimers-3d-v2" || lesson?.format === "aimers-3d-v1";
+  if (is3D && scene3d) {
+    if (JSON.stringify(lesson).length > 48000 || scene3d.validate(lesson, { requireFull5E: false }).length ||
+        lesson.title !== node.title || lesson.concept !== node.title) {
+      fail("Invalid 3D scene-action lesson or node alignment.");
+    }
+    return;
+  }
   if (JSON.stringify(lesson).length > 70000 || engine.validate(lesson).length ||
       lesson.title !== node.title || lesson.concept !== node.title ||
       lesson.slides.length > 16 || lesson.slides[0].components.every(item => item.type !== "choice")) {
@@ -131,6 +139,9 @@ export async function chapterWorker(sv, secret) {
   if (!run) return {idle:true};
   const engine = globalThis.AimersLessonEngine;
   const catalog = globalThis.AimersLessonCatalog;
+  const scene3d = globalThis.AimersScene3D;
+  const scene3dCatalog = globalThis.AimersScene3DCatalog;
+  const use3DDefault = Boolean(scene3d && scene3dCatalog && run.format !== "v1");
   const finish = patch => sv.from("aimers_chapter_runs").update({
     ...patch,lease:null,lease_until:null,updated_at:new Date().toISOString()
   }).eq("id",run.id).eq("lease",run.lease).then(need);
@@ -156,10 +167,15 @@ export async function chapterWorker(sv, secret) {
       await finish({...routing,plan,source_cursor:cursor,stage:cursor===chunks.length?"draft":"plan",error:null});
     } else if (run.stage === "draft") {
       const node = run.plan[run.node_cursor];
-      const prompt = catalog.prompt(GUIDE + "\n" + context + "\nNODE: " + JSON.stringify(node) +
-        "\nSet both title and concept exactly to the node title. Use 5–16 slides, include a choice prediction component on the first slide, and provide meaningful Evaluate questions.\nPrior review issues: " +
-        JSON.stringify(run.review_issues) + "\nTEXTBOOK EXCERPT:\n" + chunks[node.sourceIndex]);
-      const {data,routing} = await ask("chapter_lesson",prompt,node.objective+" "+run.instructions,value => validateDraft(value,node,engine));
+      const prompt = use3DDefault
+        ? scene3dCatalog.prompt(GUIDE + "\n" + context + "\nNODE: " + JSON.stringify(node) +
+          "\nSource reference: " + String(run.source_ref || "") +
+          "\nSet both title and concept exactly to the node title. Set sourceRef and sourceAnchor from the grounded excerpt. Keep status as 'draft'. Choose a single accent suited to the subject (teal, amber, sky, violet, or sage). Use direct scene actions without mandatory opening multiple-choice predictions, and include deterministic checks plus a short transfer or own-words reasoning check.\nPrior review issues: " +
+          JSON.stringify(run.review_issues) + "\nTEXTBOOK EXCERPT:\n" + chunks[node.sourceIndex])
+        : catalog.prompt(GUIDE + "\n" + context + "\nNODE: " + JSON.stringify(node) +
+          "\nSet both title and concept exactly to the node title. Use 5–16 slides, include a choice prediction component on the first slide, and provide meaningful Evaluate questions.\nPrior review issues: " +
+          JSON.stringify(run.review_issues) + "\nTEXTBOOK EXCERPT:\n" + chunks[node.sourceIndex]);
+      const {data,routing} = await ask("chapter_lesson",prompt,node.objective+" "+run.instructions,value => validateDraft(value,node,engine,scene3d));
       await finish({...routing,pending:data,stage:"review",error:null});
     } else if (run.stage === "review") {
       const node = run.plan[run.node_cursor];
@@ -177,13 +193,24 @@ export async function chapterWorker(sv, secret) {
       }
     } else {
       const parts = run.lessons.map(({lesson,review},index) => {
-        validateDraft(lesson,run.plan[index],engine);
+        validateDraft(lesson,run.plan[index],engine,scene3d);
         validateReview(review);
         if (!review.approved) fail("Incomplete quality review.");
+        if ((lesson?.format === "aimers-3d-v2" || lesson?.format === "aimers-3d-v1") && scene3d) {
+          const envelope = scene3d.encodeEnvelope(lesson, { requireFull5E: false });
+          return {ordinal:index+1,title:lesson.title,concept:lesson.concept,html:envelope,
+            slide_texts:scene3d.slideTexts(lesson),
+            n_slides:lesson.nodes.length,checks:{ok:true,generated:true,format:lesson.format,engine_version:3,
+              review:"teacher_required",ai_review:review,chapter_run:run.id,
+              source_ref:lesson.sourceRef || run.source_ref,source_anchor:run.plan[index]?.anchor || lesson.sourceAnchor || null,
+              stats:{slides:lesson.nodes.length,bytes:envelope.length,json_bytes:JSON.stringify(lesson).length}}};
+        }
         return {ordinal:index+1,title:lesson.title,concept:lesson.concept,html:engine.compile(lesson),
           slide_texts:lesson.slides.map(slide => slide.title+"\n"+(slide.body||"")),
           n_slides:lesson.slides.length,checks:{ok:true,generated:true,engine_version:engine.VERSION,
-            review:"teacher_required",ai_review:review,chapter_run:run.id,stats:{slides:lesson.slides.length}}};
+            review:"teacher_required",ai_review:review,chapter_run:run.id,
+            source_ref:run.source_ref,source_anchor:run.plan[index]?.anchor || null,
+            stats:{slides:lesson.slides.length}}};
       });
       need(await sv.rpc("aimers_save_chapter_run",{p_id:run.id,p_lease:run.lease,p_parts:parts}));
     }
