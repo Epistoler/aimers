@@ -48,14 +48,17 @@ async function runtimeCall(path, method = "GET", body = null) {
 
 export function renderProductionConsoleHtml(focus = "ask") {
   const title = {ask: "Talk to AIMERS", production: "Production queue", review: "Review drafts"}[focus];
-  const activity = `<section class="production-activity" aria-label="Live production">
-    <div class="production-activity-heading"><h2>Live production</h2>
-      <a href="#/command/production">Schedule ${icon("arrow-right")}</a>
-      <a href="#/calendar">Calendar</a>
-      <a href="#/command/review">Review drafts</a>
+  const activity = `<details class="production-activity-fold" aria-label="Live production">
+    <summary class="production-activity-pill" id="aiProductionSummary">Live queue · Checking… <a href="#/command/production" onclick="event.stopPropagation()">Queue ↗</a></summary>
+    <div class="production-activity">
+      <div class="production-activity-heading"><h2>Live production</h2>
+        <a href="#/command/production">Schedule ${icon("arrow-right")}</a>
+        <a href="#/calendar">Calendar</a>
+        <a href="#/command/review">Review drafts</a>
+      </div>
+      <div id="aiProductionPulse"><p>Checking the live queue…</p></div>
     </div>
-    <div id="aiProductionPulse"><p>Checking the live queue…</p></div>
-  </section>`;
+  </details>`;
   return `
   <section class="study-focus flow-heading" id="prodConsoleRoot" aria-label="${title}" data-console-view="${focus}">
     ${focus === "ask" ? "" : studioLinks()}
@@ -85,30 +88,52 @@ export function renderProductionConsoleHtml(focus = "ask") {
           <div class="teacher-chat-main">
             <header class="teacher-chat-heading">
               <h1>${title}</h1>
-              <label class="teacher-chat-provider">
-                <span class="study-sr">Chat provider</span>
-                <select id="aiChatProvider" aria-label="Chat provider">
-                  <option value="relay">Private Relay · Automatic</option>
-                  <option value="cloud">Cloud chat</option>
-                </select>
-              </label>
+              <span class="agent-mode-badge" id="aiAgentModeBadge">Auto · Direct Agent</span>
             </header>
             ${activity}
             <div class="teacher-chat-transcript" id="aiChatTranscript">
               <div class="study-chat-start" id="aiChatStart">
                 ${icon("sparkles")}
-                <h2>What are you working on?</h2>
-                <button type="button" id="btnAiChatExample">Check how much content is ready ${icon("arrow-right")}</button>
+                <h2>What should we build or check?</h2>
+                <p class="agent-start-sub">Ask directly like Claude, Codex, or Antigravity — reads live chapters, writes questions, or drafts unpublished 3D lessons immediately. Pick <strong>Auto</strong> or any exact model below.</p>
+                <div class="agent-start-chips">
+                  <button type="button" id="btnAiChatExample">Check how much content is ready ${icon("arrow-right")}</button>
+                  <button type="button" data-quick-prompt="Draft a 3D lesson right now for Balancing Equations">Draft a 3D lesson now</button>
+                  <button type="button" data-quick-prompt="Write 5 Class 10 NCERT MCQs on Quadratic Equations with answers">Write 5 MCQs now</button>
+                </div>
               </div>
               <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
+              <div class="agent-live" id="aiAgentLive" hidden>
+                <span class="agent-live-dot"></span>
+                <span id="aiChatStatus" role="status"></span>
+                <span class="agent-live-time" id="aiLiveElapsed"></span>
+                <button type="button" class="agent-stop-btn" id="btnAiStop">Stop</button>
+              </div>
               <div id="aiPlanProposalCard" class="okb small" hidden></div>
               <div id="aiJobProposal" hidden></div>
-              <p id="aiChatStatus" role="status"></p>
             </div>
-            <form class="teacher-chat-composer" id="aiChatForm">
-              <textarea id="aiChatInput" rows="1" maxlength="2000" placeholder="Message AIMERS" aria-label="Message AIMERS" required></textarea>
-              <button class="scene-icon" id="btnAiSend" type="submit" aria-label="Send" title="Send">${icon("arrow-up")}</button>
-            </form>
+            <div class="agent-composer-wrap">
+              <div class="agent-chips" aria-label="Task shortcuts">
+                <button type="button" data-quick-prompt="Draft a 3D lesson right now for ">Draft 3D lesson</button>
+                <button type="button" data-quick-prompt="Inspect chapter source for ">Read chapter</button>
+                <button type="button" data-quick-prompt="Write 5 exam-style questions on ">Write questions</button>
+                <button type="button" data-quick-prompt="How is the production queue doing?">Check queue</button>
+                <button type="button" data-quick-prompt="Schedule Math Ch 1 for tomorrow at 8:00 pm IST">Schedule later</button>
+              </div>
+              <form class="teacher-chat-composer" id="aiChatForm">
+                <textarea id="aiChatInput" rows="1" maxlength="2000" placeholder="Ask AIMERS to explain, inspect, write, or draft right now…" aria-label="Message AIMERS" required></textarea>
+                <div class="agent-composer-bar">
+                  <label class="teacher-chat-provider">
+                    <span class="study-sr">Model selection</span>
+                    <select id="aiChatProvider" aria-label="Model selection">
+                      <option value="auto">Auto · Smart Select (Recommended)</option>
+                      <option value="cloud">Cloud · Auto</option>
+                    </select>
+                  </label>
+                  <button class="scene-icon" id="btnAiSend" type="submit" aria-label="Send" title="Send">${icon("arrow-up")}</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>` : ""}
 
@@ -189,11 +214,17 @@ export async function mountProductionConsole() {
   let pulseMarkup = "";
   let renderedTurns = -1;
   let sending = false, queueing = false, opening = false;
+  let activeTurnSeq = 0;
+  let elapsedTimer = 0;
   const chat = root.dataset.consoleView === "ask";
   const accountId = S.user?.id;
   const history = chat && accountId ? teacherChatHistory(accountId) : null;
   const transcript = root.querySelector("#aiChatTranscript");
   const status = root.querySelector("#aiChatStatus");
+  const liveBar = root.querySelector("#aiAgentLive");
+  const liveElapsed = root.querySelector("#aiLiveElapsed");
+  const stopBtn = root.querySelector("#btnAiStop");
+  const modeBadge = root.querySelector("#aiAgentModeBadge");
   const historyStatus = root.querySelector("#aiChatHistoryStatus");
   const input = root.querySelector("#aiChatInput");
   const submit = root.querySelector("#btnAiSend");
@@ -204,39 +235,124 @@ export async function mountProductionConsole() {
   const desktop = window.matchMedia("(min-width: 760px)");
   let activeId = null;
   let cloudThreads = [];
+  let relayOnlineFamilies = [];
+  let modelChoiceCatalog = { relay: [], cloud: [] };
+
+  function syncModeBadge() {
+    if (!modeBadge || !provider) return;
+    const val = provider.value || "auto";
+    if (val === "auto") modeBadge.textContent = "Auto · Smart Select";
+    else if (val === "cloud") modeBadge.textContent = "Cloud · Auto";
+    else if (val.startsWith("cloud:")) {
+      const m = modelChoiceCatalog.cloud.find(x => `cloud:${x.id}` === val);
+      modeBadge.textContent = m ? `${m.family} / ${m.model.split("/").pop()}` : "Cloud model";
+    } else if (val.startsWith("relay-model:")) {
+      const alias = val.slice("relay-model:".length);
+      modeBadge.textContent = alias.includes("/") ? alias.split("/").slice(-1)[0] : alias;
+    } else {
+      modeBadge.textContent = val.replace(/^relay:/, "") + " · Auto";
+    }
+  }
+
+  function setLive(text, on = true, startedAt = null) {
+    if (status) status.textContent = text || "";
+    if (liveBar) liveBar.hidden = !on;
+    clearInterval(elapsedTimer);
+    if (on && liveElapsed) {
+      const t0 = startedAt || Date.now();
+      const paint = () => { liveElapsed.textContent = `${((Date.now() - t0) / 1000).toFixed(1)}s`; };
+      paint();
+      elapsedTimer = setInterval(paint, 150);
+    } else if (liveElapsed) {
+      liveElapsed.textContent = "";
+    }
+  }
 
   async function refreshChatProviders() {
     try {
       const result = await api("teacher_relay_status", {});
-      if (!root.isConnected || !Array.isArray(result.families)) return;
-      const previous = provider.value;
+      if (!root.isConnected) return;
+      const previous = provider.value || "auto";
       const names = {cloudflare: "Cloudflare", openrouter: "OpenRouter", groq: "Groq",
         gemini: "Gemini", codex: "Codex", antigravity: "Antigravity", copilot: "GitHub Copilot", kiro: "Kiro"};
-      provider.options.length = 2;
-      for (const family of result.families) {
-        provider.add(new Option(Object.hasOwn(names, family) ? names[family] : family, family));
+      relayOnlineFamilies = Array.isArray(result.families) ? result.families : [];
+      const relayModels = Array.isArray(result.relay_models) ? result.relay_models : [];
+      const cloudModels = Array.isArray(result.cloud_models) ? result.cloud_models : [];
+      modelChoiceCatalog = { relay: relayModels, cloud: cloudModels };
+
+      provider.replaceChildren();
+      const autoGroup = document.createElement("optgroup");
+      autoGroup.label = "Recommended";
+      autoGroup.append(new Option("Auto · Smart Select (Best free model)", "auto"));
+      if (relayOnlineFamilies.length) autoGroup.append(new Option("Private Relay · Auto", "relay"));
+      autoGroup.append(new Option("Cloud Gateway · Auto", "cloud"));
+      provider.append(autoGroup);
+
+      if (cloudModels.length) {
+        const cg = document.createElement("optgroup");
+        cg.label = "Cloud Gateway · Exact Model";
+        for (const m of cloudModels) {
+          cg.append(new Option(`${m.family} / ${m.model} (L${m.level}${m.structured ? " · JSON" : ""})`, `cloud:${m.id}`));
+        }
+        provider.append(cg);
       }
-      if (previous && ![...provider.options].some(option => option.value === previous)) {
-        provider.add(new Option(previous + " · unavailable", previous));
+
+      if (relayOnlineFamilies.length) {
+        const fg = document.createElement("optgroup");
+        fg.label = "Private Relay · Provider Pool";
+        for (const family of relayOnlineFamilies) {
+          fg.append(new Option(`${names[family] || family} · Auto`, `relay:${family}`));
+        }
+        provider.append(fg);
       }
-      provider.value = previous || "relay";
+
+      if (relayModels.length) {
+        const byFam = new Map();
+        for (const m of relayModels) {
+          if (!byFam.has(m.family)) byFam.set(m.family, []);
+          byFam.get(m.family).push(m);
+        }
+        for (const [fam, list] of byFam) {
+          const mg = document.createElement("optgroup");
+          mg.label = `${names[fam] || fam} · Exact Model`;
+          for (const m of list.slice(0, 25)) {
+            const tags = [`L${m.level}`, m.tools ? "tools" : "", m.cooling ? "cooling" : ""].filter(Boolean).join(" · ");
+            mg.append(new Option(`${m.model}${tags ? ` (${tags})` : ""}`, `relay-model:${m.alias}`));
+          }
+          provider.append(mg);
+        }
+      }
+
+      if (previous && [...provider.options].some(o => o.value === previous)) {
+        provider.value = previous;
+      } else {
+        provider.value = "auto";
+      }
+      syncModeBadge();
     } catch {
-      // Cloud remains a choice if Relay status cannot be reached.
+      syncModeBadge();
     }
   }
 
-  async function sendViaRelay(request, family) {
-    await api("teacher_relay_send", {...request, family: family === "relay" ? null : family});
+  async function sendViaRelay(request, family, pinnedModel, mySeq, startedAt) {
+    await api("teacher_relay_send", {
+      ...request,
+      family: family || null,
+      model: pinnedModel || undefined,
+    });
     const deadline = Date.now() + 240000;
-    while (Date.now() < deadline && root.isConnected) {
+    while (Date.now() < deadline && root.isConnected && mySeq === activeTurnSeq) {
       const result = await api("teacher_relay_result", {request_id: request.request_id});
+      if (mySeq !== activeTurnSeq) throw Object.assign(Error("Stopped"), { aborted: true });
       if (result.state === "done") return result;
-      if (result.state === "failed") throw Error("The selected Relay provider couldn’t answer. Try again or pick another provider.");
+      if (result.state === "failed") throw Error("The selected Relay model couldn’t answer. Pick another model or switch to Auto.");
       if (result.state === "expired") break;
-      status.textContent = result.state === "running" ? "Your Relay provider is writing…" : "Waiting for your private Relay…";
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      const who = pinnedModel ? pinnedModel.split("/").pop() : (family || "Auto");
+      setLive(result.state === "running" ? `${who} is thinking & writing…` : `Sending to ${who}…`, true, startedAt);
+      await new Promise(resolve => setTimeout(resolve, 1600));
     }
-    throw Error("Your Relay reply didn’t arrive in time. Reopen the conversation to check for a saved reply.");
+    if (mySeq !== activeTurnSeq) throw Object.assign(Error("Stopped"), { aborted: true });
+    throw Error("The Relay reply timed out. Reopen the conversation or switch to Cloud / Auto.");
   }
 
   function renderHistory() {
@@ -310,6 +426,12 @@ export async function mountProductionConsole() {
       : relayOnline === true ? "Personal PC and AI relay online" : "Personal PC online";
     if (offlineBanner) offlineBanner.hidden = offlineBanner.dataset.productionNotice !== "production" || !state.connected || !!isOnline;
 
+    const summaryPill = root.querySelector("#aiProductionSummary");
+    if (summaryPill && (state.refreshedAt || !refresh)) {
+      const counts = productionSummary(state);
+      const worker = !state.connected ? "Queue unavailable" : !isOnline ? "PC offline" : "Worker online";
+      summaryPill.innerHTML = `<span>${esc(worker)} · ${counts.running} running · ${counts.scheduled} queued · ${counts.drafts} drafts</span> <a href="#/command/production" onclick="event.stopPropagation()">Queue ↗</a>`;
+    }
     const pulse = root.querySelector("#aiProductionPulse");
     if (pulse && (state.refreshedAt || !refresh)) {
       const counts = productionSummary(state);
@@ -341,14 +463,40 @@ export async function mountProductionConsole() {
     const log = $("#aiChatLog");
     if (!quiet && log && renderedTurns !== state.chat.length) {
       const showLatest = renderedTurns < state.chat.length;
-      log.innerHTML = state.chat.map((t) => `
-        <div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
-          <small class="chat-author">${t.role === "user" ? "You" : "AIMERS"}</small>
+      log.innerHTML = state.chat.map((t, idx) => {
+        const stepsHtml = Array.isArray(t.steps) && t.steps.length
+          ? `<details class="agent-steps"><summary>${t.steps.length} step${t.steps.length === 1 ? "" : "s"} · ${esc(t.steps.map(s => s.label).slice(0, 2).join(" → "))}${t.ms ? ` · ${(t.ms / 1000).toFixed(1)}s` : ""}</summary>
+              <ul>${t.steps.map(s => `<li><strong>${esc(s.label)}</strong>${s.detail ? ` — ${esc(s.detail)}` : ""}</li>`).join("")}</ul></details>`
+          : "";
+        const draftHtml = t.draft
+          ? `<div class="agent-draft-card">
+              <div class="agent-draft-head"><strong>${esc(t.draft.title)}</strong><span>${esc(t.draft.format || "aimers-3d-v2")} · draft</span></div>
+              <p>${t.draft.node_count} interactive steps · ${t.draft.source_grounded ? "Grounded in saved textbook source" : "Needs textbook source check"} · Unpublished</p>
+              <div class="agent-draft-actions">
+                <a class="flow-action" href="#/studio">Open in Curriculum ${icon("arrow-right")}</a>
+                <a class="flow-action" href="#/preview/samples">3D Samples</a>
+              </div>
+            </div>`
+          : "";
+        return `<div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
+          <small class="chat-author">${t.role === "user" ? "You" : "AIMERS Agent"}</small>
+          ${stepsHtml}
           <div class="chat-message">${t.role === "user" ? esc(t.content) : teacherReplyMarkup(t.content)}</div>
-          ${t.model ? `<small class="mut">Answered by ${esc(t.model)}</small>` : ""}
+          ${draftHtml}
+          ${t.role === "assistant" ? `<div class="agent-turn-meta">
+            ${t.model ? `<span>Answered by ${esc(t.model)}${t.ms ? ` · ${(t.ms / 1000).toFixed(1)}s` : ""}</span>` : "<span></span>"}
+            <button type="button" class="agent-copy-btn" data-copy-turn="${idx}">Copy</button>
+          </div>` : ""}
           ${Object.hasOwn(productionLinks, t.link) ? `<a class="flow-action" href="#${productionLinks[t.link][1]}">${productionLinks[t.link][0]} ${icon("arrow-right")}</a>` : ""}
           ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
-        </div>`).join("");
+        </div>`;
+      }).join("");
+      log.querySelectorAll("[data-copy-turn]").forEach(btn => {
+        btn.onclick = () => {
+          const txt = state.chat[Number(btn.dataset.copyTurn)]?.content || "";
+          navigator.clipboard?.writeText(txt).then(() => { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy"; }, 1200); }).catch(() => {});
+        };
+      });
       log.hidden = !state.chat.length;
       const start = $("#aiChatStart");
       if (start) start.hidden = state.chat.length > 0;
@@ -552,22 +700,70 @@ export async function mountProductionConsole() {
     return `I found ${pendingProposal.scope}. Review the work and the start time before queuing.`;
   }
 
-  async function replyWithSiteTools(result, requestId) {
+  function resolveModelSelection() {
+    const val = provider?.value || "auto";
+    if (val === "cloud") return { route: "cloud", cloudModelId: null, relayFamily: null, relayModel: null, label: "Cloud · Auto" };
+    if (val.startsWith("cloud:")) {
+      const id = val.slice("cloud:".length);
+      return { route: "cloud", cloudModelId: id, relayFamily: null, relayModel: null, label: modeBadge?.textContent || "Cloud model" };
+    }
+    if (val === "relay") return { route: "relay", cloudModelId: null, relayFamily: null, relayModel: null, label: "Relay · Auto" };
+    if (val.startsWith("relay:")) {
+      const fam = val.slice("relay:".length);
+      return { route: "relay", cloudModelId: null, relayFamily: fam, relayModel: null, label: `${fam} · Auto` };
+    }
+    if (val.startsWith("relay-model:")) {
+      const alias = val.slice("relay-model:".length);
+      const fam = alias.includes("/") ? alias.split("/")[0] : null;
+      return { route: "relay", cloudModelId: null, relayFamily: fam, relayModel: alias, label: alias };
+    }
+    return { route: relayOnlineFamilies.length ? "relay" : "cloud", cloudModelId: null, relayFamily: null, relayModel: null, label: "Auto" };
+  }
+
+  async function replyWithSiteTools(result, requestId, modelSel, startedAt) {
     const reply = String(result?.reply || result?.turn?.text || "").trim();
     if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
     state.conversation_id = result.conversation_id;
     const model = String(result.provider || result.model || result.turn?.provider || result.turn?.model || "").trim().slice(0, 120);
+    const ms = Number(result.ms) || (Date.now() - startedAt);
+    const steps = Array.isArray(result.tool_steps) ? result.tool_steps.slice() : [];
     const {content, action} = readSiteAction(reply);
+
+    if (action?.type === "draft_now") {
+      setLive(`Drafting 3D lesson for "${action.chapter}"…`, true, startedAt);
+      const drafted = await api("teacher_agent_draft_now", {
+        chapter: action.chapter, topic: action.topic || undefined,
+        ...(modelSel?.cloudModelId ? { model_id: modelSel.cloudModelId } : {}),
+      });
+      return {
+        content: content || `Drafted **${drafted.title}** (${drafted.node_count} interactive steps) as an unpublished draft in **${drafted.chapter_title}**. Review it in Curriculum before publishing.`,
+        draft: drafted,
+        steps: [...steps, ...(drafted.tool_steps || [])],
+        model: drafted.provider || model,
+        ms: Date.now() - startedAt,
+      };
+    }
+    if (action?.type === "read_chapter") {
+      setLive(`Reading chapter "${action.chapter}"…`, true, startedAt);
+      const info = await api("teacher_agent_read_chapter", { chapter: action.chapter });
+      const preview = info.source_preview ? `\n\n> ${info.source_preview.slice(0, 420).replace(/\n/g, " ")}…` : "\n\nNo textbook text is saved for this chapter yet.";
+      return {
+        content: `**${info.chapter.title}** — **${info.source_chars}** chars saved textbook source · **${info.drafts.length}** draft(s) · **${info.published_count}** published.${preview}`,
+        steps: [...steps, ...(info.tool_steps || [])],
+        model,
+        ms: Date.now() - startedAt,
+      };
+    }
     if (action?.type === "progress") {
       await getStatus();
-      return {content: progressReply(state), link: "schedule"};
+      return {content: progressReply(state), link: "schedule", steps: [...steps, { tool: "read_production_queue", label: "Read live queue", detail: `${state.jobs.length} recent job(s)` }], model, ms};
     }
-    if (action?.type === "open") return {content: content || "Open this area of AIMERS to continue.", link: action.target, model};
+    if (action?.type === "open") return {content: content || "Open this area of AIMERS to continue.", link: action.target, steps, model, ms};
     if (action?.type === "schedule") {
       try {
-        return {content: await proposeSchedule(action.request, requestId), model};
+        return {content: await proposeSchedule(action.request, requestId), steps, model, ms};
       } catch (error) {
-        return {content:error.message, link:"schedule", model};
+        return {content: error.message, link: "schedule", steps, model, ms};
       }
     }
     if (action?.type === "job") {
@@ -578,61 +774,107 @@ export async function mountProductionConsole() {
         resume: ["paused", "quota_paused"],
         cancel: ["scheduled", "queued", "running", "paused", "quota_paused", "failed"],
       }[action.operation].includes(job.status);
-      if (!valid) return {content:"I couldn’t confirm a matching job you can change. Open the schedule to choose it.", link:"schedule", model};
+      if (!valid) return {content:"I couldn’t confirm a matching job you can change. Open the schedule to choose it.", link:"schedule", steps, model, ms};
       pendingJobAction = {id: job.id, operation: action.operation, title: job.title || job.chapter_code};
-      return {content:"I found the job. Confirm the change below.", model};
+      return {content:"I found the job. Confirm the change below.", steps, model, ms};
     }
     if (/^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply)) {
-      return {content:"AIMERS couldn’t get a chat reply. You can check API connections or open the schedule here.", connections:true};
+      return {content:"AIMERS couldn’t get a chat reply. Pick another model or check API connections.", connections:true, steps, ms};
     }
-    return {content: content || "I couldn’t turn that into a site action.", model};
+    return {content: content || "I couldn’t turn that into a site action.", steps, model, ms};
   }
 
   async function sendChat() {
     const message = (input?.value || "").trim();
     if (!message || sending || queueing || opening) return;
     sending = true;
+    const mySeq = ++activeTurnSeq;
+    const startedAt = Date.now();
     const request_id = crypto.randomUUID();
+    const modelSel = resolveModelSelection();
     submit.disabled = true;
     input.value = "";
     state.chat.push({role:"user", content:message});
     pendingJobAction = null;
-    status.textContent = "AIMERS is working…";
+    setLive(`Reading live context · routing to ${modelSel.label}…`, true, startedAt);
     renderAll();
     try {
       let turn;
       const newTime = pendingProposal && !pendingProposal.locked && productionTime(message);
+      const explicitSchedule = /\b(schedule|tomorrow|tonight|nightly|weekly|recurring|\d{4}-\d{2}-\d{2}|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i.test(message);
+      const directDraftMatch = message.match(/^(?:please\s+)?(?:draft|create|build|make)\s+(?:a\s+|an\s+)?(?:3d\s+)?(?:interactive\s+)?lesson\s+(?:now\s+|right\s+now\s+)?(?:for|on|about)\s+(.{3,100}?)(?:\s+right\s+now|\s+now)?[.!?]*$/i);
+      const directReadMatch = message.match(/^(?:inspect|read|check)\s+(?:the\s+)?(?:chapter\s+)?(?:source\s+)?(?:for|of)\s+(.{3,80}?)[.!?]*$/i);
+
       if (wantsContentCounts(message)) {
-        turn = {content: await fetchContentCounts(S.sb)};
+        const txt = await fetchContentCounts(S.sb);
+        turn = {content: txt, steps: [{ tool: "read_library_counts", label: "Read live library counts", detail: "chapters · parts · bank" }], ms: Date.now() - startedAt};
       } else if (asksForProgress(message)) {
         await getStatus();
-        turn = {content: progressReply(state), link:"schedule"};
+        turn = {content: progressReply(state), link:"schedule", steps: [{ tool: "read_production_queue", label: "Read live queue", detail: `${state.jobs.length} jobs loaded` }], ms: Date.now() - startedAt};
       } else if (newTime && /^(?:(?:please|actually)\s+)*(?:(?:make|move|change|start|queue|schedule) (?:it|this|them)(?: for| to)?\s+|(?:set|change) (?:the )?(?:time|date)(?: to)?\s+)?(?:today|tomorrow|\d{4}-\d{2}-\d{2})\b/i.test(message)) {
         pendingProposal.when = newTime;
         turn = {content:`Updated the proposed start to ${jobDate(newTime + ":00+05:30")}. Review the schedule before queuing.`};
-      } else if (wantsPlan(message)) {
+      } else if (directDraftMatch && !explicitSchedule) {
+        const target = directDraftMatch[1].trim();
+        setLive(`Generating 3D lesson draft for "${target}"…`, true, startedAt);
+        const drafted = await api("teacher_agent_draft_now", {
+          chapter: target,
+          ...(modelSel.cloudModelId ? { model_id: modelSel.cloudModelId } : {}),
+        });
+        turn = {
+          content: `Drafted **${drafted.title}** (${drafted.node_count} interactive steps) as an unpublished draft in **${drafted.chapter_title}**. Review it in Curriculum before publishing.`,
+          draft: drafted,
+          steps: drafted.tool_steps || [],
+          model: drafted.provider || modelSel.label,
+          ms: drafted.ms || (Date.now() - startedAt),
+        };
+      } else if (directReadMatch && !explicitSchedule) {
+        const target = directReadMatch[1].trim();
+        setLive(`Reading chapter source for "${target}"…`, true, startedAt);
+        const info = await api("teacher_agent_read_chapter", { chapter: target });
+        const preview = info.source_preview ? `\n\n> ${info.source_preview.slice(0, 420).replace(/\n/g, " ")}…` : "\n\nNo textbook text is saved for this chapter yet.";
+        turn = {
+          content: `**${info.chapter.title}** — **${info.source_chars}** chars saved source · **${info.drafts.length}** draft(s) · **${info.published_count}** published.${preview}`,
+          steps: info.tool_steps || [],
+          ms: Date.now() - startedAt,
+        };
+      } else if (explicitSchedule && wantsPlan(message)) {
         try {
           turn = {content: await proposeSchedule(message, request_id)};
-        } catch { /* Let the selected provider interpret references and follow-up instructions. */ }
+        } catch { /* Let the selected model interpret natural follow-up instructions. */ }
       }
+
       if (!turn) {
-        const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata", site_tools:true};
-        const result = provider.value === "cloud"
+        const request = {
+          message, request_id, conversation_id: state.conversation_id,
+          timezone_name: "Asia/Kolkata", site_tools: true,
+          ...(modelSel.cloudModelId ? { model_id: modelSel.cloudModelId } : {}),
+        };
+        const result = modelSel.route === "cloud"
           ? await api("educator_chat", request)
-          : await sendViaRelay(request, provider.value);
-        turn = await replyWithSiteTools(result, request_id);
+          : await sendViaRelay(request, modelSel.relayFamily, modelSel.relayModel, mySeq, startedAt);
+        if (mySeq !== activeTurnSeq) return;
+        turn = await replyWithSiteTools(result, request_id, modelSel, startedAt);
       }
+      if (mySeq !== activeTurnSeq) return;
       state.chat.push({role:"assistant", ...turn});
       saveChat();
-      status.textContent = "";
+      setLive("", false);
     } catch (error) {
+      if (error?.aborted || mySeq !== activeTurnSeq) {
+        setLive("Stopped.", false);
+        return;
+      }
       state.chat.pop();
       if (!input.value) input.value = message;
-      status.textContent = error.message || "Could not reach AIMERS. Try again.";
+      setLive("", false);
+      toast(error.message || "Could not reach AIMERS. Try another model or Auto.", "bad");
     } finally {
-      sending = false;
-      submit.disabled = false;
-      renderAll();
+      if (mySeq === activeTurnSeq) {
+        sending = false;
+        submit.disabled = false;
+        renderAll();
+      }
     }
   }
 
@@ -640,6 +882,20 @@ export async function mountProductionConsole() {
     const form = root.querySelector("#aiChatForm");
     form.onsubmit = event => { event.preventDefault(); sendChat(); };
     provider.onfocus = refreshChatProviders;
+    provider.onchange = syncModeBadge;
+    if (stopBtn) stopBtn.onclick = () => {
+      activeTurnSeq++;
+      sending = false;
+      submit.disabled = false;
+      setLive("Stopped.", false);
+    };
+    root.querySelectorAll("[data-quick-prompt]").forEach(btn => {
+      btn.onclick = () => {
+        if (opening || sending || queueing) return;
+        input.value = btn.dataset.quickPrompt || "";
+        input.focus();
+      };
+    });
     refreshChatProviders();
     input.onkeydown = event => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {

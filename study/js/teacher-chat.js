@@ -7,11 +7,23 @@ const inline = value => escape(value).replace(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g,
 export function teacherReplyMarkup(text) {
   const blocks = [];
   let list = null;
+  let code = null;
   const flush = () => {
     if (list) blocks.push(`<${list.tag}${list.start > 1 ? ` start="${list.start}"` : ""}>${list.items.join("")}</${list.tag}>`);
     list = null;
   };
   for (const raw of String(text).split(/\r?\n/)) {
+    const fence = raw.trim().match(/^```([a-zA-Z0-9_-]{0,20})$/);
+    if (fence) {
+      flush();
+      if (code === null) code = { lang: fence[1], lines: [] };
+      else {
+        blocks.push(`<pre class="chat-code"><code>${escape(code.lines.join("\n"))}</code></pre>`);
+        code = null;
+      }
+      continue;
+    }
+    if (code !== null) { code.lines.push(raw); continue; }
     const line = raw.trim();
     const item = line.match(/^(?:([-*+])|(\d{1,5})\.)\s+(.+)$/);
     if (item) {
@@ -25,6 +37,7 @@ export function teacherReplyMarkup(text) {
     const heading = line.match(/^#{1,6}\s+(.+)$/);
     blocks.push(heading ? `<h2>${inline(heading[1])}</h2>` : `<p>${inline(line)}</p>`);
   }
+  if (code !== null) blocks.push(`<pre class="chat-code"><code>${escape(code.lines.join("\n"))}</code></pre>`);
   flush();
   return blocks.join("");
 }

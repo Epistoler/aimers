@@ -41,7 +41,8 @@ export async function fetchTeacherChatTurns(db, accountId, threadId) {
     .order("created_at", {ascending: false}).order("id", {ascending: false}).limit(250);
   if (error) throw error;
   return data.reverse().map(turn => {
-    const {content, action} = turn.role === "assistant" ? readSiteAction(turn.text) : {content:turn.text};
+    const cleanText = String(turn.text || "").replace(/^\[\[AIMERS_MODEL:[^\]]{1,200}\]\]\r?\n?/, "");
+    const {content, action} = turn.role === "assistant" ? readSiteAction(cleanText) : {content: cleanText};
     return {role:turn.role, content, link: action?.type === "open" ? action.target : undefined,
       model: turn.role === "assistant" && turn.model_used !== "deterministic_fallback"
         ? (turn.provider_used || turn.model_used) : ""};

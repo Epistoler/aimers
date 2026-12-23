@@ -118,6 +118,12 @@ export function readSiteAction(reply) {
   try { action = JSON.parse(match[1]); } catch { return {content}; }
   if (action?.type === "open" && Object.hasOwn(productionLinks, action.target)) return {content, action};
   if (action?.type === "progress") return {content, action};
+  if (action?.type === "draft_now" && typeof action.chapter === "string" && action.chapter.trim() && action.chapter.length <= 160) {
+    return {content, action};
+  }
+  if (action?.type === "read_chapter" && typeof action.chapter === "string" && action.chapter.trim() && action.chapter.length <= 160) {
+    return {content, action};
+  }
   if (action?.type === "schedule" && typeof action.request === "string" && action.request.length <= 400) {
     return {content, action};
   }
