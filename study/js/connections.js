@@ -1,11 +1,23 @@
 import { S, api, esc, isTeacher, need, route } from "./core.js";
+import { icon } from "./icons.js";
 import { view } from "./shell.js";
+import { studioLinks } from "./studio.js?v=relay-hub-v1";
 
 const families = {
   groq: ["Groq", "https://api.groq.com/openai/v1"],
   openrouter: ["OpenRouter", "https://openrouter.ai/api/v1"],
   cloudflare: ["Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/"],
 };
+const RELAY_PROVIDERS = [
+  ["groq", "Groq", "calculator", "amber"],
+  ["openrouter", "OpenRouter (:free)", "globe", "sky"],
+  ["gemini", "Google Gemini", "sparkles", "teal"],
+  ["cloudflare", "Cloudflare Workers AI", "layers", "teal"],
+  ["codex", "Codex", "pencil-line", "sage"],
+  ["antigravity", "Antigravity", "compass", "sky"],
+  ["copilot", "GitHub Copilot", "box", "amber"],
+  ["kiro", "Kiro", "zap", "sage"],
+];
 const accountPattern = /^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/([a-f0-9]{32})\/ai\/v1$/;
 const familyOf = base => accountPattern.test(base) ? "cloudflare" :
   Object.keys(families).find(key => families[key][1] === base);
@@ -17,15 +29,117 @@ export function registerConnections() {
 async function screen() {
   if (!isTeacher()) return;
   const root = view(`<section class="studio-area connection-room">
-    <h1>API connections</h1>
-    <p>Connect a provider, then choose which free models AIMERS can use.</p>
+    ${studioLinks()}
+    <h1>Relay &amp; providers</h1>
+    <p>All 8 Private Relay providers and Cloud Gateway keys in one place — no terminal needed.</p>
+    <div data-relay class="relay-hub" aria-label="Private Relay status"><p class="small mut">Checking Private Relay…</p></div>
+    <h2 class="conn-section-title">Cloud Gateway (always-on fallback &amp; student tutor)</h2>
     <p data-status role="status">Loading connections…</p>
     <div data-editor></div><div data-registry></div>
   </section>`).firstElementChild;
+  const relayBox = root.querySelector("[data-relay]");
   const status = root.querySelector("[data-status]");
   const editor = root.querySelector("[data-editor]");
   const registry = root.querySelector("[data-registry]");
   let data;
+  let relayState = { families: [], relay_models: [], cloud_models: [] };
+
+  function renderRelay(errorText = "") {
+    const fams = new Set(relayState.families || []);
+    const models = Array.isArray(relayState.relay_models) ? relayState.relay_models : [];
+    const online = fams.size > 0;
+    const byFam = new Map();
+    for (const m of models) {
+      if (!byFam.has(m.family)) byFam.set(m.family, []);
+      byFam.get(m.family).push(m);
+    }
+    const known = new Set(RELAY_PROVIDERS.map(([id]) => id));
+    const extraFams = [...fams].filter(id => !known.has(id)).map(id => [id, id, "layers", "teal"]);
+    const allCards = [...RELAY_PROVIDERS, ...extraFams];
+
+    relayBox.innerHTML = `
+      <div class="relay-hero">
+        <div class="relay-hero-meta">
+          <span class="relay-pill ${online ? "is-online" : "is-offline"}">${online ? `Online · ${fams.size} providers · ${models.length} models` : "Offline · Waiting for your PC"}</span>
+          <h2>Private Relay (your PC)</h2>
+          <small>${errorText ? esc(errorText) : online
+            ? "Auto-starts silently when Windows signs in (Relay Provider + AIMERS PC Host). Every model below is live inside Talk to AIMERS."
+            : "Relay auto-starts silently when Windows signs in on your PC. Until it connects, Cloud Gateway models keep answering below."}</small>
+        </div>
+        <div class="store-toolbar-actions">
+          <button type="button" class="store-btn" data-relay-refresh>${icon("rotate-ccw")} Refresh</button>
+          <a class="store-btn is-accent" href="#/command/ask">Open Talk to AIMERS ${icon("arrow-right")}</a>
+        </div>
+      </div>
+      <div class="relay-provider-grid">
+        ${allCards.map(([id, label, ic, tint]) => {
+          const list = byFam.get(id) || [];
+          const connected = fams.has(id);
+          const cooling = list.filter(m => m.cooling).length;
+          const toolsCount = list.filter(m => m.tools).length;
+          const maxLv = list.reduce((acc, m) => Math.max(acc, Number(m.level) || 0), 0);
+          return `<article class="relay-provider-card ${connected ? "is-online" : "is-offline"}">
+            <div class="store-icon is-${tint}">${icon(ic)}</div>
+            <div class="relay-provider-info">
+              <strong>${esc(label)}</strong>
+              <small>${connected ? `${list.length} model${list.length === 1 ? "" : "s"}${maxLv ? ` · up to L${maxLv}` : ""}${toolsCount ? ` · tools` : ""}${cooling ? ` · ${cooling} cooling` : ""}` : "Waiting for PC Relay"}</small>
+            </div>
+            <span class="store-pill ${connected ? "is-ready" : "is-paused"}">${connected ? "Connected" : "Offline"}</span>
+          </article>`;
+        }).join("")}
+      </div>
+      ${models.length ? `<details class="studio-node relay-models-fold">
+        <summary>Browse all ${models.length} connected Relay models</summary>
+        <input type="search" class="relay-model-search" data-relay-search placeholder="Filter models by name or provider (e.g. gemini, llama, codex)…" aria-label="Filter Relay models">
+        <div class="relay-model-list" data-relay-list></div>
+      </details>` : ""}`;
+
+    const listEl = relayBox.querySelector("[data-relay-list]");
+    const searchEl = relayBox.querySelector("[data-relay-search]");
+    const paintModels = (q = "") => {
+      if (!listEl) return;
+      const needle = q.trim().toLowerCase();
+      const filtered = needle
+        ? models.filter(m => `${m.family} ${m.model} ${m.alias}`.toLowerCase().includes(needle))
+        : models;
+      listEl.innerHTML = filtered.length ? filtered.map(m => `
+        <div class="relay-model-row">
+          <div class="store-main">
+            <strong>${esc(m.model)}</strong>
+            <small>${esc(m.family)} · L${Number(m.level) || 2}${m.tools ? " · tools" : ""}${m.cooling ? " · cooling" : ""}</small>
+          </div>
+          <button type="button" class="store-open-btn" data-use-model="relay-model:${esc(m.alias)}">Use in chat</button>
+        </div>`).join("") : '<p class="small mut">No models match your filter.</p>';
+    };
+    paintModels("");
+    if (searchEl) searchEl.oninput = () => paintModels(searchEl.value);
+  }
+
+  async function loadRelay() {
+    try {
+      const res = await api("teacher_relay_status", {});
+      if (!root.isConnected) return;
+      relayState = res || { families: [], relay_models: [], cloud_models: [] };
+      renderRelay();
+    } catch (err) {
+      if (!root.isConnected) return;
+      renderRelay(err.message || "Could not read Relay status.");
+    }
+  }
+
+  relayBox.onclick = async event => {
+    const refreshBtn = event.target.closest("[data-relay-refresh]");
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      await loadRelay();
+      return;
+    }
+    const useBtn = event.target.closest("[data-use-model]");
+    if (useBtn) {
+      try { sessionStorage.setItem("aimers_preferred_model", useBtn.dataset.useModel); } catch { /* private mode */ }
+      location.hash = "#/command/ask";
+    }
+  };
 
   function showEditor(title, fields, submitLabel, save, setup) {
     editor.innerHTML = `<form class="connection-editor">
@@ -186,6 +300,7 @@ async function screen() {
     } catch (err) { status.textContent = err.message; }
     finally { button.disabled = false; }
   };
+  loadRelay();
   try { await load(); }
-  catch { status.textContent = "Connections could not load. Refresh to try again."; }
+  catch { status.textContent = "Cloud connections could not load. Refresh to try again."; }
 }

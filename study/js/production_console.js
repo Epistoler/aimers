@@ -2,7 +2,7 @@
 // Docked inside the unified Spatial Glassmorphic Educator Command Centre (#/command).
 import { $, S, esc, toast, api, confirmBox } from "./core.js";
 import { icon } from "./icons.js";
-import { studioLinks } from "./studio.js";
+import { studioLinks } from "./studio.js?v=relay-hub-v1";
 import { makeProductionPlan, productionTime, wantsPlan } from "./production-plan.js";
 import { providerChoiceMarkup, providerChoiceNames } from "./production-providers.js";
 import { teacherReplyMarkup, wantsContentCounts, fetchContentCounts } from "./teacher-chat.js";
@@ -88,7 +88,10 @@ export function renderProductionConsoleHtml(focus = "ask") {
           <div class="teacher-chat-main">
             <header class="teacher-chat-heading">
               <h1>${title}</h1>
-              <span class="agent-mode-badge" id="aiAgentModeBadge">Auto · Direct Agent</span>
+              <div class="agent-heading-actions">
+                <a class="agent-conn-link" href="#/connections">Relay &amp; providers</a>
+                <span class="agent-mode-badge" id="aiAgentModeBadge">Auto · Direct Agent</span>
+              </div>
             </header>
             ${activity}
             <div class="teacher-chat-transcript" id="aiChatTranscript">
@@ -359,7 +362,12 @@ export async function mountProductionConsole() {
         }
       }
 
-      if (previous && [...provider.options].some(o => o.value === previous)) {
+      let preferred = "";
+      try { preferred = sessionStorage.getItem("aimers_preferred_model") || ""; } catch { /* ignore */ }
+      if (preferred && [...provider.options].some(o => o.value === preferred)) {
+        provider.value = preferred;
+        try { sessionStorage.removeItem("aimers_preferred_model"); } catch { /* ignore */ }
+      } else if (previous && [...provider.options].some(o => o.value === previous)) {
         provider.value = previous;
       } else {
         provider.value = "auto";
