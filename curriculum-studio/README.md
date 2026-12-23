@@ -33,7 +33,13 @@ Use **Intelligence Centre** to see usage and routing decisions.
 
 Deploy `edge/index.ts` with `chapter-run.js`, `lesson.ts`,
 `ai-gateway/gateway.js` renamed to `gateway.js`, and
-`lesson-engine/{subject-tools,engine,catalog,chat-contract}.js`. Keep JWT
-verification enabled. Apply `chapter-creation.sql` on new installations, then
-configure the private scheduler row with the function URL and the project's
+`lesson-engine/{subject-tools,engine,catalog,chat-contract,scene3d,scene3d-catalog}.js`.
+Before deploying to production (`fqtvmcknrxnnpifmwefp`), download the currently
+deployed `curriculum-studio` and `api` functions and merge changes on top so
+production-only files (`edge-worker.mjs`, `content-*.mjs`, `checkpoint-ports.mjs`,
+`incremental-lesson.mjs`, `teacher-relay.js`, `site-tools.js`, and the live
+`gateway.js`) are preserved. Keep JWT verification enabled for
+`curriculum-studio` and disabled (`--no-verify-jwt`) for `api` (which verifies
+`x-aimers-host-token` itself). Apply `chapter-creation.sql` on new installations,
+then configure the private scheduler row with the function URL and the project's
 legacy public anon JWT. The database generates the worker credential.
