@@ -383,12 +383,49 @@ export async function mountProductionConsole() {
     }
   }
 
+  const PROVIDER_NAMES = {cloudflare: "Cloudflare", openrouter: "OpenRouter", groq: "Groq",
+    gemini: "Gemini", codex: "Codex", antigravity: "Antigravity", copilot: "GitHub Copilot", kiro: "Kiro"};
+  const AGENT_FAMILIES = new Set(["codex", "antigravity", "copilot", "kiro"]);
+
+  function buildDrawerModelSelectMarkup(prev = "") {
+    const relayModels = modelChoiceCatalog.relay || [];
+    const cloudModels = modelChoiceCatalog.cloud || [];
+    const agents = relayModels.filter(m => AGENT_FAMILIES.has(m.family));
+    const apiRelay = relayModels.filter(m => !AGENT_FAMILIES.has(m.family));
+    const opt = (val, label) => `<option value="${esc(val)}"${val === prev ? " selected" : ""}>${esc(label)}</option>`;
+    const parts = [
+      `<optgroup label="Recommended">${opt("", "Auto · Smart Select")}${relayOnlineFamilies.length ? opt("relay", "Private Relay · Auto") : ""}${opt("cloud", "Cloud Gateway · Auto")}</optgroup>`,
+    ];
+    if (agents.length) {
+      parts.push(`<optgroup label="Coding Agents (Private Relay)">${agents.map(m =>
+        opt(`relay-model:${m.alias}`, `${PROVIDER_NAMES[m.family] || m.family} · Agent (L${m.level}${m.cooling ? " · cooling" : ""})`)
+      ).join("")}</optgroup>`);
+    }
+    if (cloudModels.length) {
+      parts.push(`<optgroup label="Cloud Gateway">${cloudModels.map(m =>
+        opt(`cloud:${m.id}`, `${m.family} / ${m.model} (L${m.level})`)
+      ).join("")}</optgroup>`);
+    }
+    if (apiRelay.length) {
+      const byFam = new Map();
+      for (const m of apiRelay) {
+        if (!byFam.has(m.family)) byFam.set(m.family, []);
+        byFam.get(m.family).push(m);
+      }
+      for (const [fam, list] of byFam) {
+        parts.push(`<optgroup label="${esc(PROVIDER_NAMES[fam] || fam)} (Relay)">${list.slice(0, 35).map(m =>
+          opt(`relay-model:${m.alias}`, `${m.model} (L${m.level}${m.tools ? " · tools" : ""}${m.cooling ? " · cooling" : ""})`)
+        ).join("")}</optgroup>`);
+      }
+    }
+    return parts.join("");
+  }
+
   async function refreshChatProviders() {
     try {
       const result = await api("teacher_relay_status", {});
       if (!root.isConnected) return;
-      const names = {cloudflare: "Cloudflare", openrouter: "OpenRouter", groq: "Groq",
-        gemini: "Gemini", codex: "Codex", antigravity: "Antigravity", copilot: "GitHub Copilot", kiro: "Kiro"};
+      const names = PROVIDER_NAMES;
       relayOnlineFamilies = Array.isArray(result.families) ? result.families : [];
       const relayModels = Array.isArray(result.relay_models) ? result.relay_models : [];
       const cloudModels = Array.isArray(result.cloud_models) ? result.cloud_models : [];
@@ -397,11 +434,7 @@ export async function mountProductionConsole() {
       const drawerSel = root.querySelector("#taskDrawerModel");
       if (drawerSel && drawer && !drawer.hidden) {
         const prevDrawer = drawerSel.value || "";
-        drawerSel.replaceChildren(new Option("Auto · Smart Select", ""));
-        for (const m of cloudModels) {
-          drawerSel.append(new Option(`${m.family} / ${m.model} (L${m.level})`, m.id));
-        }
-        if (prevDrawer && [...drawerSel.options].some(o => o.value === prevDrawer)) drawerSel.value = prevDrawer;
+        drawerSel.innerHTML = buildDrawerModelSelectMarkup(prevDrawer);
       }
 
       if (navRelayDot && navRelayText) {
@@ -428,6 +461,18 @@ export async function mountProductionConsole() {
       modelItems.push({ value: "cloud", group: "Recommended", label: "Cloud · Auto", hint: "Always-on fallback" });
       provider.append(autoGroup);
 
+      const relayAgents = relayModels.filter(m => AGENT_FAMILIES.has(m.family));
+      if (relayAgents.length) {
+        const ag = document.createElement("optgroup");
+        ag.label = "Coding Agents";
+        for (const m of relayAgents) {
+          const hint = [`Private Relay`, `L${m.level}`, m.cooling ? "cooling" : ""].filter(Boolean).join(" · ");
+          ag.append(new Option(names[m.family] || m.family, `relay-model:${m.alias}`));
+          modelItems.push({ value: `relay-model:${m.alias}`, group: "Coding Agents", label: names[m.family] || m.family, hint });
+        }
+        provider.append(ag);
+      }
+
       if (cloudModels.length) {
         const cg = document.createElement("optgroup");
         cg.label = "Cloud Gateway";
@@ -438,9 +483,10 @@ export async function mountProductionConsole() {
         provider.append(cg);
       }
 
-      if (relayModels.length) {
+      const relayApiModels = relayModels.filter(m => !AGENT_FAMILIES.has(m.family));
+      if (relayApiModels.length) {
         const byFam = new Map();
-        for (const m of relayModels) {
+        for (const m of relayApiModels) {
           if (!byFam.has(m.family)) byFam.set(m.family, []);
           byFam.get(m.family).push(m);
         }
@@ -1290,9 +1336,7 @@ export async function mountProductionConsole() {
     const canCancel = !isArt && !["cancelled", "completed"].includes(item.status);
     const previewObj = isArt ? (item.payload || {}) : (item.checkpoint_state || {});
     const revisions = Array.isArray(previewObj.revisions) ? previewObj.revisions : [];
-    const modelOptions = (modelChoiceCatalog.cloud || []).map(m =>
-      `<option value="${esc(m.id)}">${esc(m.family)} / ${esc(m.model)} (L${m.level})</option>`
-    ).join("");
+    const modelOptions = buildDrawerModelSelectMarkup();
 
     drawer.innerHTML = `
       <header class="task-drawer-head">
@@ -1339,10 +1383,7 @@ export async function mountProductionConsole() {
             <div class="agent-composer-bar">
               <label class="teacher-chat-provider">
                 <span class="study-sr">Model for this edit</span>
-                <select id="taskDrawerModel">
-                  <option value="">Auto · Smart Select</option>
-                  ${modelOptions}
-                </select>
+                <select id="taskDrawerModel">${modelOptions}</select>
               </label>
               <button type="submit" class="scene-icon" id="btnTaskDrawerSend" aria-label="Apply edit">${icon("arrow-up")}</button>
             </div>
@@ -1380,12 +1421,43 @@ export async function mountProductionConsole() {
       drawerLog.push({ role: "user", text: instruction });
       renderTaskDrawer(item);
       try {
-        const res = await api("teacher_agent_revise_task", {
-          task_type: activeDrawerTask.taskType,
-          id: activeDrawerTask.id,
-          instruction,
-          ...(modelSel ? { model_id: modelSel } : {}),
-        });
+        let res;
+        if (modelSel === "relay" || modelSel.startsWith("relay:") || modelSel.startsWith("relay-model:")) {
+          const alias = modelSel.startsWith("relay-model:") ? modelSel.slice("relay-model:".length) : null;
+          const fam = alias && alias.includes("/") ? alias.split("/")[0] : (modelSel.startsWith("relay:") ? modelSel.slice("relay:".length) : null);
+          const who = alias ? (PROVIDER_NAMES[fam] || alias.split("/").pop()) : (fam ? (PROVIDER_NAMES[fam] || fam) : "Relay");
+          const statusEl = drawer.querySelector("#taskDrawerLog");
+          const pendingNote = document.createElement("small");
+          pendingNote.className = "mut";
+          pendingNote.textContent = `Sending to ${who} via Private Relay…`;
+          statusEl?.append(pendingNote);
+          const snippet = JSON.stringify({ title, chapter: item.chapter_code, status: item.status || item.review_status, state: previewObj }).slice(0, 1050);
+          const prompt = `Revise this AIMERS task per teacher request. Reply JSON {"summary":"...","updated_instructions":"..."}.\nREQUEST: ${instruction.slice(0, 500)}\nTASK: ${snippet}`.slice(0, 1850);
+          const rSeq = ++activeTurnSeq;
+          const relayReply = await sendViaRelay({ request_id: crypto.randomUUID(), message: prompt, timezone_name: "Asia/Kolkata", site_tools: false }, fam, alias, rSeq, Date.now());
+          pendingNote.remove();
+          let summary = String(relayReply.reply || "").trim().slice(0, 600);
+          let updated_instructions = instruction;
+          try {
+            const parsed = JSON.parse(summary.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+            if (parsed?.summary) summary = String(parsed.summary).slice(0, 600);
+            if (typeof parsed?.updated_instructions === "string" && parsed.updated_instructions.trim()) updated_instructions = parsed.updated_instructions.slice(0, 1600);
+          } catch { /* plain text reply saved cleanly */ }
+          res = await api("teacher_agent_revise_task", {
+            task_type: activeDrawerTask.taskType,
+            id: activeDrawerTask.id,
+            instruction,
+            relay_result: { summary, updated_instructions, provider: relayReply.provider || who, model: alias || fam || "relay" },
+          });
+        } else {
+          const cloudId = modelSel.startsWith("cloud:") ? modelSel.slice("cloud:".length) : (modelSel && modelSel !== "cloud" ? modelSel : "");
+          res = await api("teacher_agent_revise_task", {
+            task_type: activeDrawerTask.taskType,
+            id: activeDrawerTask.id,
+            instruction,
+            ...(cloudId ? { model_id: cloudId } : {}),
+          });
+        }
         drawerLog.push({ role: "assistant", text: res.summary || "Task updated.", model: res.provider || res.model || "" });
         if (res.job) state.jobs = state.jobs.map(j => j.id === res.job.id ? { ...j, ...res.job } : j);
         if (res.artifact) state.artifacts = state.artifacts.map(a => a.id === res.artifact.id ? { ...a, ...res.artifact } : a);
