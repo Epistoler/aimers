@@ -5,6 +5,8 @@ import "./subject-tools.js";
 import "./engine.js";
 import "./catalog.js";
 import "./chat-contract.js";
+import "./scene3d.js";
+import "./scene3d-catalog.js";
 import * as Gateway from "./gateway.js";
 import {chapterAction,chapterWorker} from "./chapter-run.js";
 const env=(k:string)=>Deno.env.get(k)||"";
@@ -112,7 +114,14 @@ async function handle(sv:any,user:any,b:any){
   if(b.action==="save"){
    const prior=need(await sv.from("parts").select("id,position").eq("chapter_id",job.chapter_id));
    const start=Math.max(0,...prior.map((x:any)=>x.position||0));
-   const rows=job.lessons.map((l:any,i:number)=>({id:l.id,chapter_id:job.chapter_id,code:"NODE-"+job.id.slice(0,8)+"-"+(i+1),title:job.plan[i].title,position:start+i+1,html:render(job.plan[i],checkLesson(l.draft)),slide_texts:l.draft.slides.map((s:any)=>s.title+"\n"+s.body),n_slides:l.draft.slides.length,concepts:[job.plan[i].title],checks:{ok:true,review:l.review,stats:{slides:l.draft.slides.length},source_hash:job.source_hash,generated:true},status:"draft"}));
+   const rows=job.lessons.map((l:any,i:number)=>{
+    const S3D=(globalThis as any).AimersScene3D;
+    if(S3D&&(l.draft?.format==="aimers-3d-v2"||l.draft?.format==="aimers-3d-v1")){
+     const html=S3D.encodeEnvelope(l.draft,{requireFull5E:false});
+     return {id:l.id,chapter_id:job.chapter_id,code:"NODE-"+job.id.slice(0,8)+"-"+(i+1),title:job.plan[i].title,position:start+i+1,html,slide_texts:S3D.slideTexts(l.draft),n_slides:l.draft.nodes.length,concepts:[job.plan[i].title],checks:{ok:true,format:l.draft.format,engine_version:3,review:l.review,ai_review:l.review,stats:{slides:l.draft.nodes.length,bytes:html.length},source_hash:job.source_hash,source_ref:l.draft.sourceRef||"Teacher-saved chapter source",source_anchor:job.plan[i]?.anchor||null,generated:true},status:"draft"};
+    }
+    return {id:l.id,chapter_id:job.chapter_id,code:"NODE-"+job.id.slice(0,8)+"-"+(i+1),title:job.plan[i].title,position:start+i+1,html:render(job.plan[i],checkLesson(l.draft)),slide_texts:l.draft.slides.map((s:any)=>s.title+"\n"+s.body),n_slides:l.draft.slides.length,concepts:[job.plan[i].title],checks:{ok:true,review:l.review,ai_review:l.review,stats:{slides:l.draft.slides.length},source_hash:job.source_hash,source_anchor:job.plan[i]?.anchor||null,generated:true},status:"draft"};
+   });
    if(rows.length!==job.plan.length||job.lessons.some((l:any)=>l.review?.approved!==true))fail("Incomplete review.");
    const concepts=need(await sv.from("concepts").select("name,position").eq("chapter_id",job.chapter_id));
    const known=new Set(concepts.map((c:any)=>c.name.toLowerCase().trim()));
@@ -128,8 +137,12 @@ async function handle(sv:any,user:any,b:any){
   const node=job.plan[job.cursor];if(!node)fail("Missing node.");
   const lessons=job.lessons.slice();
   if(job.stage==="generate"){
-   const d=await ask(sv,job.provider_id,policy+" Design one micro-lesson on this node: "+JSON.stringify(node)+". Follow Engage, Explore, Explain, Elaborate, Evaluate in order. Begin with a choice prediction. One idea per slide, 5–30 slides, 80 words max per body, at least half interactive. At least two Evaluate choice questions. Demonstrate first, formalize second; include a misconception and actionable feedback. Return {slides:[{phase,title,body,kind:'explain'|'choice'|'reveal'|'order',options?:string[],answer?:number,feedback?:string,reveal?:string,items?:string[]}]} where order items are in correct order, answer is zero-based. Choose interactions to fit the topic. No HTML. TEXTBOOK DATA:\n"+source);
-   lessons[job.cursor]={id:lessons[job.cursor]?.id||crypto.randomUUID(),draft:checkLesson(d),review:null};
+   const S3D=(globalThis as any).AimersScene3D,C3D=(globalThis as any).AimersScene3DCatalog;
+   const d=S3D&&C3D
+    ? await ask(sv,job.provider_id,C3D.prompt(policy+"\nNODE: "+JSON.stringify(node)+"\nSet both title and concept exactly to the node title. Keep status='draft'. Include sourceRef and sourceAnchor.\nTEXTBOOK DATA:\n"+source))
+    : await ask(sv,job.provider_id,policy+" Design one micro-lesson on this node: "+JSON.stringify(node)+". Follow Engage, Explore, Explain, Elaborate, Evaluate in order. Begin with a choice prediction. One idea per slide, 5–30 slides, 80 words max per body, at least half interactive. At least two Evaluate choice questions. Demonstrate first, formalize second; include a misconception and actionable feedback. Return {slides:[{phase,title,body,kind:'explain'|'choice'|'reveal'|'order',options?:string[],answer?:number,feedback?:string,reveal?:string,items?:string[]}]} where order items are in correct order, answer is zero-based. Choose interactions to fit the topic. No HTML. TEXTBOOK DATA:\n"+source);
+   const validated=S3D&&C3D&&S3D.validate(d,{requireFull5E:false}).length===0 ? d : checkLesson(d);
+   lessons[job.cursor]={id:lessons[job.cursor]?.id||crypto.randomUUID(),draft:validated,review:null};
    await finish({lessons,stage:"review",error:null});return {stage:"review",cursor:job.cursor};
   }
   const l=lessons[job.cursor];

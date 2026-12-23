@@ -1,0 +1,160 @@
+{
+  "format": "aimers-3d-v2",
+  "version": 2,
+  "engine": "phaser-world3d",
+  "theme": "abstract-motion-v1",
+  "id": "geo-watershed-runoff-draft",
+  "subject": "geography",
+  "chapterTitle": "Water Resources",
+  "title": "Watershed Runoff",
+  "concept": "Vegetation cover, infiltration, and runoff",
+  "accent": "sage",
+  "status": "draft",
+  "sourceRef": "NCERT Class 10, Contemporary India–II, Ch. 3: Water Resources (https://ncert.nic.in/textbook.php?jess1=1-7)",
+  "sourceAnchor": "Adapted summary grounded in CBSE 2026–27 SST-10-G03 scope: trace rainwater across a river basin and compare infiltration vs surface runoff when vegetation changes.",
+  "nodes": [
+    {
+      "id": "narmada-story-walkthrough",
+      "phase": "Engage",
+      "action": "move",
+      "tool": "geography.map_layers",
+      "motionPreset": "map_focus",
+      "title": "Follow rain through the basin",
+      "titleEmphasis": "through the basin",
+      "body": "Trace a raindrop from the highlands to the sea, then zoom into the soil and replay the same rain with trees.",
+      "scene": {
+        "kind": "story_stage",
+        "mapAttribution": "River & coastline: Natural Earth 1:10m (public domain). Dashed basin divide is a schematic classroom outline.",
+        "beats": [
+          {
+            "id": "basin_map",
+            "layer": "map",
+            "mapId": "narmada-watershed",
+            "mapLayers": ["coast", "rivers", "basin", "places", "labels"],
+            "camera": { "mode": "wide" },
+            "badge": "Real river · Schematic basin divide",
+            "caption": "Every drop falling inside the dashed basin divide drains toward the Narmada River between Vindhya and Satpura.",
+            "durationMs": 2600
+          },
+          {
+            "id": "drop_downstream",
+            "layer": "map",
+            "mapId": "narmada-watershed",
+            "mapLayers": ["coast", "rivers", "basin", "route", "places", "labels"],
+            "camera": { "mode": "wide" },
+            "routeProgress": [0, 1],
+            "badge": "Real river · Natural Earth 1:10m",
+            "caption": "Watch rain travel from Amarkantak (1,057 m) past Jabalpur, Narmadapuram, and Sardar Sarovar to Bharuch (15 m).",
+            "durationMs": 3200
+          },
+          {
+            "id": "soil_replay",
+            "layer": "cross_section",
+            "crossSection": {
+              "vegetation": "barren",
+              "rainMm": 75,
+              "soil": "loam",
+              "slope": "moderate",
+              "showPeople": true
+            },
+            "badge": "Simplified model · Illustrative units",
+            "caption": "Under 75 mm/hr rain on bare soil, runoff rushes into the village river. Switch vegetation below to replay the same storm.",
+            "durationMs": 2000
+          }
+        ],
+        "placeNotes": {
+          "amarkantak": {
+            "title": "Amarkantak · 1,057 m elevation",
+            "text": "Highland headwaters in the Maikal Hills where rainwater first feeds streams draining west into the Narmada.",
+            "citation": "Geography source: Adapted summary · NCERT Class 10, Contemporary India–II"
+          },
+          "jabalpur": {
+            "title": "Jabalpur · 411 m elevation",
+            "text": "Mid-upper valley where gathered hill streams flow westward across rocky plateau channels.",
+            "citation": "Geography source: Adapted summary · NCERT Class 10, Contemporary India–II"
+          },
+          "narmadapuram": {
+            "title": "Narmadapuram · 278 m elevation",
+            "text": "Broad central plain where soil cover and riverside vegetation shape how much rain soaks underground.",
+            "citation": "Geography source: Adapted summary · NCERT Class 10, Contemporary India–II"
+          },
+          "sardar_sarovar": {
+            "title": "Sardar Sarovar · 139 m elevation",
+            "text": "Lower gorge where basin flow gathers before entering the coastal plain of Gujarat.",
+            "citation": "Geography source: Adapted summary · NCERT Class 10, Contemporary India–II"
+          },
+          "bharuch": {
+            "title": "Bharuch Estuary · 15 m elevation",
+            "text": "Downstream mouth emptying into the Gulf of Khambhat — peak runoff upstream directly affects river levels here.",
+            "citation": "Geography source: Adapted summary · NCERT Class 10, Contemporary India–II"
+          }
+        }
+      },
+      "controls": [
+        {
+          "id": "veg_story",
+          "kind": "toggle",
+          "param": "vegetation",
+          "label": "Slope cover",
+          "options": [
+            { "label": "Bare", "value": "barren" },
+            { "label": "Sparse", "value": "sparse" },
+            { "label": "Dense", "value": "dense" }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "id": "geo_story_veg",
+          "type": "drag_target",
+          "param": "vegetation_diff",
+          "op": "gte",
+          "value": 5,
+          "tolerance": 1,
+          "prompt": "Switch vegetation on the cross-section to replay the same 75 mm/hr rain and slow downstream runoff.",
+          "feedback": "Roots and leaves help more rain soak into topsoil, lowering the river surge beside the village bank.",
+          "hint": "Advance to moment 3 (soil cross-section) and tap Sparse or Dense below.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "transfer-new-landscape",
+      "phase": "Evaluate",
+      "action": "compare",
+      "tool": "geography.runoff_compare",
+      "motionPreset": "hero_settle",
+      "title": "Apply it to a new landscape",
+      "titleEmphasis": "new landscape",
+      "body": "Landscape A is steep clay and B is gentle sandy soil under the same rain. Which sheds more runoff, and why?",
+      "scene": {
+        "kind": "watershed_stage",
+        "initialRainfall": 75,
+        "compareMode": true,
+        "leftLandscape": { "label": "Steep clay", "vegetation": "sparse", "soil": "clay", "slope": "steep" },
+        "rightLandscape": { "label": "Gentle sandy", "vegetation": "sparse", "soil": "sandy", "slope": "gentle" },
+        "modelNote": "Simplified classroom model: mm/hr numbers compare relative infiltration capacity of clay vs sandy soil and slope steepness, not field measurements.",
+        "camera": { "pos": [0.1, 1.9, 9.6], "target": [0, -0.05, 0], "fov": 40 },
+        "particles": { "count": 18, "spread": 12 }
+      },
+      "controls": [
+        { "id": "rain_sl_eval", "kind": "slider", "param": "rainfall", "label": "Rainfall", "min": 20, "max": 120, "step": 5 }
+      ],
+      "checks": [
+        {
+          "id": "geo_transfer_reason",
+          "type": "reason",
+          "prompt": "Which slope has more runoff here, and why?",
+          "conceptGroups": [
+            ["clay", "steep", "a ", "left", "first"],
+            ["less", "soak", "absorb", "infiltrat", "faster", "sandy", "gentle", "more runoff", "harder"]
+          ],
+          "minGroups": 1,
+          "feedback": "Nice transfer — the steep clay slope (A) produces more runoff because dense clay absorbs less water and steepness rushes flow downhill.",
+          "hint": "Compare soil absorption (clay vs sandy) and slope angle (steep vs gentle).",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

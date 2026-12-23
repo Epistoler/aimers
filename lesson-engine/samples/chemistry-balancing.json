@@ -1,0 +1,117 @@
+{
+  "format": "aimers-3d-v2",
+  "version": 2,
+  "engine": "phaser-world3d",
+  "theme": "abstract-motion-v1",
+  "id": "sci-ch01-balancing-sample",
+  "subject": "science",
+  "chapterTitle": "Chemical Reactions and Equations",
+  "title": "Balancing Equations",
+  "concept": "Balancing chemical equations",
+  "accent": "teal",
+  "status": "sample",
+  "nodes": [
+    {
+      "id": "count-oxygen",
+      "phase": "Engage",
+      "action": "tap",
+      "tool": "science.molecule_group",
+      "motionPreset": "hero_settle",
+      "title": "Tap every oxygen atom",
+      "titleEmphasis": "oxygen atom",
+      "body": "Count the teal oxygen spheres on both sides of the arrow.",
+      "scene": {
+        "kind": "equation_stage",
+        "reactants": ["H2", "O2"],
+        "products": ["H2O"],
+        "initial": [1, 1, 1],
+        "solution": [2, 1, 2],
+        "tapElement": "O",
+        "camera": { "pos": [0, 0.9, 8.8], "target": [0, 0.05, 0], "fov": 40, "revealFrom": [0, 1.9, 11.4] },
+        "particles": { "count": 38, "spread": 14 }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "chem_tap_o",
+          "type": "tap_all",
+          "element": "O",
+          "prompt": "Tap all three oxygen atoms.",
+          "feedback": "Two oxygen atoms on the left, one on the right — add a whole H₂O next.",
+          "hint": "Tap both teal spheres in O₂ and the single teal sphere in H₂O.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "balance-molecules",
+      "phase": "Explore",
+      "action": "move",
+      "tool": "science.molecule_group",
+      "motionPreset": "hero_settle",
+      "title": "Balance with whole molecules",
+      "titleEmphasis": "whole molecules",
+      "body": "Add or remove molecules with + and −. Tap a subscript to see why it stays locked.",
+      "scene": {
+        "kind": "equation_stage",
+        "reactants": ["H2", "O2"],
+        "products": ["H2O"],
+        "initial": [1, 1, 1],
+        "solution": [2, 1, 2],
+        "maxCoefficient": 6,
+        "showSubscriptTrap": true,
+        "camera": { "pos": [0, 0.9, 8.8], "target": [0, 0.05, 0], "fov": 40 },
+        "particles": { "count": 36, "spread": 14 }
+      },
+      "controls": [
+        { "id": "eq_coeffs", "kind": "equation_coeffs", "label": "Adjust whole molecules" }
+      ],
+      "checks": [
+        {
+          "id": "chem_balance_h2o",
+          "type": "equation_balance",
+          "prompt": "Balance H₂ + O₂ → H₂O in simplest whole numbers.",
+          "requireSimplest": true,
+          "feedback": "Balanced: 2 H₂ + O₂ → 2 H₂O. Every atom is conserved on both sides.",
+          "nonMinimalFeedback": "Balanced — divide every coefficient to get the smallest whole numbers.",
+          "hint": "Add one H₂O to match oxygen, then add one H₂ to match hydrogen.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "explain-subscript",
+      "phase": "Evaluate",
+      "action": "reveal",
+      "tool": "science.molecule_group",
+      "motionPreset": "hero_settle",
+      "title": "Why leave subscripts locked?",
+      "titleEmphasis": "subscripts locked",
+      "body": "In your own words, why did we add a whole H₂O instead of changing a subscript?",
+      "scene": {
+        "kind": "equation_stage",
+        "reactants": ["H2", "O2"],
+        "products": ["H2O"],
+        "initial": [2, 1, 2],
+        "solution": [2, 1, 2],
+        "camera": { "pos": [0, 1.0, 9.0], "target": [0, 0.05, 0], "fov": 40 },
+        "particles": { "count": 30, "spread": 13 }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "chem_reason_sub",
+          "type": "reason",
+          "prompt": "Why did we add a whole H₂O instead of changing a subscript?",
+          "conceptGroups": [
+            ["substance", "compound", "chemical", "different", "new", "peroxide", "identity", "formula", "water", "change what it is", "turns into", "molecule"]
+          ],
+          "minGroups": 1,
+          "feedback": "Right — changing a subscript builds a different substance (like peroxide), while a coefficient only counts whole molecules.",
+          "hint": "Remember what happened when H₂O became H₂O₂ — did it stay water?",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

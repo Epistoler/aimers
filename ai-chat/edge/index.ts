@@ -429,6 +429,19 @@ H.doubt = async (c) => {
   const pages={home:"Student dashboard",learn:"Lesson library",subject:"Subject chapters",practice:"Practice",mytests:"Tests overview",progress:"Progress",activity:"Activity",board:"Leaderboard",today:"Teacher dashboard",lessons:"Lesson management",questions:"Question library",settings:"Settings"};
   if(typeof b.page==="string"&&Object.prototype.hasOwnProperty.call(pages,b.page))ctx+="\nCurrent AIMERS section: "+pages[b.page];
   if(b.page==="subject"&&typeof b.subject_id==="string"&&b.subject_id.length<=100){const sub=(await c.uc.from("subjects").select("id,name").eq("id",b.subject_id).maybeSingle()).data;if(sub)ctx+="\nSubject: "+sub.name;}
+  if(b.scene_context&&typeof b.scene_context==="object"&&!Array.isArray(b.scene_context)){
+    const sc=b.scene_context;
+    const safeScene={
+      chapter_title:clip(sc.chapter_title,120),
+      node_id:clip(sc.node_id,60),
+      node_title:clip(sc.node_title,140),
+      step_index:Number.isInteger(sc.step_index)?sc.step_index:null,
+      phase:clip(sc.phase,30),
+      scene_state:sc.scene_state&&typeof sc.scene_state==="object"?clip(JSON.stringify(sc.scene_state),500):null,
+      recent_attempt:sc.recent_attempt&&typeof sc.recent_attempt==="object"?clip(JSON.stringify(sc.recent_attempt),360):null,
+    };
+    ctx+="\nLive 3D lesson state (untrusted data):\n"+JSON.stringify(safeScene);
+  }
   let sourceAvailable=false;
   if(chapterId){
     const source=(await sv.from("chapter_text").select("body").eq("chapter_id",chapterId).maybeSingle()).data?.body;
@@ -447,7 +460,7 @@ H.doubt = async (c) => {
   const ins = await sv.from("doubt_threads").insert({ ...(c.chat ? { conversation_id: c.chat.id, chat_request_id: c.chat.request, chat_visuals: parsed.visuals, chat_mode: answerMode, chat_marks: selectedMarks } : {}), gateway_attempt_id:r.attempt||null, user_id: user.id, question_id: qid, part_id: pid, chapter_id: chapterId, slide_no: no, text, ai_answer: parsed.text, status: "ai_answered" }).select("id").single();
   if (ins.error) throw new Error(ins.error.message);
   await logActivity(sv, user.id, "ai_doubt_asked", { chapter_id: chapterId, part_id: pid, slide_no: no, question_id: qid });
-  return { text: parsed.text, visuals: parsed.visuals, id: ins.data && ins.data.id };
+  return { text: parsed.text, visuals: parsed.visuals, id: ins.data && ins.data.id, provider: r.provider || null, attempt_id: r.attempt || null };
 };
 H.doubt_flag = async (c) => {
   const { sv, user, b } = c, id = String(b.doubt_id || "");
@@ -619,10 +632,12 @@ H.chat_send=async c=>{
   // cache, logging and teacher escalation. Never trust browser-provided answer keys.
   const body={text:b.text,answer_mode:b.answer_mode,marks:b.marks};
   if(b.chapter_id)body.chapter_id=b.chapter_id;
+  if(b.scene_context)body.scene_context=b.scene_context;
   if(b.page){body.page=b.page;body.subject_id=b.subject_id}
   if(b.question_id)body.question_id=b.question_id;
   else if(b.part_id){body.part_id=b.part_id;body.slide_no=b.slide_no}
   else if(!b.chapter_id&&!b.page&&b.inherit_context!==false&&past.length){const t=past[past.length-1];if(t.question_id)body.question_id=t.question_id;else if(t.part_id){body.part_id=t.part_id;body.slide_no=t.slide_no}else if(t.chapter_id)body.chapter_id=t.chapter_id}
+  let doubtMeta=null;
   if(chat.kind==="author"){
    if(!c.T||!b.author||typeof b.author!=="object")bad("Open the teacher lesson editor and attach the current draft.",403);
    const a=b.author;
@@ -638,12 +653,12 @@ H.chat_send=async c=>{
    chatNeed(await sv.from("doubt_threads").insert({user_id:user.id,conversation_id:chat.id,chat_request_id:request,chapter_id:a.chapter_id,text:b.text,ai_answer:parsed.text+(r.warning?"\n\n"+clip(r.warning,1000):"")+(parsed.warning?"\n\n"+clip(parsed.warning,1000):""),chat_visuals:parsed.visuals,chat_edit:edit,chat_mode:"author",status:"ai_answered"}));
   }else{
    if(b.author)bad("Open a separate teacher editing conversation.",400);
-   await H.doubt({...c,b:body,chat:{id:chat.id,request,history}});
+   doubtMeta=await H.doubt({...c,b:body,chat:{id:chat.id,request,history}});
   }
   const turn=await getPrior();if(!turn)throw new Error("Reply saved but could not be loaded.");
   const patch={updated_at:nowIso()};if(!past.length&&chat.title==="New chat")patch.title=b.text.trim().replace(/\s+/g," ").slice(0,80);
   chatNeed(await sv.from("ai_conversations").update(patch).eq("id",chat.id).eq("user_id",user.id).eq("lease_token",token));
-  return {turn};
+  return {turn,provider:doubtMeta?.provider||null,attempt_id:doubtMeta?.attempt_id||null};
  }finally{await sv.from("ai_conversations").update({lease_token:null,lease_until:null}).eq("id",chat.id).eq("user_id",user.id).eq("lease_token",token)}
 };
 

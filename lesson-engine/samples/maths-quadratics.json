@@ -1,0 +1,122 @@
+{
+  "format": "aimers-3d-v2",
+  "version": 2,
+  "engine": "phaser-world3d",
+  "theme": "abstract-motion-v1",
+  "id": "math-ch04-quadratics-sample",
+  "subject": "mathematics",
+  "chapterTitle": "Quadratic Equations",
+  "title": "Quadratic Roots",
+  "concept": "Quadratic roots and contact point",
+  "accent": "amber",
+  "status": "sample",
+  "nodes": [
+    {
+      "id": "drag-parabola-up",
+      "phase": "Engage",
+      "action": "move",
+      "tool": "maths.function_plot",
+      "motionPreset": "hero_settle",
+      "title": "Drag the curve upward",
+      "titleEmphasis": "upward",
+      "body": "Watch the two x-intercepts approach. Stop where the curve just touches the axis.",
+      "scene": {
+        "kind": "function_stage",
+        "expression": { "kind": "quadratic", "a": 1, "b": 0, "c": -4 },
+        "xRange": [-4, 4],
+        "yRange": [-5.5, 5.5],
+        "stageDepth": 0.72,
+        "showRoots": true,
+        "showVertex": true,
+        "draggable": true,
+        "camera": { "pos": [0.35, 2.25, 9.2], "target": [0, 0.05, 0], "fov": 40, "revealFrom": [1.8, 3.4, 12.2] },
+        "particles": { "count": 34, "spread": 14 }
+      },
+      "controls": [
+        { "id": "drag_c", "kind": "slider", "param": "c", "label": "Move parabola", "min": -5, "max": 3.5, "step": 0.25 }
+      ],
+      "checks": [
+        {
+          "id": "math_touch_axis",
+          "type": "drag_target",
+          "param": "c",
+          "op": "eq",
+          "value": 0,
+          "tolerance": 0.22,
+          "prompt": "Move the curve until it just touches the x-axis.",
+          "feedback": "Right there at c = 0 — the two roots just met at one point on the axis.",
+          "hint": "Slide slightly down if it floated above, or up if two dots remain.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tap-contact-point",
+      "phase": "Explore",
+      "action": "tap",
+      "title": "Tap where the roots meet",
+      "titleEmphasis": "roots meet",
+      "body": "Touch the exact contact point where the curve meets the horizontal axis.",
+      "scene": {
+        "kind": "function_stage",
+        "expression": { "kind": "quadratic", "a": 1, "b": 0, "c": 0 },
+        "xRange": [-4, 4],
+        "yRange": [-5.5, 5.5],
+        "stageDepth": 0.72,
+        "showRoots": true,
+        "showVertex": true,
+        "draggable": false,
+        "camera": { "pos": [0.25, 2.1, 8.8], "target": [0, 0.05, 0], "fov": 40 },
+        "particles": { "count": 28, "spread": 13 }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "math_tap_zero",
+          "type": "tap_target",
+          "point": [0, 0],
+          "radius": 0.9,
+          "prompt": "Tap the point (0, 0).",
+          "feedback": "At (0, 0), both roots merge into one repeated root — the curve touches the axis once (D = 0).",
+          "hint": "Look right at the glowing circle where the parabola kisses the horizontal x-axis.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "explain-no-real-roots",
+      "phase": "Evaluate",
+      "action": "reveal",
+      "title": "Why are there no real roots here?",
+      "titleEmphasis": "no real roots",
+      "body": "With y = x² + 2 lifted above the axis, explain briefly why no real x solves x² + 2 = 0.",
+      "scene": {
+        "kind": "function_stage",
+        "expression": { "kind": "quadratic", "a": 1, "b": 0, "c": 2 },
+        "xRange": [-4, 4],
+        "yRange": [-4.5, 6.5],
+        "stageDepth": 0.72,
+        "showRoots": true,
+        "showVertex": true,
+        "draggable": false,
+        "camera": { "pos": [0.25, 2.25, 9.0], "target": [0, 0.05, 0], "fov": 40 },
+        "particles": { "count": 24, "spread": 13 }
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "math_reason_none",
+          "type": "reason",
+          "prompt": "Why are there no real roots when y = x² + 2?",
+          "conceptGroups": [
+            ["above", "never", "touch", "cross", "intersect", "meet", "no x", "negative", "discriminant", "d < 0", "d=", "below", "float", "miss", "positive"]
+          ],
+          "minGroups": 1,
+          "feedback": "Exactly — the curve sits above the x-axis and never touches y = 0 (D = −8 < 0).",
+          "hint": "Look at whether the glowing amber curve ever crosses the horizontal x-axis.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

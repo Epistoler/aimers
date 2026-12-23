@@ -5,6 +5,7 @@ import { setReader, seekReader } from "./reader.js";
 import { tutorMarkup, mountTutor } from "./tutor.js";
 import { soundControls, studyCue } from "./study-audio.js";
 import { icon } from "./icons.js";
+import { is3DLessonHtml, loadPlayer3D, REVIEW_SAMPLES, fetchReviewSample } from "./scene3d-loader.js";
 const requestedSlide = () => Math.max(0, Math.floor(Number(query().get("slide")) || 0));
 
 export function register() {
@@ -27,6 +28,47 @@ export function registerReadOnlyPreview() {
     if (!part) throw Error("Only published lessons are available in preview.");
     openReader(part, match[1], null, true);
   });
+  route(/^\/preview\/samples$/, () => showReviewSamples());
+  route(/^\/preview\/samples\/([\w-]+)$/, (m) => openReviewSample(m[1]));
+}
+
+async function showReviewSamples() {
+  stop();
+  view(`<section class="study-focus lesson-shelf aimers-study-library" aria-label="3D lesson review samples">
+    <a class="study-back" href="#/preview" aria-label="Back to student preview">${icon("arrow-left")}</a>
+    <p class="study-eyebrow">Teacher preview · Unpublished samples</p>
+    <h1>3D lesson samples</h1>
+    <p class="mut">These drafts run inside the exact shared 3D player students receive after approval. They remain unpublished until you schedule and approve them in Teacher AIMERS.</p>
+    <div class="study-options study-shelf">${REVIEW_SAMPLES.map((s) =>
+      `<a class="aimers-library-row" href="#/preview/samples/${encodeURIComponent(s.slug)}"><span class="aimers-library-icon">${icon(subjectIcon(s.subject))}</span><span><strong>${esc(s.title)}</strong><small>${esc(s.subject)} · Unpublished ${s.kind === "draft" ? "generated draft" : "sample"}</small></span>${icon("arrow-right")}</a>`
+    ).join("")}</div>
+  </section>`);
+}
+
+async function openReviewSample(slug) {
+  stop();
+  view('<p class="mut">Loading 3D review sample…</p>');
+  const routeAtOpen = location.hash;
+  const [{ mountLesson3D }, doc] = await Promise.all([loadPlayer3D(), fetchReviewSample(slug)]);
+  if (location.hash !== routeAtOpen) return;
+  const sourceInfo = doc.sourceRef ? `<details class="study-details" style="margin:6px 12px"><summary>Source · ${esc(doc.sourceRef)}</summary>${doc.sourceAnchor ? `<p class="small">${esc(doc.sourceAnchor)}</p>` : ""}</details>` : "";
+  const host = view(`${sourceInfo}<div class="p3-host"></div>`).lastElementChild;
+  const shell = host.closest(".study-shell");
+  shell?.classList.add("reading");
+  const player = mountLesson3D(host, doc, {
+    preview: true,
+    previewBadge: "Review sample · Unpublished",
+    backLabel: "Back to samples",
+    cloudClient: null,
+    onBack: () => { location.hash = "#/preview/samples"; },
+  });
+  const onLeave = () => { if (location.hash !== routeAtOpen) stop(); };
+  addEventListener("hashchange", onLeave);
+  stopListening = () => {
+    removeEventListener("hashchange", onLeave);
+    player.dispose();
+    shell?.classList.remove("reading");
+  };
 }
 let stopListening = null; const stop = () => { if (stopListening) { stopListening(); stopListening = null; } };
 const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
@@ -151,6 +193,10 @@ async function player(chId, partId) {
 }
 
 function openReader(part, chapterId, previous, preview = false) {
+  if (is3DLessonHtml(part.html)) {
+    open3DReader(part, chapterId, previous, preview);
+    return;
+  }
   const prefix = preview ? "/preview" : "";
   const destination = requestedSlide() || previous?.last_slide || 1;
   let index = 1, total = 1, topic = "", excerpt = "", reported = false, started = false;
@@ -266,4 +312,67 @@ function openReader(part, chapterId, previous, preview = false) {
     save();
   };
   setReader(frame, part.html);
+}
+
+async function open3DReader(part, chapterId, previous, preview = false) {
+  const prefix = preview ? "/preview" : "";
+  const routeAtOpen = location.hash;
+  const startIndex = Math.max(0, (requestedSlide() || previous?.last_slide || 1) - 1);
+  let seconds = previous?.seconds || 0, lastTime = Date.now(), lastSlide = startIndex + 1, done = Boolean(previous?.done);
+  view('<p class="mut">Loading 3D lesson…</p>');
+  const { core, mountLesson3D } = await loadPlayer3D();
+  if (location.hash !== routeAtOpen) return;
+  const doc = core.extractEnvelope(part.html);
+  if (!doc) throw new Error("This 3D lesson payload could not be read.");
+  const sourceInfo = doc.sourceRef ? `<details class="study-details" style="margin:6px 12px"><summary>Source · ${esc(doc.sourceRef)}</summary>${doc.sourceAnchor ? `<p class="small">${esc(doc.sourceAnchor)}</p>` : ""}</details>` : "";
+  const host = view(`${sourceInfo}<div class="p3-host"></div>`).lastElementChild;
+  const shell = host.closest(".study-shell");
+  shell?.classList.add("reading");
+
+  async function saveProgress(slideNo, finished = false) {
+    if (preview) return;
+    const now = Date.now();
+    seconds += Math.round((now - lastTime) / 1000);
+    lastTime = now;
+    lastSlide = slideNo;
+    if (finished) done = true;
+    try {
+      need(await S.sb.from("part_progress").upsert({
+        user_id: S.user.id, part_id: part.id, last_slide: lastSlide, done, seconds, updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id,part_id" }));
+    } catch { /* silent background save matching legacy reader */ }
+  }
+
+  const player = mountLesson3D(host, doc, {
+    preview,
+    previewBadge: "Preview",
+    chapterId,
+    partId: part.id,
+    startIndex,
+    cloudClient: preview ? null : { sb: S.sb, api },
+    backLabel: "Back to chapter",
+    onBack: () => { location.hash = `#${prefix}/learn/${encodeURIComponent(chapterId)}`; },
+    onProgress: ({ slideNo, done: isDone }) => { saveProgress(slideNo, isDone); },
+    onAnswer: ({ concept, slideNo, correct }) => {
+      studyCue(correct ? "clear" : "retry");
+      api("lesson_answer", { part_id: part.id, slide_no: slideNo, concept: String(concept || doc.concept).slice(0, 160), correct: correct === true }).catch(() => {});
+    },
+    onComplete: ({ total }) => {
+      studyCue("finish");
+      saveProgress(total, true);
+      toast("Lesson complete");
+    },
+  });
+
+  const onLeave = () => { if (location.hash !== routeAtOpen) stop(); };
+  const onPageHide = () => saveProgress(lastSlide, done);
+  addEventListener("hashchange", onLeave);
+  addEventListener("pagehide", onPageHide);
+  stopListening = () => {
+    removeEventListener("hashchange", onLeave);
+    removeEventListener("pagehide", onPageHide);
+    player.dispose();
+    shell?.classList.remove("reading");
+    saveProgress(lastSlide, done);
+  };
 }

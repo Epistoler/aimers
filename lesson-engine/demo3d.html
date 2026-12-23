@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>AIMERS 3D Lesson Review · Unpublished Samples</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2307090d' stroke='%236fd0c0' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
+  <link rel="stylesheet" href="../study/css/player3d.css">
+  <style>
+    html, body { margin: 0; background: #07090d; color: #f3ead8; font-family: Lexend, system-ui, -apple-system, sans-serif; min-height: 100%; }
+    .hub { max-width: 680px; margin: 0 auto; padding: 36px 18px 48px; }
+    .hub .kick { font: 500 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; color: #6fd0c0; margin: 0 0 10px; }
+    .hub h1 { font: 400 clamp(2rem, 6vw, 3.2rem)/1.08 Georgia, serif; margin: 0 0 12px; letter-spacing: -.02em; }
+    .hub p { color: #b9b1a1; line-height: 1.55; margin: 0 0 24px; }
+    .cards { display: grid; gap: 12px; }
+    .card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(243,234,216,.18); background: rgba(255,255,255,.03); color: inherit; text-decoration: none; min-height: 68px; cursor: pointer; text-align: left; }
+    .card:hover { border-color: #f2b35e; }
+    .card strong { display: block; font-size: 16px; color: #f3ead8; }
+    .card small { display: block; color: #b9b1a1; margin-top: 3px; font-size: 13px; }
+    .pill { font: 500 10px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #07090d; padding: 5px 9px; border-radius: 99px; white-space: nowrap; }
+    .pill.teal { background: #6fd0c0; }
+    .pill.amber { background: #f2b35e; }
+    .pill.sky { background: #7ec4f2; }
+    .pill.sage { background: #8fd49b; }
+    .opts { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #b9b1a1; }
+    .opts label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="mount"></div>
+  <script src="./scene3d.js"></script>
+  <script src="./scene3d-catalog.js"></script>
+  <script type="module">
+    import { mountLesson3D } from "../study/js/player3d.js";
+
+    const mount = document.getElementById("mount");
+    const params = new URLSearchParams(location.search);
+    const forceFallback = params.get("fallback") === "1";
+    const engineParam = params.get("engine") === "lite" ? "webgl-lite" : (params.get("engine") === "phaser" ? "phaser-world3d" : undefined);
+    const lowPowerParam = params.get("lowpower") === "1" ? true : (params.get("lowpower") === "0" ? false : undefined);
+    const reducedParam = params.get("reduced") === "1" ? true : (params.get("reduced") === "0" ? false : undefined);
+
+    const SAMPLES = {
+      chemistry: { file: "./samples/chemistry-balancing.json", subject: "Science", title: "Balancing Equations", accent: "teal", desc: "H₂ + O₂ → H₂O · tap oxygen atoms, add whole molecules, compare H₂O vs H₂O₂ side by side." },
+      maths: { file: "./samples/maths-quadratics.json", subject: "Mathematics", title: "Quadratic Roots", accent: "amber", desc: "y = x² + c · drag the parabola upward, tap where roots meet, explain without a card form." },
+      history: { file: "./drafts/history-salt-march.json", subject: "History", title: "The Salt March (1930)", accent: "sky", desc: "Draft · Illustrated salt story, real Gujarat map, 2D marchers, Dandi act, tappable stops, and timeline recap." },
+      geography: { file: "./drafts/geography-watershed-runoff.json", subject: "Geography", title: "Watershed Runoff", accent: "sage", desc: "Draft · Real Narmada Basin map, raindrop trace, soil cross-section replay, and transfer check." },
+    };
+
+    let activePlayer = null;
+    window.__aimersPlayer = null;
+
+    async function openSample(key) {
+      const meta = SAMPLES[key];
+      if (!meta) return renderHub();
+      if (activePlayer) { activePlayer.dispose(); activePlayer = null; }
+      const resp = await fetch(meta.file, { cache: "no-store" });
+      const doc = await resp.json();
+      activePlayer = mountLesson3D(mount, doc, {
+        preview: true,
+        previewBadge: "Review sample · Unpublished",
+        backLabel: "All samples",
+        forceFallback,
+        engine: engineParam,
+        lowPower: lowPowerParam,
+        reducedMotion: reducedParam,
+        cloudClient: null,
+        onBack: () => {
+          history.replaceState(null, "", location.pathname + location.search);
+          renderHub();
+        },
+      });
+      window.__aimersPlayer = activePlayer;
+      window.__aimersSampleSize = new TextEncoder().encode(JSON.stringify(doc)).length;
+    }
+
+    function renderHub() {
+      if (activePlayer) { activePlayer.dispose(); activePlayer = null; window.__aimersPlayer = null; }
+      mount.innerHTML = `<main class="hub">
+        <p class="kick">Teacher AIMERS · Review Harness · Unpublished</p>
+        <h1>3D Lesson Samples</h1>
+        <p>Both subjects run inside the exact same reusable AIMERS 3D player with shared rendering code, deterministic scoring, Ask AIMERS bottom-sheet/overlay tutor, reduced-motion/low-power view, and automatic 2D WebGL fallback.</p>
+        <div class="cards">
+          ${Object.entries(SAMPLES).map(([k, s]) => `<a class="card" href="#${k}"><span><strong>${s.title}</strong><small>${s.subject} · ${s.desc}</small></span><span class="pill ${s.accent}">${s.subject}</span></a>`).join("")}
+        </div>
+        <div class="opts">
+          <label><input type="checkbox" id="opt-fb" ${forceFallback ? "checked" : ""}> Force 2D WebGL fallback</label>
+          <label><input type="checkbox" id="opt-lp" ${lowPowerParam === true ? "checked" : ""}> Start in low-power view</label>
+        </div>
+      </main>`;
+      const syncOpts = () => {
+        const q = new URLSearchParams();
+        if (document.getElementById("opt-fb").checked) q.set("fallback", "1");
+        if (document.getElementById("opt-lp").checked) q.set("lowpower", "1");
+        history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q.toString() : "") + location.hash);
+        location.reload();
+      };
+      document.getElementById("opt-fb").onchange = syncOpts;
+      document.getElementById("opt-lp").onchange = syncOpts;
+    }
+
+    function route() {
+      const key = location.hash.replace(/^#/, "");
+      if (SAMPLES[key]) openSample(key);
+      else renderHub();
+    }
+    addEventListener("hashchange", route);
+    route();
+  </script>
+</body>
+</html>

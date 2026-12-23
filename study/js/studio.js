@@ -2,6 +2,7 @@ import { $, S, api, confirmBox, esc, need, route } from "./core.js";
 import { icon } from "./icons.js";
 import { setReader } from "./reader.js";
 import { view } from "./shell.js";
+import { is3DLessonHtml, loadPlayer3D } from "./scene3d-loader.js";
 
 const classic = new URL("../../classic.html", import.meta.url);
 const advanced = path => esc(classic.href + "#" + path);
@@ -10,6 +11,7 @@ const fmt = value => new Date(value).toLocaleString("en-IN", {timeZone: "Asia/Ko
 export function studioLinks() {
   return `<nav class="studio-links" aria-label="Teacher workspace">
     <a href="#/command/ask">AIMERS chat</a><a href="#/studio">Curriculum</a>
+    <a href="#/preview/samples">3D review samples</a>
     <a href="#/studio/activity">Provider activity</a><a href="#/command/production">Job queue</a>
   </nav>`;
 }
@@ -81,10 +83,43 @@ async function review(chapterId, partId) {
     (!part.checks.generated || part.checks.ai_review?.approved === true);
   root.querySelector("[role=status]").textContent = part.status === "published" ? "Published in the student library." :
     allowed ? "This is the saved draft students will receive if you approve it." : "This draft needs passing checks before publication.";
-  root.insertAdjacentHTML("beforeend", `<iframe class="studio-preview" title="${esc(part.title)}"></iframe>
+  const sourceRef = part.checks?.source_ref || "";
+  const sourceAnchor = part.checks?.source_anchor || "";
+  const sourceBlock = (sourceRef || sourceAnchor)
+    ? `<details class="study-details" style="margin:8px 0"><summary>Approved textbook source${sourceRef ? " · " + esc(sourceRef) : ""}</summary>${sourceAnchor ? `<p class="small">${esc(sourceAnchor)}</p>` : ""}</details>`
+    : "";
+  root.insertAdjacentHTML("beforeend", `${sourceBlock}<div data-review-stage></div>
     <div class="flow-strip"><a class="flow-action" href="#/studio/chapter/${encodeURIComponent(chapterId)}">${icon("arrow-left")} Chapter</a>
     ${allowed ? '<button class="flow-action" type="button">Approve and publish this lesson</button>' : ""}</div>`);
-  setReader(root.querySelector("iframe"), part.html);
+  const stageSlot = root.querySelector("[data-review-stage]");
+  if (is3DLessonHtml(part.html)) {
+    const { core, mountLesson3D } = await loadPlayer3D();
+    if (!root.isConnected) return;
+    const doc = core.extractEnvelope(part.html);
+    if (!doc) throw Error("Saved 3D lesson payload could not be decoded.");
+    const instance = mountLesson3D(stageSlot, doc, {
+      preview: true,
+      embedded: true,
+      previewBadge: "Exact draft preview",
+      chapterId,
+      partId: part.id,
+      cloudClient: null,
+      onBack: () => { location.hash = `#/studio/chapter/${encodeURIComponent(chapterId)}`; },
+    });
+    const cleanup = () => {
+      if (!stageSlot.isConnected) {
+        instance.dispose();
+        removeEventListener("hashchange", cleanup);
+      }
+    };
+    addEventListener("hashchange", cleanup);
+  } else {
+    const frame = document.createElement("iframe");
+    frame.className = "studio-preview";
+    frame.title = part.title;
+    stageSlot.append(frame);
+    setReader(frame, part.html);
+  }
   const button = root.querySelector("button");
   if (!button) return;
   button.onclick = async () => {
