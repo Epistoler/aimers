@@ -78,64 +78,98 @@ export function renderProductionConsoleHtml(focus = "ask") {
 
     <div>
       ${focus === "ask" ? `
-        <div class="teacher-chat-room">
-          <details class="teacher-chat-history" id="aiChatHistory">
-            <summary>Conversations</summary>
-            <button id="btnNewAiChat" type="button">${icon("pencil-line")} New chat</button>
-            <p id="aiChatHistoryStatus" class="small" role="status"></p>
-            <ul id="aiChatThreads" aria-label="Saved conversations"></ul>
-          </details>
-          <div class="teacher-chat-main">
-            <header class="teacher-chat-heading">
-              <h1>${title}</h1>
-              <div class="agent-heading-actions">
-                <a class="agent-conn-link" href="#/connections">Relay &amp; providers</a>
-                <span class="agent-mode-badge" id="aiAgentModeBadge">Auto · Direct Agent</span>
+        <div class="cw-shell" id="aiWorkspace" data-empty="true" data-sidebar="open">
+          <div class="cw-backdrop" id="aiSidebarBackdrop" hidden></div>
+          <aside class="cw-sidebar" id="aiSidebar" aria-label="Conversations">
+            <div class="cw-sidebar-head">
+              <a class="cw-wordmark" href="#/command" aria-label="AIMERS home">A<span>.</span></a>
+              <button type="button" class="cw-icon-btn" id="btnToggleSidebar" aria-label="Collapse sidebar" title="Collapse sidebar">${icon("panel-left")}</button>
+            </div>
+            <button type="button" class="cw-new-chat" id="btnNewAiChat">${icon("plus")}<span>New chat</span></button>
+            <p id="aiChatHistoryStatus" class="cw-history-status" role="status"></p>
+            <nav class="cw-thread-scroll" aria-label="Saved conversations">
+              <div id="aiChatThreads"></div>
+            </nav>
+            <footer class="cw-sidebar-foot">
+              <a class="cw-foot-link" href="#/command/production"><span>Queue</span><span class="cw-foot-count" id="aiNavQueueBadge"></span></a>
+              <a class="cw-foot-link" href="#/command/review"><span>Drafts</span><span class="cw-foot-count" id="aiNavDraftsBadge"></span></a>
+              <a class="cw-foot-link" href="#/connections" id="aiNavRelay"><span class="cw-relay-dot" id="aiNavRelayDot"></span><span id="aiNavRelayText">Relay</span></a>
+            </footer>
+          </aside>
+
+          <div class="cw-main">
+            <header class="cw-topbar">
+              <div class="cw-topbar-left">
+                <button type="button" class="cw-icon-btn cw-open-sidebar" id="btnOpenSidebar" aria-label="Open sidebar" title="Open sidebar">${icon("menu")}</button>
+                <button type="button" class="cw-icon-btn cw-expand-sidebar" id="btnExpandSidebar" aria-label="Show sidebar" title="Show sidebar">${icon("panel-left")}</button>
+                <span class="cw-thread-title" id="aiThreadTitle"></span>
+              </div>
+              <div class="cw-topbar-right">
+                <button type="button" class="cw-icon-btn" id="btnChatWorkspace" aria-label="Workspace menu" title="Workspace">${icon("command")}</button>
               </div>
             </header>
-            ${activity}
-            <div class="teacher-chat-transcript" id="aiChatTranscript">
-              <div class="study-chat-start" id="aiChatStart">
-                ${icon("sparkles")}
-                <h2>What should we build or check?</h2>
-                <p class="agent-start-sub">Ask directly like Claude, Codex, or Antigravity — reads live chapters, writes questions, or drafts unpublished 3D lessons immediately. Pick <strong>Auto</strong> or any exact model below.</p>
-                <div class="agent-start-chips">
-                  <button type="button" id="btnAiChatExample">Check how much content is ready ${icon("arrow-right")}</button>
-                  <button type="button" data-quick-prompt="Draft a 3D lesson right now for Balancing Equations">Draft a 3D lesson now</button>
-                  <button type="button" data-quick-prompt="Write 5 Class 10 NCERT MCQs on Quadratic Equations with answers">Write 5 MCQs now</button>
+
+            <div class="cw-transcript" id="aiChatTranscript">
+              <div class="cw-thread">
+                <div class="cw-empty" id="aiChatStart">
+                  <h1 class="cw-greeting">What should we work on?</h1>
                 </div>
+                <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation" hidden></div>
+                <div class="agent-live" id="aiAgentLive" hidden>
+                  <span class="agent-live-dot"></span>
+                  <span id="aiChatStatus" role="status"></span>
+                  <span class="agent-live-time" id="aiLiveElapsed"></span>
+                  <button type="button" class="agent-stop-btn" id="btnAiStop">Stop</button>
+                </div>
+                <div id="aiPlanProposalCard" class="okb small" hidden></div>
+                <div id="aiJobProposal" hidden></div>
               </div>
-              <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
-              <div class="agent-live" id="aiAgentLive" hidden>
-                <span class="agent-live-dot"></span>
-                <span id="aiChatStatus" role="status"></span>
-                <span class="agent-live-time" id="aiLiveElapsed"></span>
-                <button type="button" class="agent-stop-btn" id="btnAiStop">Stop</button>
-              </div>
-              <div id="aiPlanProposalCard" class="okb small" hidden></div>
-              <div id="aiJobProposal" hidden></div>
             </div>
-            <div class="agent-composer-wrap">
-              <div class="agent-chips" aria-label="Task shortcuts">
-                <button type="button" data-quick-prompt="Draft a 3D lesson right now for ">Draft 3D lesson</button>
-                <button type="button" data-quick-prompt="Inspect chapter source for ">Read chapter</button>
-                <button type="button" data-quick-prompt="Write 5 exam-style questions on ">Write questions</button>
-                <button type="button" data-quick-prompt="How is the production queue doing?">Check queue</button>
-                <button type="button" data-quick-prompt="Schedule Math Ch 1 for tomorrow at 8:00 pm IST">Schedule later</button>
-              </div>
-              <form class="teacher-chat-composer" id="aiChatForm">
-                <textarea id="aiChatInput" rows="1" maxlength="2000" placeholder="Ask AIMERS to explain, inspect, write, or draft right now…" aria-label="Message AIMERS" required></textarea>
-                <div class="agent-composer-bar">
-                  <label class="teacher-chat-provider">
-                    <span class="study-sr">Model selection</span>
-                    <select id="aiChatProvider" aria-label="Model selection">
-                      <option value="auto">Auto · Smart Select (Recommended)</option>
-                      <option value="cloud">Cloud · Auto</option>
-                    </select>
-                  </label>
-                  <button class="scene-icon" id="btnAiSend" type="submit" aria-label="Send" title="Send">${icon("arrow-up")}</button>
+
+            <div class="cw-composer-dock">
+              <div class="cw-composer-inner">
+                <form class="cw-composer" id="aiChatForm">
+                  <textarea id="aiChatInput" rows="1" maxlength="2000" placeholder="Ask AIMERS anything…" aria-label="Message AIMERS" required></textarea>
+                  <div class="cw-composer-bar">
+                    <div class="cw-plus-wrap">
+                      <button type="button" class="cw-icon-btn cw-plus-btn" id="btnAiPlusMenu" aria-label="Quick actions" aria-haspopup="menu" aria-expanded="false">${icon("plus")}</button>
+                      <div class="cw-popover cw-plus-menu" id="aiPlusMenu" role="menu" hidden>
+                        <button type="button" role="menuitem" data-quick-prompt="Draft a 3D lesson right now for ">Draft 3D lesson</button>
+                        <button type="button" role="menuitem" data-quick-prompt="Read chapter source for ">Read chapter source</button>
+                        <button type="button" role="menuitem" data-quick-prompt="Write 5 Class 10 NCERT MCQs on ">Write 5 MCQs</button>
+                        <button type="button" role="menuitem" id="btnAiChatExample">Check library counts</button>
+                        <button type="button" role="menuitem" data-quick-prompt="How is the production queue doing?">Check live queue</button>
+                        <button type="button" role="menuitem" data-quick-prompt="Schedule Math Ch 1 for tomorrow at 8:00 pm IST">Schedule for later</button>
+                      </div>
+                    </div>
+                    <div class="cw-composer-right">
+                      <div class="cw-model-wrap">
+                        <button type="button" class="cw-model-trigger" id="btnModelPicker" aria-haspopup="listbox" aria-expanded="false">
+                          <span id="aiModelPickerLabel">Auto</span>${icon("chevron-down")}
+                        </button>
+                        <div class="cw-popover cw-model-popover" id="aiModelPopover" role="dialog" aria-label="Select model" hidden>
+                          <label class="cw-model-search-row">
+                            ${icon("search")}
+                            <input type="search" id="aiModelSearch" placeholder="Search models…" autocomplete="off">
+                          </label>
+                          <div class="cw-model-list" id="aiModelList" role="listbox"></div>
+                          <a class="cw-model-foot" href="#/connections">Manage Relay &amp; providers ${icon("arrow-right")}</a>
+                        </div>
+                        <select id="aiChatProvider" hidden aria-hidden="true" tabindex="-1">
+                          <option value="auto" selected>Auto</option>
+                          <option value="cloud">Cloud · Auto</option>
+                        </select>
+                      </div>
+                      <button class="cw-send-btn" id="btnAiSend" type="submit" aria-label="Send" title="Send" disabled>${icon("arrow-up")}</button>
+                    </div>
+                  </div>
+                </form>
+                <div class="cw-starters" id="aiStarterPills" aria-label="Suggestions">
+                  <button type="button" data-quick-prompt="Draft a 3D lesson right now for ">Draft 3D lesson</button>
+                  <button type="button" data-quick-prompt="Read chapter source for ">Read chapter</button>
+                  <button type="button" data-quick-prompt="Write 5 Class 10 NCERT MCQs on ">Write MCQs</button>
                 </div>
-              </form>
+              </div>
             </div>
           </div>
         </div>` : ""}
@@ -257,28 +291,82 @@ export async function mountProductionConsole() {
   const submit = root.querySelector("#btnAiSend");
   const provider = root.querySelector("#aiChatProvider");
   const threads = root.querySelector("#aiChatThreads");
-  const historyPanel = root.querySelector("#aiChatHistory");
   const newChat = root.querySelector("#btnNewAiChat");
   const desktop = window.matchMedia("(min-width: 760px)");
   let activeId = null;
   let cloudThreads = [];
   let relayOnlineFamilies = [];
   let modelChoiceCatalog = { relay: [], cloud: [] };
+  const workspace = root.querySelector("#aiWorkspace");
+  const sidebar = root.querySelector("#aiSidebar");
+  const sidebarBackdrop = root.querySelector("#aiSidebarBackdrop");
+  const threadTitleEl = root.querySelector("#aiThreadTitle");
+  const starterPills = root.querySelector("#aiStarterPills");
+  const plusBtn = root.querySelector("#btnAiPlusMenu");
+  const plusMenu = root.querySelector("#aiPlusMenu");
+  const modelBtn = root.querySelector("#btnModelPicker");
+  const modelLabel = root.querySelector("#aiModelPickerLabel");
+  const modelPopover = root.querySelector("#aiModelPopover");
+  const modelSearch = root.querySelector("#aiModelSearch");
+  const modelList = root.querySelector("#aiModelList");
+  const navQueueBadge = root.querySelector("#aiNavQueueBadge");
+  const navDraftsBadge = root.querySelector("#aiNavDraftsBadge");
+  const navRelayDot = root.querySelector("#aiNavRelayDot");
+  const navRelayText = root.querySelector("#aiNavRelayText");
+  const historyPanel = { open: true };
+  let modelItems = [{ value: "auto", group: "Recommended", label: "Auto", hint: "Smart Select · best free model" },
+    { value: "cloud", group: "Recommended", label: "Cloud · Auto", hint: "Always-on fallback" }];
 
   function syncModeBadge() {
-    if (!modeBadge || !provider) return;
+    if (!provider) return;
     const val = provider.value || "auto";
-    if (val === "auto") modeBadge.textContent = "Auto · Smart Select";
-    else if (val === "cloud") modeBadge.textContent = "Cloud · Auto";
+    let label = "Auto";
+    if (val === "cloud") label = "Cloud · Auto";
+    else if (val === "relay") label = "Relay · Auto";
     else if (val.startsWith("cloud:")) {
       const m = modelChoiceCatalog.cloud.find(x => `cloud:${x.id}` === val);
-      modeBadge.textContent = m ? `${m.family} / ${m.model.split("/").pop()}` : "Cloud model";
+      label = m ? m.model.split("/").pop() : "Cloud model";
     } else if (val.startsWith("relay-model:")) {
       const alias = val.slice("relay-model:".length);
-      modeBadge.textContent = alias.includes("/") ? alias.split("/").slice(-1)[0] : alias;
-    } else {
-      modeBadge.textContent = val.replace(/^relay:/, "") + " · Auto";
+      label = alias.includes("/") ? alias.split("/").slice(-1)[0] : alias;
+    } else if (val.startsWith("relay:")) {
+      label = val.slice("relay:".length) + " · Auto";
     }
+    if (modelLabel) modelLabel.textContent = label;
+    if (modeBadge) modeBadge.textContent = label;
+  }
+
+  function renderModelList(query = "") {
+    if (!modelList) return;
+    const needle = query.trim().toLowerCase();
+    const filtered = needle
+      ? modelItems.filter(it => `${it.group} ${it.label} ${it.hint || ""} ${it.value}`.toLowerCase().includes(needle))
+      : modelItems;
+    if (!filtered.length) {
+      modelList.innerHTML = '<p class="cw-model-empty">No matching models</p>';
+      return;
+    }
+    const current = provider?.value || "auto";
+    const grouped = new Map();
+    for (const it of filtered) {
+      if (!grouped.has(it.group)) grouped.set(it.group, []);
+      grouped.get(it.group).push(it);
+    }
+    modelList.innerHTML = [...grouped.entries()].map(([grp, list]) => `
+      <div class="cw-model-group">
+        <div class="cw-model-group-label">${esc(grp)}</div>
+        ${list.map(it => `<button type="button" role="option" aria-selected="${it.value === current}" class="cw-model-opt${it.value === current ? " is-selected" : ""}" data-pick-model="${esc(it.value)}">
+          <span class="cw-model-opt-name">${esc(it.label)}</span>
+          ${it.hint ? `<small>${esc(it.hint)}</small>` : ""}
+        </button>`).join("")}
+      </div>`).join("");
+  }
+
+  function closePopovers() {
+    if (plusMenu) plusMenu.hidden = true;
+    if (plusBtn) plusBtn.setAttribute("aria-expanded", "false");
+    if (modelPopover) modelPopover.hidden = true;
+    if (modelBtn) modelBtn.setAttribute("aria-expanded", "false");
   }
 
   function setLive(text, on = true, startedAt = null) {
@@ -316,33 +404,38 @@ export async function mountProductionConsole() {
         if (prevDrawer && [...drawerSel.options].some(o => o.value === prevDrawer)) drawerSel.value = prevDrawer;
       }
 
+      if (navRelayDot && navRelayText) {
+        navRelayDot.className = "cw-relay-dot " + (relayOnlineFamilies.length ? "is-online" : "is-offline");
+        navRelayText.textContent = relayOnlineFamilies.length
+          ? `Relay · ${relayOnlineFamilies.length} online`
+          : "Relay offline";
+      }
+
       if (!provider) return;
       const previous = provider.value || "auto";
+      modelItems = [];
 
       provider.replaceChildren();
       const autoGroup = document.createElement("optgroup");
       autoGroup.label = "Recommended";
-      autoGroup.append(new Option("Auto · Smart Select (Best free model)", "auto"));
-      if (relayOnlineFamilies.length) autoGroup.append(new Option("Private Relay · Auto", "relay"));
-      autoGroup.append(new Option("Cloud Gateway · Auto", "cloud"));
+      autoGroup.append(new Option("Auto", "auto"));
+      modelItems.push({ value: "auto", group: "Recommended", label: "Auto", hint: "Best available free model" });
+      if (relayOnlineFamilies.length) {
+        autoGroup.append(new Option("Relay · Auto", "relay"));
+        modelItems.push({ value: "relay", group: "Recommended", label: "Private Relay · Auto", hint: `${relayModels.length} models online` });
+      }
+      autoGroup.append(new Option("Cloud · Auto", "cloud"));
+      modelItems.push({ value: "cloud", group: "Recommended", label: "Cloud · Auto", hint: "Always-on fallback" });
       provider.append(autoGroup);
 
       if (cloudModels.length) {
         const cg = document.createElement("optgroup");
-        cg.label = "Cloud Gateway · Exact Model";
+        cg.label = "Cloud Gateway";
         for (const m of cloudModels) {
-          cg.append(new Option(`${m.family} / ${m.model} (L${m.level}${m.structured ? " · JSON" : ""})`, `cloud:${m.id}`));
+          cg.append(new Option(`${m.family} / ${m.model}`, `cloud:${m.id}`));
+          modelItems.push({ value: `cloud:${m.id}`, group: "Cloud Gateway", label: m.model.split("/").pop(), hint: `${m.family} · L${m.level}${m.structured ? " · JSON" : ""}` });
         }
         provider.append(cg);
-      }
-
-      if (relayOnlineFamilies.length) {
-        const fg = document.createElement("optgroup");
-        fg.label = "Private Relay · Provider Pool";
-        for (const family of relayOnlineFamilies) {
-          fg.append(new Option(`${names[family] || family} · Auto`, `relay:${family}`));
-        }
-        provider.append(fg);
       }
 
       if (relayModels.length) {
@@ -353,10 +446,12 @@ export async function mountProductionConsole() {
         }
         for (const [fam, list] of byFam) {
           const mg = document.createElement("optgroup");
-          mg.label = `${names[fam] || fam} · Exact Model`;
-          for (const m of list.slice(0, 25)) {
-            const tags = [`L${m.level}`, m.tools ? "tools" : "", m.cooling ? "cooling" : ""].filter(Boolean).join(" · ");
-            mg.append(new Option(`${m.model}${tags ? ` (${tags})` : ""}`, `relay-model:${m.alias}`));
+          const gLabel = names[fam] || fam;
+          mg.label = gLabel;
+          for (const m of list.slice(0, 35)) {
+            const hint = [`L${m.level}`, m.tools ? "tools" : "", m.cooling ? "cooling" : ""].filter(Boolean).join(" · ");
+            mg.append(new Option(m.model, `relay-model:${m.alias}`));
+            modelItems.push({ value: `relay-model:${m.alias}`, group: gLabel, label: m.model, hint });
           }
           provider.append(mg);
         }
@@ -372,6 +467,7 @@ export async function mountProductionConsole() {
       } else {
         provider.value = "auto";
       }
+      renderModelList(modelSearch?.value || "");
       syncModeBadge();
     } catch {
       syncModeBadge();
@@ -399,14 +495,40 @@ export async function mountProductionConsole() {
     throw Error("The Relay reply timed out. Reopen the conversation or switch to Cloud / Auto.");
   }
 
+  function threadBucket(iso) {
+    if (!iso) return "Earlier";
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return "Earlier";
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const diffDays = (startToday - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000;
+    if (diffDays <= 0) return "Today";
+    if (diffDays <= 1) return "Yesterday";
+    if (diffDays <= 7) return "Previous 7 days";
+    return "Earlier";
+  }
+
   function renderHistory() {
-    if (!history || !root.isConnected) return;
+    if (!history || !root.isConnected || !threads) return;
     const local = history.threads();
     const localCloudIds = new Set(local.map(thread => thread.conversationId));
     const all = [...local, ...cloudThreads.filter(thread => !localCloudIds.has(thread.id))]
       .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
-    threads.innerHTML = all.map(thread => `<li><button type="button" data-thread="${esc(thread.id)}"
-      ${thread.id === activeId ? 'aria-current="true"' : ""}>${esc(thread.title || "Conversation")}</button></li>`).join("");
+    const buckets = new Map();
+    for (const t of all) {
+      const b = threadBucket(t.updated_at);
+      if (!buckets.has(b)) buckets.set(b, []);
+      buckets.get(b).push(t);
+    }
+    threads.innerHTML = [...buckets.entries()].map(([label, list]) => `
+      <div class="cw-thread-group">
+        <div class="cw-thread-group-label">${esc(label)}</div>
+        <ul>${list.map(thread => `<li><button type="button" data-thread="${esc(thread.id)}"${thread.id === activeId ? ' aria-current="true"' : ""}>${esc(thread.title || "Untitled")}</button></li>`).join("")}</ul>
+      </div>`).join("");
+    if (threadTitleEl) {
+      const cur = all.find(t => t.id === activeId);
+      threadTitleEl.textContent = cur ? (cur.title || "") : "";
+    }
   }
 
   function saveChat() {
@@ -470,6 +592,18 @@ export async function mountProductionConsole() {
       : relayOnline === true ? "Personal PC and AI relay online" : "Personal PC online";
     if (offlineBanner) offlineBanner.hidden = offlineBanner.dataset.productionNotice !== "production" || !state.connected || !!isOnline;
 
+    if (navQueueBadge) {
+      const runningOrQueued = state.jobs.filter(j => ["scheduled", "queued", "running"].includes(j.status)).length;
+      navQueueBadge.textContent = runningOrQueued ? String(runningOrQueued) : "";
+    }
+    if (navDraftsBadge) {
+      navDraftsBadge.textContent = state.artifacts.length ? String(state.artifacts.length) : "";
+    }
+    if (workspace) {
+      const empty = state.chat.length === 0;
+      workspace.dataset.empty = empty ? "true" : "false";
+      if (starterPills) starterPills.hidden = !empty;
+    }
     const summaryPill = root.querySelector("#aiProductionSummary");
     if (summaryPill && (state.refreshedAt || !refresh)) {
       const counts = productionSummary(state);
@@ -527,16 +661,15 @@ export async function mountProductionConsole() {
             </div>`
           : "";
         return `<div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
-          <small class="chat-author">${t.role === "user" ? "You" : "AIMERS Agent"}</small>
           ${stepsHtml}
           <div class="chat-message">${t.role === "user" ? esc(t.content) : teacherReplyMarkup(t.content)}</div>
           ${draftHtml}
           ${t.role === "assistant" ? `<div class="agent-turn-meta">
-            ${t.model ? `<span>Answered by ${esc(t.model)}${t.ms ? ` · ${(t.ms / 1000).toFixed(1)}s` : ""}</span>` : "<span></span>"}
+            ${t.model ? `<span>${esc(t.model)}${t.ms ? ` · ${(t.ms / 1000).toFixed(1)}s` : ""}</span>` : "<span></span>"}
             <button type="button" class="agent-copy-btn" data-copy-turn="${idx}">Copy</button>
           </div>` : ""}
           ${Object.hasOwn(productionLinks, t.link) ? `<a class="flow-action" href="#${productionLinks[t.link][1]}">${productionLinks[t.link][0]} ${icon("arrow-right")}</a>` : ""}
-          ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
+          ${t.connections ? '<a class="flow-action" href="#/connections">Relay &amp; providers</a>' : ""}
         </div>`;
       }).join("");
       log.querySelectorAll("[data-copy-turn]").forEach(btn => {
@@ -959,7 +1092,7 @@ export async function mountProductionConsole() {
     } finally {
       if (mySeq === activeTurnSeq) {
         sending = false;
-        submit.disabled = false;
+        submit.disabled = !(input?.value || "").trim();
         renderAll();
       }
     }
@@ -967,54 +1100,127 @@ export async function mountProductionConsole() {
 
   if (chat) {
     const form = root.querySelector("#aiChatForm");
-    form.onsubmit = event => { event.preventDefault(); sendChat(); };
+    const syncSendState = () => { if (submit) submit.disabled = sending || !(input?.value || "").trim(); };
+    if (input) input.addEventListener("input", syncSendState);
+    syncSendState();
+    form.onsubmit = event => { event.preventDefault(); closePopovers(); sendChat(); };
     provider.onfocus = refreshChatProviders;
     provider.onchange = syncModeBadge;
+    const setSidebarState = (open) => {
+      if (!workspace) return;
+      workspace.dataset.sidebar = open ? "open" : "closed";
+      if (sidebarBackdrop) sidebarBackdrop.hidden = !(open && !desktop.matches);
+    };
+    setSidebarState(desktop.matches);
+    root.querySelector("#btnToggleSidebar")?.addEventListener("click", () => setSidebarState(false));
+    root.querySelector("#btnExpandSidebar")?.addEventListener("click", () => setSidebarState(true));
+    root.querySelector("#btnOpenSidebar")?.addEventListener("click", () => setSidebarState(true));
+    sidebarBackdrop?.addEventListener("click", () => setSidebarState(false));
+    root.querySelector("#btnChatWorkspace")?.addEventListener("click", () => {
+      const dlg = document.getElementById("study-tools");
+      if (dlg?.showModal) dlg.showModal();
+    });
+    if (plusBtn && plusMenu) {
+      plusBtn.onclick = (e) => {
+        e.stopPropagation();
+        const willOpen = plusMenu.hidden;
+        closePopovers();
+        plusMenu.hidden = !willOpen;
+        plusBtn.setAttribute("aria-expanded", String(willOpen));
+      };
+    }
+    if (modelBtn && modelPopover) {
+      modelBtn.onclick = (e) => {
+        e.stopPropagation();
+        const willOpen = modelPopover.hidden;
+        closePopovers();
+        modelPopover.hidden = !willOpen;
+        modelBtn.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+          renderModelList(modelSearch?.value || "");
+          refreshChatProviders();
+          setTimeout(() => modelSearch?.focus(), 0);
+        }
+      };
+    }
+    if (modelSearch) {
+      modelSearch.oninput = () => renderModelList(modelSearch.value);
+    }
+    if (modelList) {
+      modelList.onclick = (e) => {
+        const opt = e.target.closest("[data-pick-model]");
+        if (!opt) return;
+        provider.value = opt.dataset.pickModel;
+        syncModeBadge();
+        closePopovers();
+        input?.focus();
+      };
+    }
+    root.addEventListener("click", (e) => {
+      if (!e.target.closest(".cw-plus-wrap") && !e.target.closest(".cw-model-wrap")) closePopovers();
+    });
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closePopovers();
+    });
     if (stopBtn) stopBtn.onclick = () => {
       activeTurnSeq++;
       sending = false;
-      submit.disabled = false;
+      syncSendState();
       setLive("Stopped.", false);
     };
     root.querySelectorAll("[data-quick-prompt]").forEach(btn => {
       btn.onclick = () => {
         if (opening || sending || queueing) return;
+        closePopovers();
         input.value = btn.dataset.quickPrompt || "";
+        syncSendState();
         input.focus();
       };
     });
+    renderModelList("");
     refreshChatProviders();
     input.onkeydown = event => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
-        form.requestSubmit();
+        if (!submit.disabled) form.requestSubmit();
       }
     };
-    root.querySelector("#btnAiChatExample").onclick = () => {
+    root.querySelector("#btnAiChatExample")?.addEventListener("click", () => {
       if (opening || sending || queueing) return;
+      closePopovers();
       input.value = "How many chapters and questions have been prepared?";
+      syncSendState();
       input.focus();
-    };
-    historyPanel.open = desktop.matches;
-    newChat.onclick = () => {
+    });
+    newChat?.addEventListener("click", () => {
+      closePopovers();
+      if (!desktop.matches) setSidebarState(false);
       if (activeId) openThread(null);
-      else if (!opening && !sending && !queueing) input.focus();
-    };
+      else if (!opening && !sending && !queueing) {
+        state.chat = [];
+        renderedTurns = -1;
+        renderAll();
+        input.focus();
+      }
+    });
     threads.onclick = event => {
       const button = event.target.closest("button[data-thread]");
-      if (button) openThread(button.dataset.thread);
+      if (button) {
+        if (!desktop.matches) setSidebarState(false);
+        openThread(button.dataset.thread);
+      }
     };
     renderHistory();
     if (history) {
-      historyStatus.textContent = "Loading conversations…";
+      historyStatus.textContent = "";
       fetchTeacherChatHistory(S.sb, accountId).then(items => {
         cloudThreads = items;
         if (root.isConnected) {
-          historyStatus.textContent = items.length || history.threads().length ? "" : "No saved conversations yet.";
+          historyStatus.textContent = items.length || history.threads().length ? "" : "No conversations yet";
           renderHistory();
         }
       }).catch(() => {
-        if (root.isConnected) historyStatus.textContent = "Online history is unavailable. Chats saved here are still available.";
+        if (root.isConnected) historyStatus.textContent = "Offline history only";
       });
     }
   }

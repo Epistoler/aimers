@@ -146,6 +146,9 @@ export function view(html) {
   const el = $("#view");
   if (!el) return null;
   el.innerHTML = html;
+  const isChat = Boolean(el.querySelector('#prodConsoleRoot[data-console-view="ask"]'));
+  if (isChat) document.documentElement.dataset.aimersMode = "chat";
+  else delete document.documentElement.dataset.aimersMode;
   syncStudyAudio();
   return el;
 }
