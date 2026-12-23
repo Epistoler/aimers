@@ -183,11 +183,13 @@ export async function mountProductionConsole() {
         const proposed = pendingProposal;
         const availableProviders = Array.isArray(host?.capabilities?.chapter_provider_choices)
           ? host.capabilities.chapter_provider_choices : [];
+        const privatePlanners = Array.isArray(host?.capabilities?.private_planner_choices)
+          ? host.capabilities.private_planner_choices : [];
         propEl.innerHTML = `
           <h2>Proposed schedule</h2>
           <label for="ai-plan-when">Start (IST)</label>
           <input id="ai-plan-when" type="datetime-local" value="${esc(proposed.when)}" ${proposed.locked ? "disabled" : ""}>
-          ${providerChoiceMarkup(availableProviders, proposed.providerChoices, proposed.locked)}
+          ${providerChoiceMarkup(availableProviders, proposed.providerChoices, proposed.locked, privatePlanners)}
           <details ${proposed.items.length <= 5 ? "open" : ""}><summary>${proposed.items.length} jobs</summary>
           <ul>${proposed.items.map(item => `<li>${esc(item.label)} · ${esc(JOB_KINDS.find(([id]) => id === item.job_kind)?.[1] || item.job_kind)}</li>`).join("")}</ul></details>
           <button class="flow-action" id="btnApproveAiPlan" type="button">${proposed.items.length === 1 ? "Approve and queue" : `Approve ${proposed.items.length} jobs`} ${icon("arrow-right")}</button>
@@ -196,7 +198,7 @@ export async function mountProductionConsole() {
         when.oninput = () => { proposed.when = when.value; };
         const choiceBox = propEl.querySelector("[data-provider-choices]");
         if (choiceBox) choiceBox.onchange = () => {
-          proposed.providerChoices = Object.fromEntries(["draft", "review"].map(stage => [
+          proposed.providerChoices = Object.fromEntries(["plan", "draft", "review"].map(stage => [
             stage, Array.from(choiceBox.querySelectorAll(`input[data-stage="${stage}"]:checked`), input => input.value),
           ]));
           choiceBox.querySelector("summary").textContent = Object.values(proposed.providerChoices).some(list => list.length)
@@ -355,6 +357,13 @@ export async function mountProductionConsole() {
       }
       let reply = "", result_meta = null;
       try {
+        if (planning) {
+          state.chat.push({ role: "user", content: message }, { role: "assistant",
+            content: `I found ${pendingProposal.scope}. Choose a start time and review the provider choices before queuing.` });
+          if (input.value.trim() === message) input.value = "";
+          renderAll();
+          return;
+        }
         const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata"};
         const rt = await runtimeCall("/api/v1/educator/assistant/chat", "POST", request);
         const result = rt || await api("educator_chat", request);
