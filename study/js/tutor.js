@@ -38,11 +38,12 @@ export function mountTutor(helper, context, excerpt = () => "", lessonNotes = ()
         const eligible = need(await S.sb.rpc("aimers_approved_student_providers"));
         const names = {groq: "Groq", cloudflare: "Cloudflare", openrouter: "OpenRouter"};
         const approved = eligible.map(row => names[row.provider]).filter(Boolean);
-        if (helper.isConnected) providers.textContent = approved.length ? "Approved for students · " + approved.join(", ") :
-          lessonNotes().length ? "On-device lesson search · cloud answers unavailable" : "No cloud provider approved for student questions.";
+        // Keep provider/routing diagnostics out of student view
+        if (helper.isConnected) providers.textContent = approved.length ? "" :
+          lessonNotes().length ? "Using published lesson notes." : "Tutor is currently unavailable.";
         return approved;
       } catch {
-        if (helper.isConnected) providers.textContent = "The approved provider list is temporarily unavailable.";
+        if (helper.isConnected) providers.textContent = "Tutor is temporarily unavailable.";
         return [];
       } finally { providerCheck = undefined; }
     })();

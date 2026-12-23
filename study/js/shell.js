@@ -1,7 +1,7 @@
 // Spatial Glassmorphic OS Shell: minimal unified navigation for students and Educator Command nav.
 import { $, S, esc, diag, isTeacher, toast, dialog } from "./core.js";
 import { icon } from "./icons.js";
-import { mountStudyAudio, soundControls, syncStudyAudio } from "./study-audio.js";
+import { mountStudyAudio, soundControls, audioSettingsMarkup, syncStudyAudio } from "./study-audio.js";
 
 const TEACHER_NAV = [
   ["Create and review", [
@@ -56,16 +56,32 @@ export function mountShell() {
 }
 
 function mountStudyShell(groups, home) {
-  $("#app").innerHTML = `
-    <div class="study-shell" data-role="${home === "/command" ? "teacher" : "student"}">
-      <header class="study-header">
+  const isTeacherRole = home === "/command";
+  const headerHtml = isTeacherRole
+    ? `<header class="study-header">
         <a class="study-wordmark" href="#${home}" aria-label="AIMERS study room" title="Return to your room">A<span>.</span></a>
         <div class="study-header-tools">${soundControls()}<button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">${icon("command")}</button></div>
-      </header>
+      </header>`
+    : `<header class="study-header">
+        <a class="study-brand-final" href="#/learn" aria-label="AIMERS home">
+          <span class="study-brand-mark" aria-hidden="true">A</span>
+          <span>AIMERS</span>
+        </a>
+        <nav class="study-icon-nav" aria-label="Primary navigation">
+          <a class="study-icon-btn" data-nav-match="/learn" href="#/learn" aria-label="Study" title="Study">${icon("book-open-text")}</a>
+          <a class="study-icon-btn" data-nav-match="/exams|/practice|/mytests" href="#/exams" aria-label="Practice" title="Practice">${icon("zap")}</a>
+          <a class="study-icon-btn" data-nav-match="/progress" href="#/progress" aria-label="Progress" title="Progress">${icon("chart-no-axes-combined")}</a>
+          <button class="study-icon-btn" type="button" aria-label="Settings" title="Settings" data-workspace-open aria-haspopup="dialog">${icon("sliders-horizontal")}</button>
+        </nav>
+      </header>`;
+
+  $("#app").innerHTML = `
+    <div class="study-shell" data-role="${isTeacherRole ? "teacher" : "student"}">
+      ${headerHtml}
       <main id="view" class="study-view" tabindex="-1"></main>
     </div>
     <dialog id="study-tools" class="study-tools" aria-labelledby="study-tools-title">
-      <div class="study-tools-head"><h2 id="study-tools-title">Workspace</h2><form method="dialog"><button type="submit" class="scene-icon" aria-label="Close workspace">${icon("x")}</button></form></div>
+      <div class="study-tools-head"><h2 id="study-tools-title">${isTeacherRole ? "Workspace" : "Settings &amp; Study"}</h2><form method="dialog"><button type="submit" class="scene-icon" aria-label="Close">${icon("x")}</button></form></div>
       <label class="study-sr" for="study-search">Find a tool</label>
       <input id="study-search" type="search" placeholder="Find a tool…" autocomplete="off" autofocus>
       ${groups.map(([group, items]) => `<section class="study-tool-group" aria-label="${group}">
@@ -73,9 +89,20 @@ function mountStudyShell(groups, home) {
         ${items.map(([href, name, detail]) => `<a class="study-tool" href="#${href}"><span><strong>${name}</strong><small>${detail}</small></span><span>${icon("arrow-up-right")}</span></a>`).join("")}
       </section>`).join("")}
       <p id="study-no-tools" hidden>No tools match that search.</p>
-      <div class="study-account">${home === "/command" ? '<a href="../classic.html#/lessons" class="study-action secondary">Advanced curriculum tools</a>' : ""}<button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-diag">Diagnostics</button><button type="button" id="study-signout">Sign out</button></div>
+      ${isTeacherRole ? "" : audioSettingsMarkup()}
+      <div class="study-account">${isTeacherRole ? '<a href="../classic.html#/lessons" class="study-action secondary">Advanced curriculum tools</a><button type="button" id="study-diag">Diagnostics</button>' : ""}<button type="button" id="study-perf">${document.documentElement.dataset.perf === "lite" ? "Visuals: Lite" : "Visuals: Full"}</button><button type="button" id="study-signout">Sign out</button></div>
     </dialog>`;
   mountStudyAudio($("#app"));
+
+  const markActiveNav = () => {
+    const cur = (location.hash.replace(/^#/, "") || "/").split("?")[0];
+    $("#app").querySelectorAll("[data-nav-match]").forEach((el) => {
+      const pats = el.dataset.navMatch.split("|");
+      el.classList.toggle("is-active", pats.some((p) => cur === p || cur.startsWith(p + "/")));
+    });
+  };
+  markActiveNav();
+  addEventListener("hashchange", markActiveNav);
 
   const tools = $("#study-tools");
   const search = $("#study-search");
@@ -126,10 +153,13 @@ function mountStudyShell(groups, home) {
     try { localStorage.setItem("aimers_perf_mode", mode); } catch { /* optional preference */ }
     event.currentTarget.textContent = mode === "lite" ? "Visuals: Lite" : "Visuals: Full";
   };
-  $("#study-diag").onclick = () => {
-    tools.close();
-    dialog(`<h3>Session diagnostics</h3><pre style="max-height:42vh;overflow:auto">${esc(JSON.stringify(diag, null, 2))}</pre><button type="button" data-act="ok">Close</button>`);
-  };
+  const diagBtn = $("#study-diag");
+  if (diagBtn) {
+    diagBtn.onclick = () => {
+      tools.close();
+      dialog(`<h3>Session diagnostics</h3><pre style="max-height:42vh;overflow:auto">${esc(JSON.stringify(diag, null, 2))}</pre><button type="button" data-act="ok">Close</button>`);
+    };
+  }
   $("#study-signout").onclick = async () => {
     try { await S.sb?.auth.signOut(); } catch { toast("Could not sign out. Try again.", "bad"); return; }
     location.hash = "#/login";

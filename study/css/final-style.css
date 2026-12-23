@@ -1,0 +1,882 @@
+/*
+ * AIMERS Finalised Style Layer (builds cleanly on top of PR #5 lesson-path.css & scene.css)
+ * Matches Satyam's finalised screenshots:
+ *   1. Deep obsidian emerald-lit canvas, circular "A" monogram + AIMERS wordmark, icon-only top nav
+ *   2. Winding vertical path of large circular mint/slate lesson nodes + step dots & small topic nodes
+ *   3. Full-screen open-canvas single-task player (slim teal->amber progress line, sparkle tutor button,
+ *      tappable circular tokens + atom-balance dots, faint bottom divider with Hint link & Check -> pill)
+ *   4. Minimisable lower-left tutor overlay that preserves student work verbatim
+ *   5. Zero effect on teacher Command / Calendar / Talk to AIMERS / Studio layouts
+ */
+
+:root {
+  --final-bg: #070b0d;
+  --final-glow: #12332c;
+  --final-ink: #efeae0;
+  --final-muted: #98aba8;
+  --final-mint: #82dbc8;
+  --final-mint-deep: #183631;
+  --final-mint-ink: #07201b;
+  --final-amber: #f2bc70;
+  --final-line: rgba(164, 210, 200, 0.16);
+  --final-node-dark: rgba(24, 33, 38, 0.92);
+  --final-node-border: rgba(154, 184, 180, 0.24);
+}
+
+/* Student canvas atmosphere */
+.study-shell[data-role="student"],
+.study-shell.study-preview {
+  background:
+    radial-gradient(ellipse 72% 48% at 88% 14%, rgba(20, 62, 53, 0.56) 0%, transparent 72%),
+    radial-gradient(ellipse 65% 40% at 15% 88%, rgba(16, 40, 38, 0.24) 0%, transparent 70%),
+    var(--final-bg) !important;
+  color: var(--final-ink);
+  min-height: 100dvh;
+}
+
+/* Minimalist top bar matching Screenshot 1 */
+.study-shell[data-role="student"] > .study-header,
+.study-shell.study-preview > .study-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: transparent;
+  border-bottom: 1px solid rgba(164, 210, 200, 0.11);
+  backdrop-filter: blur(8px);
+}
+
+.study-brand-final {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--final-ink);
+  text-decoration: none;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.study-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(130, 219, 200, 0.52);
+  display: grid;
+  place-items: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  color: var(--final-mint);
+  background: rgba(18, 51, 44, 0.55);
+}
+
+.study-icon-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.study-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--final-muted);
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.study-icon-btn:hover,
+.study-icon-btn:focus-visible {
+  color: var(--final-ink);
+  background: rgba(130, 219, 200, 0.1);
+  outline: 2px solid var(--final-mint);
+  outline-offset: 2px;
+}
+
+.study-icon-btn.is-active {
+  color: var(--final-mint);
+  background: rgba(130, 219, 200, 0.15);
+  border-color: rgba(130, 219, 200, 0.28);
+}
+
+.study-icon-btn .tool-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Hide header while full-screen activity player is active */
+.study-shell.is-activity-open > .study-header {
+  display: none !important;
+}
+
+.study-shell.is-activity-open > .study-view {
+  padding: 0 !important;
+  max-width: none !important;
+  width: 100% !important;
+}
+
+/* Subject & Chapter views — quiet rows + crisp serif hierarchy */
+.guided-map {
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 16px 20px 96px;
+  color: var(--final-ink);
+}
+
+.final-eyebrow {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--final-mint);
+  margin: 12px 0 6px;
+}
+
+.guided-map h1 {
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-weight: 400 !important;
+  font-size: clamp(2rem, 8.2vw, 3rem) !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--final-ink);
+  margin: 0 0 12px !important;
+}
+
+.study-back {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--final-mint);
+  text-decoration: none;
+  margin-left: -8px;
+}
+
+.guided-map .guided-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--final-muted);
+  font-size: 0.88rem;
+  margin: 0 0 10px;
+}
+
+.guided-map .guided-status .tool-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--final-amber);
+}
+
+.subject-map {
+  grid-template-columns: 1fr !important;
+  margin-top: 16px !important;
+}
+
+.subject-map a,
+.chapter-index a {
+  border-bottom: 1px solid var(--final-line) !important;
+  color: var(--final-ink) !important;
+  min-height: 64px !important;
+}
+
+.trail-emblem {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(130, 219, 200, 0.36) !important;
+  background: rgba(18, 51, 44, 0.45) !important;
+  color: var(--final-mint) !important;
+  box-shadow: none !important;
+}
+
+/* Winding vertical chapter path — exact Screenshot 1 rhythm */
+.lesson-trail.final-path {
+  list-style: none;
+  padding: 18px 0 32px;
+  margin: 6px auto 24px;
+  max-width: 440px;
+  position: relative;
+}
+
+.lesson-trail.final-path::before {
+  display: none;
+}
+
+.lesson-trail.final-path > li {
+  --indent: 0px;
+  position: relative;
+  padding-bottom: 22px;
+  padding-left: var(--indent);
+}
+
+.lesson-trail.final-path > li:nth-child(2n) {
+  --indent: 28px;
+}
+
+.lesson-trail.final-path > li:nth-child(3n) {
+  --indent: 14px;
+}
+
+.lesson-trail.final-path > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 66px;
+  bottom: 0;
+  left: calc(34px + var(--indent));
+  border-left: 1px solid rgba(130, 219, 200, 0.28);
+  pointer-events: none;
+}
+
+.final-node-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--final-ink);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.final-node-row:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.final-orb {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--final-node-border);
+  background: var(--final-node-dark);
+  color: var(--final-muted);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.final-orb .tool-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.final-node-row:not(:disabled):hover .final-orb,
+.final-node-row:not(:disabled):focus-visible .final-orb {
+  transform: translateY(-2px);
+}
+
+.final-node-row.is-current .final-orb {
+  background: linear-gradient(160deg, #98ead8, #6cc9b5);
+  border-color: #a6f2e1;
+  color: var(--final-mint-ink);
+  box-shadow: 0 0 28px rgba(130, 219, 200, 0.34), 0 8px 20px rgba(0, 0, 0, 0.38);
+}
+
+.final-node-row.is-done .final-orb {
+  background: rgba(25, 62, 51, 0.9);
+  border-color: #82dbc8;
+  color: #b7f5e6;
+}
+
+.final-node-copy strong {
+  display: block;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--final-ink);
+  line-height: 1.3;
+}
+
+.final-node-row:disabled .final-node-copy strong {
+  color: #d7dedc;
+}
+
+/* Tiny topic dots directly underneath node title (Screenshot 1!) */
+.final-step-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.final-step-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(152, 171, 168, 0.45);
+  background: transparent;
+}
+
+.final-step-dot.is-done {
+  background: var(--final-mint);
+  border-color: var(--final-mint);
+}
+
+.final-step-dot.is-active {
+  background: var(--final-mint);
+  border-color: var(--final-mint);
+  box-shadow: 0 0 8px rgba(130, 219, 200, 0.7);
+}
+
+/* Expandable smaller topic nodes under a lesson */
+.final-topic-disclosure {
+  margin: 4px 0 0 84px;
+  color: var(--final-muted);
+  font-size: 0.82rem;
+}
+
+.final-topic-disclosure summary {
+  cursor: pointer;
+  padding: 4px 0;
+  color: var(--final-muted);
+  list-style: none;
+}
+
+.final-topic-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.final-subtopics {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.final-subtopics :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: var(--final-ink);
+  text-decoration: none;
+  font-size: 0.86rem;
+  text-align: left;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.final-subtopics :is(button, a):disabled {
+  color: var(--final-muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.final-sub-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(130, 219, 200, 0.55);
+}
+
+.final-sub-dot.is-done {
+  background: var(--final-mint);
+}
+
+/* Rewards pill — compact, quiet */
+.trail-rewards {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--final-muted);
+}
+
+.trail-rewards summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.trail-rewards summary .tool-icon {
+  color: var(--final-amber);
+  width: 15px;
+  height: 15px;
+}
+
+/* Full-screen OPEN-CANVAS single-task activity player (Screenshot 2!) */
+.study-shell.is-activity-open .trail-rewards {
+  display: none !important;
+}
+
+.study-shell.is-activity-open .guided-tutor:has(details:not([open])) {
+  display: none !important;
+}
+
+.guided-stage .final-scene {
+  padding-bottom: 22px;
+}
+
+.guided-stage .final-canvas {
+  padding: 14px 0 20px;
+}
+
+.guided-stage {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 70% 50% at 88% 12%, rgba(20, 62, 53, 0.62) 0%, transparent 72%),
+    var(--final-bg);
+}
+
+.final-player-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  max-width: 720px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.final-progress-track {
+  flex: 1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+  max-width: 360px;
+}
+
+.final-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--final-mint), var(--final-amber));
+  border-radius: 999px;
+  transition: width 280ms ease;
+}
+
+.final-scene {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  width: 100%;
+  margin-inline: auto;
+  padding: 14px 22px 28px;
+  text-align: left;
+}
+
+.final-scene h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: clamp(1.85rem, 6.8vw, 2.6rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--final-ink);
+  margin: 0 0 10px;
+}
+
+.final-scene-note {
+  color: var(--final-muted);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  margin: 0 0 22px;
+  max-width: 44ch;
+}
+
+.final-canvas {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 20px 0 32px;
+}
+
+/* Chemistry Balancing Equation — exact Screenshot 2 centerpiece */
+.chem-eq-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 3vw, 18px);
+  flex-wrap: nowrap;
+}
+
+.chem-term {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.chem-coeff-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(130, 219, 200, 0.34);
+  background: rgba(20, 46, 40, 0.85);
+  color: var(--final-mint);
+  font: 600 1.05rem/1 ui-monospace, monospace;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.chem-coeff-btn:hover,
+.chem-coeff-btn:focus-visible {
+  background: rgba(130, 219, 200, 0.22);
+  border-color: var(--final-mint);
+  transform: scale(1.06);
+  outline: none;
+}
+
+.chem-formula {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.3rem, 5vw, 1.7rem);
+  color: var(--final-ink);
+  letter-spacing: 0.01em;
+}
+
+.chem-op {
+  color: var(--final-muted);
+  font-size: 1.25rem;
+  margin-top: 34px;
+}
+
+.chem-dots-table {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.chem-dot-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.chem-dot-side {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.chem-dot-side.is-left {
+  justify-content: flex-end;
+}
+
+.chem-dot-side.is-right {
+  justify-content: flex-start;
+}
+
+.chem-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.chem-dot.is-a {
+  background: var(--final-mint);
+  box-shadow: 0 0 8px rgba(130, 219, 200, 0.5);
+}
+
+.chem-dot.is-b {
+  background: var(--final-amber);
+  box-shadow: 0 0 8px rgba(242, 185, 105, 0.45);
+}
+
+.chem-el-label {
+  font: 700 0.85rem/1 system-ui, sans-serif;
+  min-width: 24px;
+  text-align: center;
+}
+
+.chem-el-label.is-a {
+  color: var(--final-mint);
+}
+
+.chem-el-label.is-b {
+  color: var(--final-amber);
+}
+
+/* Open-canvas visual expression for non-balancing steps */
+.final-visual-expr {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.9rem, 7.5vw, 3.1rem);
+  color: var(--final-mint);
+  text-align: center;
+  margin: 4px 0 8px;
+}
+
+.final-form-fields {
+  width: 100%;
+  max-width: 360px;
+  display: grid;
+  gap: 12px;
+}
+
+.final-form-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: var(--final-muted);
+}
+
+.final-form-fields :is(input, select) {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(130, 219, 200, 0.25);
+  background: rgba(15, 25, 26, 0.88);
+  color: var(--final-ink);
+  font-size: 0.96rem;
+}
+
+.final-hint-banner {
+  width: 100%;
+  max-width: 440px;
+  padding: 10px 14px;
+  border-left: 2px solid var(--final-mint);
+  background: rgba(130, 219, 200, 0.08);
+  color: var(--final-ink);
+  font-size: 0.88rem;
+  border-radius: 0 10px 10px 0;
+}
+
+.final-feedback {
+  width: 100%;
+  max-width: 440px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--final-ink);
+  text-align: center;
+}
+
+.final-feedback.is-win {
+  color: var(--final-mint);
+}
+
+.final-feedback ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  color: var(--final-muted);
+  font-size: 0.84rem;
+}
+
+/* Faint bottom hairline divider + Hint (left) & Check -> pill (right) — Screenshot 2! */
+.final-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid rgba(164, 210, 200, 0.14);
+  padding-top: 16px;
+  margin-top: auto;
+}
+
+.final-hint-btn {
+  background: none;
+  border: 0;
+  color: var(--final-mint);
+  font: 600 0.94rem/1 system-ui, sans-serif;
+  min-height: 44px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.final-check-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--final-mint);
+  color: var(--final-mint-ink);
+  font: 700 0.95rem/1 system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(130, 219, 200, 0.22);
+  transition: transform 120ms ease, filter 150ms ease;
+}
+
+.final-check-pill:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.final-check-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Minimisable lower-left Tutor overlay preserving student work */
+.guided-tutor {
+  position: fixed !important;
+  z-index: 40 !important;
+  left: max(14px, env(safe-area-inset-left)) !important;
+  bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.study-shell.is-activity-open .guided-tutor {
+  bottom: max(76px, env(safe-area-inset-bottom)) !important;
+  inset: auto auto max(76px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
+}
+
+.guided-tutor:has(details:not([open])) {
+  pointer-events: auto;
+}
+
+.guided-tutor details:not([open]) {
+  display: inline-block;
+}
+
+.guided-tutor details:not([open]) summary {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(16, 30, 31, 0.94);
+  border: 1px solid rgba(130, 219, 200, 0.34);
+  color: var(--final-mint);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.guided-tutor details[open] {
+  width: min(330px, calc(100vw - 28px));
+  max-height: 48dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(130, 219, 200, 0.28);
+  background: rgba(12, 22, 24, 0.96);
+  backdrop-filter: blur(14px);
+  color: var(--final-ink);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.guided-tutor details[open] summary {
+  color: var(--final-mint);
+  font-weight: 600;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--final-line);
+}
+
+.guided-tutor .tutor-turns {
+  max-height: 24dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 6px 0;
+  color: var(--final-ink);
+}
+
+.guided-tutor .tutor-context {
+  color: var(--final-muted);
+  font-size: 0.78rem;
+  margin: 6px 0 2px;
+}
+
+.guided-tutor .tutor-providers {
+  display: none;
+}
+
+/* Sound settings panel inside Settings modal */
+.sound-settings {
+  display: grid;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--final-line);
+  margin-top: 12px;
+}
+
+.sound-settings h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--final-ink);
+}
+
+.sound-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.sound-row button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(130, 219, 200, 0.3);
+  background: rgba(130, 219, 200, 0.1);
+  color: var(--final-ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.sound-row button[aria-pressed="true"] {
+  background: var(--final-mint);
+  color: var(--final-mint-ink);
+  font-weight: 600;
+}
+
+.sound-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--final-mint);
+}
+
+.sound-note,
+.sound-credit {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--final-muted);
+}
+
+.sound-credit a {
+  color: var(--final-mint);
+}
+
+/* Visual sound-cue pill (accessible on-screen equivalent) */
+.aimers-cue-note {
+  background: rgba(12, 26, 26, 0.95);
+  border: 1px solid rgba(130, 219, 200, 0.45);
+  color: var(--final-mint);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+}
+
+/* Hide celebration burst cleanly under reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .final-orb,
+  .final-progress-fill,
+  .chem-coeff-btn,
+  .final-check-pill {
+    transition: none !important;
+  }
+  .trail-celebration {
+    display: none !important;
+  }
+}
