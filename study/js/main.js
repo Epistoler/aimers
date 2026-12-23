@@ -16,7 +16,7 @@ import * as progress from "./progress.js";
 import * as board from "./board.js";
 import * as settings from "./settings.js";
 import * as atlas from "./atlas.js";
-import * as command from "./command.js?v=relay-chat-empty";
+import * as command from "./command.js?v=production-activity";
 import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js?v=reference";
 import { registerStudio } from "./studio.js";
 import { registerConnections } from "./connections.js";

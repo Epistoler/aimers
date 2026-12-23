@@ -482,10 +482,27 @@
   width: min(100%, 48rem);
   margin-inline: auto;
   display: grid;
-  grid-template-rows: auto minmax(14rem, 1fr) auto;
+  grid-template-rows: auto auto minmax(12rem, 1fr) auto;
   min-height: 55dvh;
 }
 .teacher-chat-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; }
+.production-activity {
+  min-width: 0;
+  padding: .6rem 0 .75rem;
+  margin-block: .45rem .7rem;
+  border-block: 1px solid #345058;
+  font-size: .88rem;
+}
+.production-activity-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem .95rem; }
+.production-activity-heading h2 { margin: 0 auto 0 0; font: 600 1rem system-ui; }
+.production-activity-heading a { color: #a5e8d5; padding-block: .2rem; }
+#prodConsoleRoot .production-activity p { margin: .35rem 0; color: #a9c2c5; }
+.production-metrics, .production-focus-jobs { list-style: none; padding: 0; margin: .45rem 0 0; }
+.production-metrics { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
+.production-metrics b { color: #a5e8d5; font-variant-numeric: tabular-nums; }
+.production-focus-jobs { display: grid; gap: .55rem; }
+.production-focus-jobs small { display: block; color: #a9c2c5; overflow-wrap: anywhere; }
+#aiJobProposal { margin-block: .6rem; }
 .teacher-chat-provider select {
   min-height: 44px;
   max-width: 100%;
@@ -506,7 +523,7 @@
   scrollbar-width: thin;
   scrollbar-color: #54707c transparent;
 }
-#prodConsoleRoot .study-chat-start { padding: clamp(1.3rem, 7dvh, 5rem) 0 1.2rem; }
+#prodConsoleRoot .study-chat-start { padding: clamp(.8rem, 3dvh, 2rem) 0 1.2rem; }
 #prodConsoleRoot .study-chat-start > .tool-icon { color: var(--chat-accent); font-size: 1.35rem; }
 #prodConsoleRoot .study-chat-start h2 {
   margin: .5rem 0 .7rem;
