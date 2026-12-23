@@ -6,7 +6,7 @@ import { mountStudyAudio, soundControls, syncStudyAudio } from "./study-audio.js
 const TEACHER_NAV = [
   ["Create and review", [
     ["/studio", "Curriculum", "See chapter coverage and review exact lesson drafts"],
-    ["/connections", "API connections", "Add keys, discover free models and manage student eligibility"],
+    ["/connections", "Relay & providers", "See all 8 Private Relay providers, models, and Cloud keys"],
     ["/studio/activity", "Provider activity", "See the models and tasks recorded by the gateway"],
     ["/create", "Create a chapter", "Choose a chapter and open Curriculum Studio"],
     ["/command/ask", "Ask AIMERS", "Give guidance and review an AI proposal"],
