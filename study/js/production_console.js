@@ -5,6 +5,7 @@ import { icon } from "./icons.js";
 import { studioLinks } from "./studio.js";
 import { makeProductionPlan, wantsPlan } from "./production-plan.js";
 import { providerChoiceMarkup, providerChoiceNames } from "./production-providers.js";
+import { teacherReplyMarkup, wantsContentCounts, fetchContentCounts } from "./teacher-chat.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -141,6 +142,7 @@ export async function mountProductionConsole() {
   if (!root?.isConnected) return;
 
   let pendingProposal = null;
+  let renderedTurns = 0;
 
   function renderAll() {
     if (!root.isConnected) return;
@@ -162,17 +164,23 @@ export async function mountProductionConsole() {
     // 2. Chat log
     const log = $("#aiChatLog");
     if (log) {
+      const previousScroll = log.scrollTop;
+      const showLatest = renderedTurns < state.chat.length;
       log.innerHTML = state.chat.map((t) => `
         <div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
           <small class="chat-author">${t.role === "user" ? "You" : "AIMERS"}</small>
-          <div class="chat-message">${esc(t.content)}</div>
+          <div class="chat-message">${t.role === "user" ? esc(t.content) : teacherReplyMarkup(t.content)}</div>
           ${t.model ? `<small class="mut">Answered by ${esc(t.model)}</small>` : ""}
           ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
         </div>`).join("");
       log.hidden = !state.chat.length;
       const start = $("#aiChatStart");
       if (start) start.hidden = state.chat.length > 0;
-      log.scrollTop = log.scrollHeight;
+      const latest = log.lastElementChild;
+      log.scrollTop = showLatest && latest
+        ? log.scrollTop + latest.getBoundingClientRect().top - log.getBoundingClientRect().top
+        : previousScroll;
+      renderedTurns = state.chat.length;
     }
 
     // 3. Plan proposal approval card
@@ -343,6 +351,14 @@ export async function mountProductionConsole() {
     const submit = $("#btnAiSend");
     if (submit) submit.disabled = true;
     try {
+      if (wantsContentCounts(message)) {
+        const content = await fetchContentCounts(S.sb);
+        if (!root.isConnected) return;
+        state.chat.push({role:"user", content:message}, {role:"assistant", content});
+        if (input.value.trim() === message) input.value = "";
+        renderAll();
+        return;
+      }
       const planning = wantsPlan(message);
       if (planning) {
         try {

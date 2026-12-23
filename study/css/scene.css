@@ -470,6 +470,10 @@
 }
 #prodConsoleRoot .chat-author { display: block; color: #adc6ce; margin-bottom: .16rem; font-size: .73rem; }
 #prodConsoleRoot .chat-message { white-space: pre-wrap; }
+#prodConsoleRoot .chat-message :is(h2, p, ul, ol) { margin: 0 0 .55rem; }
+#prodConsoleRoot .chat-message h2 { font: inherit; font-weight: 750; margin-top: .85rem; }
+#prodConsoleRoot .chat-message :is(ul, ol) { padding-inline-start: 1.35rem; }
+#prodConsoleRoot .chat-message > :last-child { margin-bottom: 0; }
 .study-view #prodConsoleRoot .sg-chat-bubble.user { margin-inline-start: auto; padding: .5rem .75rem; background: #17333b; }
 .study-view #prodConsoleRoot .study-chat textarea { border-radius: .7rem; border: 1px solid #4d6e78; padding: .65rem .85rem; resize: vertical; min-width: 0; }
 #aiPlanProposalCard { border-top: 1px solid #49636d !important; padding: .65rem 0; }
