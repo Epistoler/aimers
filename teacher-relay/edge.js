@@ -1,4 +1,4 @@
-import { siteToolsPrompt } from "./site-tools.js";
+import { siteToolsPrompt, siteToolsReply } from "./site-tools.js";
 
 // Installed inside the existing AIMERS API, which authenticates teachers and paired hosts.
 export function installTeacherRelay(H, {bad, nowIso}) {
@@ -88,15 +88,20 @@ export function installTeacherRelay(H, {bad, nowIso}) {
       .eq("conversation_id", own.id).order("created_at", {ascending: false}).order("id", {ascending: false}).limit(12));
     return {request: {
       id: claimed.id, claim_id: claimed.claim_id,
-      message: claimed.site_tools ? await siteToolsPrompt(sv, claimed.message) : claimed.message,
+      message: claimed.site_tools ? await siteToolsPrompt(sv, claimed.message, claimed.id) : claimed.message,
       families: claimed.families.filter(name => online.includes(name)),
       history: turns.reverse().map(turn => ({role: turn.role, text: turn.text.slice(0, 1000)})),
     }};
   };
   H.host_teacher_chat_finish = async ({sv, b}) => {
-    const reply = typeof b.reply === "string" ? b.reply.trim().slice(0, 16000) : "";
+    const id = requestId(b.request_id), claimId = requestId(b.claim_id);
+    const job = read(await sv.from(requests).select("site_tools").eq("id", id)
+      .eq("host_id", b.host_id).eq("claim_id", claimId).maybeSingle());
+    if (!job) bad("This Relay chat request has expired or its claim is invalid.", 409);
+    const raw = typeof b.reply === "string" ? b.reply.trim() : "";
+    const reply = (job.site_tools ? siteToolsReply(raw, id) : raw).slice(0, 16000);
     const ok = read(await sv.rpc("finish_teacher_relay_chat", {
-      p_request: requestId(b.request_id), p_host: b.host_id, p_claim: requestId(b.claim_id),
+      p_request: id, p_host: b.host_id, p_claim: claimId,
       p_reply: reply || null, p_family: reply ? b.family : null,
       p_model: reply && typeof b.model === "string" ? b.model.slice(0, 120) : null,
     }));
