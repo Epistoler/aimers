@@ -1,7 +1,7 @@
 // Educator Academic Command Centre & Power Scheduling (#/command).
 import { $, S, esc, need, toast, route } from "./core.js";
 import { view } from "./shell.js";
-import { renderProductionConsoleHtml, mountProductionConsole } from "./production_console.js?v=gateway-guidance-1";
+import { renderProductionConsoleHtml, mountProductionConsole } from "./production_console.js?v=teacher-chat-history";
 import { openTeacherRoom } from "./study-room.js";
 
 const CHAPTER_CATALOG = [
