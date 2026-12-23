@@ -1,3 +1,5 @@
+import { readSiteAction } from "./production-activity.js";
+
 const historyLimit = 40;
 
 export function teacherChatHistory(accountId) {
@@ -38,10 +40,10 @@ export async function fetchTeacherChatTurns(db, accountId, threadId) {
     .eq("conversation_id", threadId).eq("educator_conversations.user_id", accountId)
     .order("created_at", {ascending: false}).order("id", {ascending: false}).limit(250);
   if (error) throw error;
-  return data.reverse().map(turn => ({
-    role: turn.role,
-    content: turn.text,
-    model: turn.role === "assistant" && turn.model_used !== "deterministic_fallback"
-      ? (turn.provider_used || turn.model_used) : "",
-  }));
+  return data.reverse().map(turn => {
+    const {content, action} = turn.role === "assistant" ? readSiteAction(turn.text) : {content:turn.text};
+    return {role:turn.role, content, link: action?.type === "open" ? action.target : undefined,
+      model: turn.role === "assistant" && turn.model_used !== "deterministic_fallback"
+        ? (turn.provider_used || turn.model_used) : ""};
+  });
 }

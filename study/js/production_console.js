@@ -1,12 +1,14 @@
 // Remote Academic Production Host, Persistent AIMERS AI Assistant & Production Calendar.
 // Docked inside the unified Spatial Glassmorphic Educator Command Centre (#/command).
-import { $, S, esc, toast, api } from "./core.js";
+import { $, S, esc, toast, api, confirmBox } from "./core.js";
 import { icon } from "./icons.js";
 import { studioLinks } from "./studio.js";
-import { makeProductionPlan, wantsPlan } from "./production-plan.js";
+import { makeProductionPlan, productionTime, wantsPlan } from "./production-plan.js";
 import { providerChoiceMarkup, providerChoiceNames } from "./production-providers.js";
 import { teacherReplyMarkup, wantsContentCounts, fetchContentCounts } from "./teacher-chat.js";
 import { teacherChatHistory, fetchTeacherChatHistory, fetchTeacherChatTurns } from "./teacher-chat-history.js";
+import { asksForProgress, focusJobs, jobDate, jobPercent, jobReceipts, productionLinks,
+  productionSummary, progressReply, providerStages, readSiteAction, stageLabel } from "./production-activity.js";
 
 export const JOB_KINDS = [
   ["chapter_creation", "Chapter Creation"],
@@ -46,6 +48,14 @@ async function runtimeCall(path, method = "GET", body = null) {
 
 export function renderProductionConsoleHtml(focus = "ask") {
   const title = {ask: "Talk to AIMERS", production: "Production queue", review: "Review drafts"}[focus];
+  const activity = `<section class="production-activity" aria-label="Live production">
+    <div class="production-activity-heading"><h2>Live production</h2>
+      <a href="#/command/production">Schedule ${icon("arrow-right")}</a>
+      <a href="#/calendar">Calendar</a>
+      <a href="#/command/review">Review drafts</a>
+    </div>
+    <div id="aiProductionPulse"><p>Checking the live queue…</p></div>
+  </section>`;
   return `
   <section class="study-focus flow-heading" id="prodConsoleRoot" aria-label="${title}" data-console-view="${focus}">
     ${focus === "ask" ? "" : studioLinks()}
@@ -83,6 +93,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
                 </select>
               </label>
             </header>
+            ${activity}
             <div class="teacher-chat-transcript" id="aiChatTranscript">
               <div class="study-chat-start" id="aiChatStart">
                 ${icon("sparkles")}
@@ -91,6 +102,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
               </div>
               <div class="sg-chat-log" id="aiChatLog" role="log" aria-label="Conversation"></div>
               <div id="aiPlanProposalCard" class="okb small" hidden></div>
+              <div id="aiJobProposal" hidden></div>
               <p id="aiChatStatus" role="status"></p>
             </div>
             <form class="teacher-chat-composer" id="aiChatForm">
@@ -102,6 +114,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
 
       <!-- IST Production Calendar & Queue -->
       <div class="study-panel" ${focus === "production" ? "" : "hidden"}>
+        ${focus === "production" ? activity : ""}
         <details class="study-details"><summary>Schedule a job · IST</summary>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <div class="grow">
@@ -148,7 +161,12 @@ export async function mountProductionConsole() {
   const state = defaultState();
   const root = $("#prodConsoleRoot");
 
-  async function getStatus() {
+  let refresh = null;
+  function getStatus() {
+    refresh ||= readStatus().finally(() => { refresh = null; });
+    return refresh;
+  }
+  async function readStatus() {
     try {
       const rtHosts = await runtimeCall("/api/v1/educator/production/hosts");
       const live = rtHosts ? {
@@ -157,16 +175,18 @@ export async function mountProductionConsole() {
         artifacts: (await runtimeCall("/api/v1/educator/production/artifacts")).artifacts,
       } : await api("prod_list", {});
       if (![live.hosts, live.jobs, live.artifacts].every(Array.isArray)) throw Error("Invalid production status.");
-      Object.assign(state, live, {connected: true});
-    } catch (error) {
+      Object.assign(state, live, {connected: true, refreshedAt: Date.now()});
+    } catch {
       state.connected = false;
-      toast(error.message || "AIMERS production connection is unavailable.", "bad");
     }
   }
 
   if (!root?.isConnected) return;
 
   let pendingProposal = null;
+  let pendingJobAction = null;
+  let queueMarkup = "";
+  let pulseMarkup = "";
   let renderedTurns = -1;
   let sending = false, queueing = false, opening = false;
   const chat = root.dataset.consoleView === "ask";
@@ -257,6 +277,7 @@ export async function mountProductionConsole() {
       state.chat = turns;
       state.conversation_id = local?.conversationId || cloud?.id || null;
       pendingProposal = local?.proposal || null;
+      pendingJobAction = null;
       renderedTurns = -1;
       input.value = "";
       status.textContent = "";
@@ -272,7 +293,7 @@ export async function mountProductionConsole() {
     }
   }
 
-  function renderAll() {
+  function renderAll({quiet = false} = {}) {
     if (!root.isConnected) return;
     // 1. Host beacon
     const host = state.hosts[0];
@@ -289,15 +310,43 @@ export async function mountProductionConsole() {
       : relayOnline === true ? "Personal PC and AI relay online" : "Personal PC online";
     if (offlineBanner) offlineBanner.hidden = offlineBanner.dataset.productionNotice !== "production" || !state.connected || !!isOnline;
 
+    const pulse = root.querySelector("#aiProductionPulse");
+    if (pulse && (state.refreshedAt || !refresh)) {
+      const counts = productionSummary(state);
+      const active = chat ? focusJobs(state.jobs).filter(job => !["cancelled", "completed"].includes(job.status)).slice(0, 2) : [];
+      const numbers = [[counts.scheduled, "Scheduled"], [counts.running, "Running"],
+        [counts.completed, "Completed"], [counts.blocked, "Paused or failed"], [counts.drafts, "Staged drafts"]];
+      const agents = providerStages(state.jobs, state.artifacts);
+      const markup = !state.refreshedAt && !state.connected
+        ? '<p>Live production is unavailable. AIMERS will retry.</p>'
+        : `<p class="production-worker">${!state.connected ? "Showing the last confirmed queue" : !isOnline ? "Worker offline" :
+            relayOnline === false ? "Worker online · Relay unavailable" : "Worker online"}
+          ${counts.partial ? " · Recent jobs only" : ""}</p>
+          <ul class="production-metrics">${numbers.map(([number, label]) => `<li><b>${number}</b> ${label}</li>`).join("")}</ul>
+          ${agents.length ? `<details><summary>Model activity · ${agents.reduce((sum, [, count]) => sum + count, 0)} recorded stages</summary>
+            <ul>${agents.map(([model, count]) => `<li>${esc(model)} · ${count}</li>`).join("")}</ul></details>` : ""}
+          ${active.length ? `<ul class="production-focus-jobs">${active.map(job => `<li>
+            <strong>${esc(job.title || job.chapter_code)}</strong>
+            <small>${esc([stageLabel(job.stage || job.status), `${jobPercent(job)}%`, jobDate(job.scheduled_for)].filter(Boolean).join(" · "))}</small>
+            ${jobReceipts(job, state.artifacts).map(receipt => `<small>${esc(receipt)}</small>`).join("")}
+          </li>`).join("")}</ul>` : !counts.total ? "<p>No scheduled jobs yet.</p>" : ""}`;
+      if (markup !== pulseMarkup && !pulse.contains(document.activeElement)) {
+        const open = pulse.querySelector("details")?.open;
+        pulse.innerHTML = pulseMarkup = markup;
+        if (open && pulse.querySelector("details")) pulse.querySelector("details").open = true;
+      }
+    }
+
     // 2. Chat log
     const log = $("#aiChatLog");
-    if (log && renderedTurns !== state.chat.length) {
+    if (!quiet && log && renderedTurns !== state.chat.length) {
       const showLatest = renderedTurns < state.chat.length;
       log.innerHTML = state.chat.map((t) => `
         <div class="sg-chat-bubble ${t.role === "user" ? "user" : "assistant"}">
           <small class="chat-author">${t.role === "user" ? "You" : "AIMERS"}</small>
           <div class="chat-message">${t.role === "user" ? esc(t.content) : teacherReplyMarkup(t.content)}</div>
           ${t.model ? `<small class="mut">Answered by ${esc(t.model)}</small>` : ""}
+          ${Object.hasOwn(productionLinks, t.link) ? `<a class="flow-action" href="#${productionLinks[t.link][1]}">${productionLinks[t.link][0]} ${icon("arrow-right")}</a>` : ""}
           ${t.connections ? '<a class="flow-action" href="#/connections">Open API connections</a>' : ""}
         </div>`).join("");
       log.hidden = !state.chat.length;
@@ -314,7 +363,7 @@ export async function mountProductionConsole() {
 
     // 3. Plan proposal approval card
     const propEl = $("#aiPlanProposalCard");
-    if (propEl) {
+    if (propEl && !quiet) {
       if (pendingProposal?.items?.length) {
         propEl.hidden = false;
         const proposed = pendingProposal;
@@ -367,6 +416,7 @@ export async function mountProductionConsole() {
             }
             pendingProposal = null;
             state.chat.push({ role: "assistant", content: "AIMERS confirmed the jobs in the production queue. Drafts appear for review after a worker finishes them." });
+            await getStatus();
           } catch (error) {
             toast(error.message, "bad");
           } finally {
@@ -381,33 +431,53 @@ export async function mountProductionConsole() {
       }
     }
 
+    const jobProposal = root.querySelector("#aiJobProposal");
+    if (jobProposal && !quiet) {
+      jobProposal.hidden = !pendingJobAction;
+      jobProposal.replaceChildren();
+      if (pendingJobAction) {
+        const proposed = pendingJobAction;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "flow-action";
+        button.textContent = `Confirm ${proposed.operation} · ${proposed.title}`;
+        button.onclick = async () => {
+          if (sending || queueing) return;
+          button.disabled = true;
+          if (await controlJob(proposed.id, proposed.operation)) pendingJobAction = null;
+          renderAll();
+        };
+        jobProposal.append(button);
+      }
+    }
+
     // 4. Jobs queue
     const qEl = $("#prodQueueList");
     if (qEl) {
-      qEl.innerHTML = state.jobs.length ? state.jobs.map((j) => `
+      const markup = state.jobs.length ? focusJobs(state.jobs).map((j) => `
         <div class="atlas-node" style="margin-bottom:8px">
           <div class="row" style="justify-content:space-between;align-items:center;gap:6px">
             <b>${esc(j.title || j.chapter_code)}</b>
-            <span class="${j.status === "running" ? "sg-stage-pulse" : "pill"}">${esc(j.status)} · ${j.progress_pct || 0}%</span>
+            <span class="${j.status === "running" ? "sg-stage-pulse" : "pill"}">${esc(stageLabel(j.status))} · ${jobPercent(j)}%</span>
           </div>
-          <div class="small mut">${esc(j.chapter_code)} · ${esc(j.job_kind)} · P${j.priority || 3} · ${esc(
-            new Date(j.scheduled_for).toLocaleString("en-IN", {timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short"})
-          )} IST</div>
+          <div class="small mut">${esc([j.chapter_code, stageLabel(j.job_kind), `P${j.priority || 3}`, jobDate(j.scheduled_for)].filter(Boolean).join(" · "))}</div>
+          <p class="small">Latest stage · ${esc(stageLabel(j.stage || j.status))}${j.stage_at ? ` · ${esc(jobDate(j.stage_at))}` : ""}</p>
+          ${jobReceipts(j, state.artifacts).map(receipt => `<div class="small mut">${esc(receipt)}</div>`).join("")}
+          ${j.error_message ? `<p class="small">${esc(j.error_message)}</p>` : ""}
           <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
             ${j.status === "paused" || j.status === "quota_paused" ? `<button class="small" data-job-act="resume" data-job-id="${esc(j.id)}" type="button">Resume</button>` : ""}
             ${["scheduled", "queued", "running"].includes(j.status) ? `<button class="small" data-job-act="pause" data-job-id="${esc(j.id)}" type="button">Pause</button>` : ""}
             ${j.status !== "cancelled" && j.status !== "completed" ? `<button class="small" data-job-act="cancel" data-job-id="${esc(j.id)}" type="button">Cancel</button>` : ""}
           </div>
         </div>`).join("") : '<div class="small mut">No scheduled production jobs.</div>';
-
-      qEl.querySelectorAll("button[data-job-act]").forEach((btn) => {
-        btn.onclick = () => controlJob(btn.dataset.jobId, btn.dataset.jobAct);
-      });
+      if (markup !== queueMarkup && (!quiet || !qEl.contains(document.activeElement))) {
+        qEl.innerHTML = queueMarkup = markup;
+      }
     }
 
     // 5. Artifacts verification inspector
     const aEl = $("#prodArtifactList");
-    if (aEl) {
+    if (aEl && !quiet) {
       aEl.innerHTML = state.artifacts.length ? state.artifacts.map((a) => {
         const passed = a.deterministic_checks?.passed && a.independent_review?.approved;
         const draftModel = a.payload?.relay_provenance?.model_used;
@@ -463,14 +533,59 @@ export async function mountProductionConsole() {
       const saved = rt?.job || rt || (await api("prod_control", {job_id: jobId, action})).job;
       if (saved?.id !== jobId) throw Error("The server did not confirm this change.");
       state.jobs = state.jobs.map(row => row.id === jobId ? saved : row);
-      renderAll();
-    } catch (error) { toast(error.message, "bad"); }
+      await getStatus();
+      return true;
+    } catch (error) {
+      toast(error.message, "bad");
+      return false;
+    }
   }
 
   async function planFromMessage(message, id) {
     const known = await S.sb.from("curriculum_backlog").select("chapter_code,chapter_title,status").order("chapter_code");
     if (known.error) throw Error("The curriculum scope could not be verified.");
     return makeProductionPlan(message, known.data || [], id);
+  }
+
+  async function proposeSchedule(message, id) {
+    pendingProposal = await planFromMessage(message, id);
+    return `I found ${pendingProposal.scope}. Review the work and the start time before queuing.`;
+  }
+
+  async function replyWithSiteTools(result, requestId) {
+    const reply = String(result?.reply || result?.turn?.text || "").trim();
+    if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
+    state.conversation_id = result.conversation_id;
+    const model = String(result.provider || result.model || result.turn?.provider || result.turn?.model || "").trim().slice(0, 120);
+    const {content, action} = readSiteAction(reply);
+    if (action?.type === "progress") {
+      await getStatus();
+      return {content: progressReply(state), link: "schedule"};
+    }
+    if (action?.type === "open") return {content: content || "Open this area of AIMERS to continue.", link: action.target, model};
+    if (action?.type === "schedule") {
+      try {
+        return {content: await proposeSchedule(action.request, requestId), model};
+      } catch (error) {
+        return {content:error.message, link:"schedule", model};
+      }
+    }
+    if (action?.type === "job") {
+      await getStatus();
+      const job = state.connected && state.jobs.find(item => item.id === action.id);
+      const valid = job && {
+        pause: ["scheduled", "queued", "running"],
+        resume: ["paused", "quota_paused"],
+        cancel: ["scheduled", "queued", "running", "paused", "quota_paused", "failed"],
+      }[action.operation].includes(job.status);
+      if (!valid) return {content:"I couldn’t confirm a matching job you can change. Open the schedule to choose it.", link:"schedule", model};
+      pendingJobAction = {id: job.id, operation: action.operation, title: job.title || job.chapter_code};
+      return {content:"I found the job. Confirm the change below.", model};
+    }
+    if (/^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply)) {
+      return {content:"AIMERS couldn’t get a chat reply. You can check API connections or open the schedule here.", connections:true};
+    }
+    return {content: content || "I couldn’t turn that into a site action.", model};
   }
 
   async function sendChat() {
@@ -481,35 +596,33 @@ export async function mountProductionConsole() {
     submit.disabled = true;
     input.value = "";
     state.chat.push({role:"user", content:message});
+    pendingJobAction = null;
     status.textContent = "AIMERS is working…";
     renderAll();
     try {
+      let turn;
+      const newTime = pendingProposal && !pendingProposal.locked && productionTime(message);
       if (wantsContentCounts(message)) {
-        const content = await fetchContentCounts(S.sb);
-        state.chat.push({role:"assistant", content});
+        turn = {content: await fetchContentCounts(S.sb)};
+      } else if (asksForProgress(message)) {
+        await getStatus();
+        turn = {content: progressReply(state), link:"schedule"};
+      } else if (newTime && /^(?:(?:please|actually)\s+)*(?:(?:make|move|change|start|queue|schedule) (?:it|this|them)(?: for| to)?\s+|(?:set|change) (?:the )?(?:time|date)(?: to)?\s+)?(?:today|tomorrow|\d{4}-\d{2}-\d{2})\b/i.test(message)) {
+        pendingProposal.when = newTime;
+        turn = {content:`Updated the proposed start to ${jobDate(newTime + ":00+05:30")}. Review the schedule before queuing.`};
       } else if (wantsPlan(message)) {
         try {
-          pendingProposal = await planFromMessage(message, request_id);
-          state.chat.push({role:"assistant",
-            content:`I found ${pendingProposal.scope}. Choose a start time and review the provider choices before queuing.`});
-        } catch (error) {
-          state.chat.push({role:"assistant", content:error.message});
-        }
-      } else {
-        const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata"};
+          turn = {content: await proposeSchedule(message, request_id)};
+        } catch { /* Let the selected provider interpret references and follow-up instructions. */ }
+      }
+      if (!turn) {
+        const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata", site_tools:true};
         const result = provider.value === "cloud"
           ? await api("educator_chat", request)
           : await sendViaRelay(request, provider.value);
-        const reply = String(result?.reply || result?.turn?.text || "").trim();
-        if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
-        state.conversation_id = result.conversation_id;
-        const statusReply = /^Live AIMERS telemetry\s*:/i.test(reply) || /Settings\s*→\s*AI\b/i.test(reply);
-        const model = String(result.provider || result.model || result.turn?.provider || result.turn?.model || "").trim().slice(0, 120);
-        const turn = statusReply
-          ? {content:"AIMERS couldn’t get a chat reply. You can check the API connections or still prepare a schedule here.", connections:true}
-          : {content:reply, model};
-        state.chat.push({role:"assistant", ...turn});
+        turn = await replyWithSiteTools(result, request_id);
       }
+      state.chat.push({role:"assistant", ...turn});
       saveChat();
       status.textContent = "";
     } catch (error) {
@@ -572,6 +685,7 @@ export async function mountProductionConsole() {
         const time = $("#prodWhen").value;
         await addJob(chapter, kind, `${chapter} · ${kind}`, time ? time + ":00+05:30" : "",
           Number($("#prodPriority").value) || 3, $("#prodRecurrence").value || "");
+        await getStatus();
         renderAll();
         toast("AIMERS confirmed the job in the production queue.");
       } catch (error) { toast(error.message, "bad"); }
@@ -579,7 +693,29 @@ export async function mountProductionConsole() {
     };
   }
 
+  const queue = root.querySelector("#prodQueueList");
+  if (queue) queue.onclick = async event => {
+    const button = event.target.closest("[data-job-act]");
+    if (!button || button.disabled) return;
+    const {jobId, jobAct} = button.dataset;
+    if (jobAct === "cancel" && !await confirmBox("Cancel this production job?", "Cancel job")) return;
+    button.disabled = true;
+    await controlJob(jobId, jobAct);
+    button.disabled = false;
+    renderAll();
+  };
+
+  const initial = getStatus();
   renderAll();
-  await getStatus();
+  await initial;
   renderAll();
+  async function refreshVisible() {
+    if (!root.isConnected) return;
+    if (!document.hidden) {
+      await getStatus();
+      renderAll({quiet:true});
+    }
+    if (root.isConnected) setTimeout(refreshVisible, 12000);
+  }
+  setTimeout(refreshVisible, 12000);
 }

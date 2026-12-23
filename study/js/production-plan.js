@@ -13,10 +13,23 @@ const words = value => " " + String(value || "").toLowerCase().replace(/[^a-z0-9
 const exact = message => message.toUpperCase().match(/\b(?:MATH|SCI|SST|ENG)-10-[A-Z0-9]+\b/g) || [];
 const allChapters = message => /\ball (?:chapters|units)\b/i.test(message);
 
-export const wantsPlan = message => allChapters(message) || exact(message).length > 0 ||
-  /\b(?:schedule|prepare|create|upload|generate|set)\b/i.test(message);
+export const wantsPlan = message =>
+  /^(?:(?:please|can you|could you|would you)\s+)*(?:schedule|prepare|generate|produce|draft|queue)\b/i.test(message.trim());
 
-export function makeProductionPlan(message, units, id) {
+export function productionTime(message, now = Date.now()) {
+  const supplied = message.match(/\b(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})\b/);
+  if (supplied) return `${supplied[1]}T${supplied[2]}`;
+  const relative = message.match(/\b(today|tomorrow)(?:\s+at)?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
+  if (!relative) return "";
+  const [, day, hour, minutes = "00", meridiem] = relative;
+  const numericHour = Number(hour);
+  if (Number(minutes) > 59 || (meridiem ? numericHour < 1 || numericHour > 12 : numericHour > 23 || !relative[3])) return "";
+  const localHour = meridiem ? numericHour % 12 + (meridiem.toLowerCase() === "pm" ? 12 : 0) : numericHour;
+  const shifted = new Date(now + (330 + (day.toLowerCase() === "tomorrow" ? 1440 : 0)) * 60000);
+  return shifted.toISOString().slice(0, 10) + "T" + String(localHour).padStart(2, "0") + ":" + minutes;
+}
+
+export function makeProductionPlan(message, units, id, now = Date.now()) {
   const current = units.filter(unit => unit.status !== "deleted_rationalised");
   const catalogue = new Map(current.map(unit => [unit.chapter_code, unit]));
   const codes = new Set(exact(message));
@@ -34,14 +47,19 @@ export function makeProductionPlan(message, units, id) {
   const kinds = [];
   if (/\b(?:test|assessment|quiz|exam)s?\b/i.test(message)) kinds.push("assessment_creation");
   if (/\b(?:question|practice)s?\b/i.test(message)) kinds.push("question_generation");
-  if ((!kinds.length && selected.length) || /\b(?:lesson|content|slide|upload)s?\b/i.test(message)) kinds.push("chapter_creation");
-  const supplied = message.match(/\b(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})\b/);
+  if (/\b(?:visuali[sz]ation|manim)s?\b/i.test(message)) kinds.push("manim_visual");
+  if (/\binteractive slides?\b/i.test(message)) kinds.push("actai_slides");
+  if (/\b(?:worked examples?|marking schemes?)\b/i.test(message)) kinds.push("worked_examples");
+  if (/\b(?:revision|spaced practice)\b/i.test(message)) kinds.push("revision_material");
+  if (/\b(?:previous.year questions?|pyqs?)\b/i.test(message)) kinds.push("authentic_pyq_ingestion");
+  if (/\b(?:repair|correct|improve)\b/i.test(message)) kinds.push("content_repair");
+  if (!kinds.length || /\b(?:lesson|content)s?\b/i.test(message) && !kinds.includes("content_repair")) kinds.push("chapter_creation");
   const label = code => {
     const [,family,number] = code.match(/^(\w+)-10-CH(\d+)$/) || [];
     const title = catalogue.get(code).chapter_title;
     return family && title ? `${subjectNames[family] || family} Chapter ${Number(number)} · ${title}` : title || code;
   };
-  return {id, when:supplied ? `${supplied[1]}T${supplied[2]}` : "",
+  return {id, when:productionTime(message, now),
     scope:selected.length === 1 ? label(selected[0]) : `${selected.length} chapters`,
     items:selected.flatMap(chapter_code => kinds.map(job_kind =>
       ({chapter_code, job_kind, label:label(chapter_code), priority:3})))};
