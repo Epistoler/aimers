@@ -485,6 +485,16 @@
   grid-template-rows: auto minmax(14rem, 1fr) auto;
   min-height: 55dvh;
 }
+.teacher-chat-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; }
+.teacher-chat-provider select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: .3rem .5rem;
+  border: 1px solid var(--chat-line);
+  border-radius: .45rem;
+  background: #14272e;
+  color: var(--chat-accent);
+}
 #prodConsoleRoot[data-console-view="ask"] h1 {
   font: 500 clamp(1.1rem, 3vw, 1.4rem)/1.15 Lexend, system-ui, sans-serif;
   margin: .4rem 0 .8rem;

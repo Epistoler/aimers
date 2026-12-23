@@ -73,7 +73,16 @@ export function renderProductionConsoleHtml(focus = "ask") {
             <ul id="aiChatThreads" aria-label="Saved conversations"></ul>
           </details>
           <div class="teacher-chat-main">
-            <h1>${title}</h1>
+            <header class="teacher-chat-heading">
+              <h1>${title}</h1>
+              <label class="teacher-chat-provider">
+                <span class="study-sr">Chat provider</span>
+                <select id="aiChatProvider" aria-label="Chat provider">
+                  <option value="relay">Private Relay · Automatic</option>
+                  <option value="cloud">Cloud chat</option>
+                </select>
+              </label>
+            </header>
             <div class="teacher-chat-transcript" id="aiChatTranscript">
               <div class="study-chat-start" id="aiChatStart">
                 ${icon("sparkles")}
@@ -168,12 +177,47 @@ export async function mountProductionConsole() {
   const historyStatus = root.querySelector("#aiChatHistoryStatus");
   const input = root.querySelector("#aiChatInput");
   const submit = root.querySelector("#btnAiSend");
+  const provider = root.querySelector("#aiChatProvider");
   const threads = root.querySelector("#aiChatThreads");
   const historyPanel = root.querySelector("#aiChatHistory");
   const newChat = root.querySelector("#btnNewAiChat");
   const desktop = window.matchMedia("(min-width: 760px)");
   let activeId = null;
   let cloudThreads = [];
+
+  async function refreshChatProviders() {
+    try {
+      const result = await api("teacher_relay_status", {});
+      if (!root.isConnected || !Array.isArray(result.families)) return;
+      const previous = provider.value;
+      const names = {cloudflare: "Cloudflare", openrouter: "OpenRouter", groq: "Groq",
+        gemini: "Gemini", codex: "Codex", antigravity: "Antigravity", copilot: "GitHub Copilot", kiro: "Kiro"};
+      provider.options.length = 2;
+      for (const family of result.families) {
+        provider.add(new Option(Object.hasOwn(names, family) ? names[family] : family, family));
+      }
+      if (previous && ![...provider.options].some(option => option.value === previous)) {
+        provider.add(new Option(previous + " · unavailable", previous));
+      }
+      provider.value = previous || "relay";
+    } catch {
+      // Cloud remains a choice if Relay status cannot be reached.
+    }
+  }
+
+  async function sendViaRelay(request, family) {
+    await api("teacher_relay_send", {...request, family: family === "relay" ? null : family});
+    const deadline = Date.now() + 240000;
+    while (Date.now() < deadline && root.isConnected) {
+      const result = await api("teacher_relay_result", {request_id: request.request_id});
+      if (result.state === "done") return result;
+      if (result.state === "failed") throw Error("The selected Relay provider couldn’t answer. Try again or pick another provider.");
+      if (result.state === "expired") break;
+      status.textContent = result.state === "running" ? "Your Relay provider is writing…" : "Waiting for your private Relay…";
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    throw Error("Your Relay reply didn’t arrive in time. Reopen the conversation to check for a saved reply.");
+  }
 
   function renderHistory() {
     if (!history || !root.isConnected) return;
@@ -453,8 +497,9 @@ export async function mountProductionConsole() {
         }
       } else {
         const request = {message, request_id, conversation_id:state.conversation_id, timezone_name:"Asia/Kolkata"};
-        const rt = await runtimeCall("/api/v1/educator/assistant/chat", "POST", request);
-        const result = rt || await api("educator_chat", request);
+        const result = provider.value === "cloud"
+          ? await api("educator_chat", request)
+          : await sendViaRelay(request, provider.value);
         const reply = String(result?.reply || result?.turn?.text || "").trim();
         if (!result?.conversation_id || !reply) throw Error("AIMERS did not return a saved conversation.");
         state.conversation_id = result.conversation_id;
@@ -481,6 +526,8 @@ export async function mountProductionConsole() {
   if (chat) {
     const form = root.querySelector("#aiChatForm");
     form.onsubmit = event => { event.preventDefault(); sendChat(); };
+    provider.onfocus = refreshChatProviders;
+    refreshChatProviders();
     input.onkeydown = event => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();

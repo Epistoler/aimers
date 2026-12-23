@@ -120,7 +120,7 @@ export function mountStudyAudio(root) {
     for (const controls of root.querySelectorAll(".study-audio[open]")) {
       if (!controls.contains(event.target)) controls.open = false;
     }
-    if (event.target.closest(".focus-path a,.subject-map a,.trail-feature,.welcome-signal")) studyCue("open");
+    if (event.target.closest(".focus-path a,.subject-map a,.trail-feature,.reference-enter")) studyCue("open");
   });
   root.addEventListener("keydown", event => {
     const controls = event.target.closest(".study-audio");

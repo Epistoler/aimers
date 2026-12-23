@@ -60,6 +60,11 @@ function mountStudyShell(groups, home) {
     <div class="study-shell" data-role="${home === "/command" ? "teacher" : "student"}">
       <header class="study-header">
         <a class="study-wordmark" href="#${home}" aria-label="AIMERS study room" title="Return to your room">A<span>.</span></a>
+        ${home === "/workspace" ? `<nav data-study-navigation aria-label="Study navigation">
+          <a href="#/learn" aria-label="Study" title="Study">${icon("book-open-text")}</a>
+          <a href="#/exams" aria-label="Practice" title="Practice">${icon("pencil-line")}</a>
+          <a href="#/progress" aria-label="Progress" title="Progress">${icon("chart-no-axes-combined")}</a>
+        </nav>` : ""}
         <div class="study-header-tools">${soundControls()}<button class="study-workspace-link scene-icon" type="button" aria-label="Workspace" title="Workspace" data-workspace-open aria-haspopup="dialog">${icon("command")}</button></div>
       </header>
       <main id="view" class="study-view" tabindex="-1"></main>
