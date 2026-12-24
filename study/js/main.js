@@ -1,7 +1,7 @@
 // Start-up: connect, check who is logged in, then show the right screens for a teacher or a student.
 import { $, S, loadConfig, saveConfig, connect, route, runRoute, go, here, isTeacher, esc } from "./core.js";
 import { authScreen, pendingScreen, setupScreen, loadMe } from "./auth.js";
-import { mountShell, soon } from "./shell.js?v=workspace-v1";
+import { mountShell, soon } from "./shell.js?v=live-pane-v1";
 import * as students from "./students.js";
 import * as lessons from "./lessons.js";
 import * as questions from "./questions.js";
@@ -16,10 +16,10 @@ import * as progress from "./progress.js";
 import * as board from "./board.js";
 import * as settings from "./settings.js";
 import * as atlas from "./atlas.js";
-import * as command from "./command.js?v=agents-v1";
+import * as command from "./command.js?v=live-pane-v1";
 import { registerStudentRoom, registerTeacherPreview, updateRoomFrame } from "./study-room.js?v=duo-sfx-v1";
-import { registerStudio } from "./studio.js?v=relay-hub-v1";
-import { registerConnections } from "./connections.js?v=relay-hub-v1";
+import { registerStudio } from "./studio.js?v=live-pane-v1";
+import { registerConnections } from "./connections.js?v=live-pane-v1";
 import { registerStudyPath } from "./study-path.js";
 
 const fatal = (m) => ($("#app").innerHTML = `<main class="auth"><div class="err">${esc(m)}</div></main>`);

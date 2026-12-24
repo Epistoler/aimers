@@ -2,7 +2,7 @@
 // Docked inside the unified Spatial Glassmorphic Educator Command Centre (#/command).
 import { $, S, esc, toast, api, confirmBox } from "./core.js";
 import { icon } from "./icons.js";
-import { studioLinks } from "./studio.js?v=relay-hub-v1";
+import { studioLinks } from "./studio.js?v=live-pane-v1";
 import { makeProductionPlan, productionTime, wantsPlan } from "./production-plan.js";
 import { providerChoiceMarkup, providerChoiceNames } from "./production-providers.js";
 import { teacherReplyMarkup, wantsContentCounts, fetchContentCounts } from "./teacher-chat.js";
@@ -78,7 +78,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
 
     <div>
       ${focus === "ask" ? `
-        <div class="cw-shell" id="aiWorkspace" data-empty="true" data-sidebar="open">
+        <div class="cw-shell" id="aiWorkspace" data-empty="true" data-sidebar="open" data-task-open="false" data-mobile-tab="chat">
           <div class="cw-backdrop" id="aiSidebarBackdrop" hidden></div>
           <aside class="cw-sidebar" id="aiSidebar" aria-label="Conversations">
             <div class="cw-sidebar-head">
@@ -93,7 +93,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
             <footer class="cw-sidebar-foot">
               <a class="cw-foot-link" href="#/command/production"><span>Queue</span><span class="cw-foot-count" id="aiNavQueueBadge"></span></a>
               <a class="cw-foot-link" href="#/command/review"><span>Drafts</span><span class="cw-foot-count" id="aiNavDraftsBadge"></span></a>
-              <a class="cw-foot-link" href="#/connections" id="aiNavRelay"><span class="cw-relay-dot" id="aiNavRelayDot"></span><span id="aiNavRelayText">Relay</span></a>
+              <a class="cw-foot-link" href="#/connections" id="aiNavRelay"><span class="cw-relay-dot" id="aiNavRelayDot"></span><span id="aiNavRelayText">AI models</span></a>
             </footer>
           </aside>
 
@@ -103,8 +103,16 @@ export function renderProductionConsoleHtml(focus = "ask") {
                 <button type="button" class="cw-icon-btn cw-open-sidebar" id="btnOpenSidebar" aria-label="Open sidebar" title="Open sidebar">${icon("menu")}</button>
                 <button type="button" class="cw-icon-btn cw-expand-sidebar" id="btnExpandSidebar" aria-label="Show sidebar" title="Show sidebar">${icon("panel-left")}</button>
                 <span class="cw-thread-title" id="aiThreadTitle"></span>
+                <span class="cw-task-chip" id="aiActiveTaskChip" hidden>
+                  <span id="aiActiveTaskChipLabel"></span>
+                  <button type="button" id="btnCloseActiveTask" aria-label="Close task">${icon("x")}</button>
+                </span>
               </div>
               <div class="cw-topbar-right">
+                <div class="cw-mobile-tabs" id="aiMobileTabs" hidden>
+                  <button type="button" data-mobile-tab="chat" class="is-active">Chat</button>
+                  <button type="button" data-mobile-tab="preview">Preview</button>
+                </div>
                 <button type="button" class="cw-icon-btn" id="btnChatWorkspace" aria-label="Workspace menu" title="Workspace">${icon("command")}</button>
               </div>
             </header>
@@ -153,7 +161,7 @@ export function renderProductionConsoleHtml(focus = "ask") {
                             <input type="search" id="aiModelSearch" placeholder="Search models…" autocomplete="off">
                           </label>
                           <div class="cw-model-list" id="aiModelList" role="listbox"></div>
-                          <a class="cw-model-foot" href="#/connections">Manage Relay &amp; providers ${icon("arrow-right")}</a>
+                          <a class="cw-model-foot" href="#/connections">Manage AI &amp; models ${icon("arrow-right")}</a>
                         </div>
                         <select id="aiChatProvider" hidden aria-hidden="true" tabindex="-1">
                           <option value="auto" selected>Auto</option>
@@ -172,6 +180,8 @@ export function renderProductionConsoleHtml(focus = "ask") {
               </div>
             </div>
           </div>
+
+          <aside class="cw-artifact-pane" id="cwArtifactPane" aria-label="Live task preview" hidden></aside>
         </div>` : ""}
 
       <!-- IST Production Calendar & Queue (Microsoft Store-style clean rows) -->
@@ -328,7 +338,8 @@ export async function mountProductionConsole() {
       label = m ? m.model.split("/").pop() : "Cloud model";
     } else if (val.startsWith("relay-model:")) {
       const alias = val.slice("relay-model:".length);
-      label = alias.includes("/") ? alias.split("/").slice(-1)[0] : alias;
+      const [fam, rest] = alias.includes("/") ? alias.split("/") : ["", alias];
+      label = AGENT_FAMILIES.has(fam) ? (PROVIDER_NAMES[fam] || fam) : (rest || alias);
     } else if (val.startsWith("relay:")) {
       label = val.slice("relay:".length) + " · Auto";
     }
@@ -391,32 +402,32 @@ export async function mountProductionConsole() {
     const relayModels = modelChoiceCatalog.relay || [];
     const cloudModels = modelChoiceCatalog.cloud || [];
     const agents = relayModels.filter(m => AGENT_FAMILIES.has(m.family));
-    const apiRelay = relayModels.filter(m => !AGENT_FAMILIES.has(m.family));
     const opt = (val, label) => `<option value="${esc(val)}"${val === prev ? " selected" : ""}>${esc(label)}</option>`;
     const parts = [
-      `<optgroup label="Recommended">${opt("", "Auto · Smart Select")}${relayOnlineFamilies.length ? opt("relay", "Private Relay · Auto") : ""}${opt("cloud", "Cloud Gateway · Auto")}</optgroup>`,
+      `<optgroup label="Recommended">${opt("", "Auto")}</optgroup>`,
     ];
     if (agents.length) {
-      parts.push(`<optgroup label="Coding Agents (Private Relay)">${agents.map(m =>
-        opt(`relay-model:${m.alias}`, `${PROVIDER_NAMES[m.family] || m.family} · Agent (L${m.level}${m.cooling ? " · cooling" : ""})`)
+      parts.push(`<optgroup label="Agents">${agents.map(m =>
+        opt(`relay-model:${m.alias}`, `${PROVIDER_NAMES[m.family] || m.family} (L${m.level}${m.cooling ? " · busy" : ""})`)
       ).join("")}</optgroup>`);
     }
-    if (cloudModels.length) {
-      parts.push(`<optgroup label="Cloud Gateway">${cloudModels.map(m =>
-        opt(`cloud:${m.id}`, `${m.family} / ${m.model} (L${m.level})`)
-      ).join("")}</optgroup>`);
+    const seen = new Set();
+    const list = [];
+    for (const m of relayModels.filter(x => !AGENT_FAMILIES.has(x.family))) {
+      const name = String(m.model || "").split("/").pop();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      list.push([`relay-model:${m.alias}`, `${name} (L${m.level}${m.tools ? " · tools" : ""})`, Number(m.level) || 2]);
     }
-    if (apiRelay.length) {
-      const byFam = new Map();
-      for (const m of apiRelay) {
-        if (!byFam.has(m.family)) byFam.set(m.family, []);
-        byFam.get(m.family).push(m);
-      }
-      for (const [fam, list] of byFam) {
-        parts.push(`<optgroup label="${esc(PROVIDER_NAMES[fam] || fam)} (Relay)">${list.slice(0, 35).map(m =>
-          opt(`relay-model:${m.alias}`, `${m.model} (L${m.level}${m.tools ? " · tools" : ""}${m.cooling ? " · cooling" : ""})`)
-        ).join("")}</optgroup>`);
-      }
+    for (const m of cloudModels) {
+      const name = String(m.model || "").split("/").pop();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      list.push([`cloud:${m.id}`, `${name} (L${m.level})`, Number(m.level) || 2]);
+    }
+    list.sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1]));
+    if (list.length) {
+      parts.push(`<optgroup label="Models">${list.map(([v, l]) => opt(v, l)).join("")}</optgroup>`);
     }
     return parts.join("");
   }
@@ -438,10 +449,12 @@ export async function mountProductionConsole() {
       }
 
       if (navRelayDot && navRelayText) {
-        navRelayDot.className = "cw-relay-dot " + (relayOnlineFamilies.length ? "is-online" : "is-offline");
-        navRelayText.textContent = relayOnlineFamilies.length
-          ? `Relay · ${relayOnlineFamilies.length} online`
-          : "Relay offline";
+        const totalModels = new Set([...relayModels.map(m => m.model), ...cloudModels.map(m => m.model)]).size;
+        const anyReady = totalModels > 0 || relayOnlineFamilies.length > 0 || cloudModels.length > 0;
+        navRelayDot.className = "cw-relay-dot " + (anyReady ? "is-online" : "is-offline");
+        navRelayText.textContent = anyReady
+          ? `AI · ${totalModels} model${totalModels === 1 ? "" : "s"}`
+          : "AI unavailable";
       }
 
       if (!provider) return;
@@ -452,55 +465,58 @@ export async function mountProductionConsole() {
       const autoGroup = document.createElement("optgroup");
       autoGroup.label = "Recommended";
       autoGroup.append(new Option("Auto", "auto"));
-      modelItems.push({ value: "auto", group: "Recommended", label: "Auto", hint: "Best available free model" });
-      if (relayOnlineFamilies.length) {
-        autoGroup.append(new Option("Relay · Auto", "relay"));
-        modelItems.push({ value: "relay", group: "Recommended", label: "Private Relay · Auto", hint: `${relayModels.length} models online` });
-      }
-      autoGroup.append(new Option("Cloud · Auto", "cloud"));
-      modelItems.push({ value: "cloud", group: "Recommended", label: "Cloud · Auto", hint: "Always-on fallback" });
+      modelItems.push({ value: "auto", group: "Recommended", label: "Auto", hint: "Best available model" });
       provider.append(autoGroup);
 
+      // Provider-independent flat Agents list (Codex, Antigravity, GitHub Copilot, Kiro)
       const relayAgents = relayModels.filter(m => AGENT_FAMILIES.has(m.family));
       if (relayAgents.length) {
         const ag = document.createElement("optgroup");
-        ag.label = "Coding Agents";
+        ag.label = "Agents";
         for (const m of relayAgents) {
-          const hint = [`Private Relay`, `L${m.level}`, m.cooling ? "cooling" : ""].filter(Boolean).join(" · ");
+          const hint = [`L${m.level}`, m.cooling ? "busy" : "ready"].join(" · ");
           ag.append(new Option(names[m.family] || m.family, `relay-model:${m.alias}`));
-          modelItems.push({ value: `relay-model:${m.alias}`, group: "Coding Agents", label: names[m.family] || m.family, hint });
+          modelItems.push({ value: `relay-model:${m.alias}`, group: "Agents", label: names[m.family] || m.family, hint });
         }
         provider.append(ag);
       }
 
-      if (cloudModels.length) {
-        const cg = document.createElement("optgroup");
-        cg.label = "Cloud Gateway";
-        for (const m of cloudModels) {
-          cg.append(new Option(`${m.family} / ${m.model}`, `cloud:${m.id}`));
-          modelItems.push({ value: `cloud:${m.id}`, group: "Cloud Gateway", label: m.model.split("/").pop(), hint: `${m.family} · L${m.level}${m.structured ? " · JSON" : ""}` });
-        }
-        provider.append(cg);
+      // Unified, deduplicated Models list (routes seamlessly to local or cloud backend)
+      const seenModelNames = new Set();
+      const unifiedModels = [];
+      for (const m of relayModels.filter(x => !AGENT_FAMILIES.has(x.family))) {
+        const shortName = String(m.model || "").split("/").pop();
+        const key = shortName.toLowerCase();
+        if (!shortName || seenModelNames.has(key)) continue;
+        seenModelNames.add(key);
+        unifiedModels.push({
+          value: `relay-model:${m.alias}`,
+          label: shortName,
+          level: Number(m.level) || 2,
+          hint: [`L${Number(m.level) || 2}`, m.tools ? "tools" : "", m.cooling ? "busy" : ""].filter(Boolean).join(" · "),
+        });
       }
-
-      const relayApiModels = relayModels.filter(m => !AGENT_FAMILIES.has(m.family));
-      if (relayApiModels.length) {
-        const byFam = new Map();
-        for (const m of relayApiModels) {
-          if (!byFam.has(m.family)) byFam.set(m.family, []);
-          byFam.get(m.family).push(m);
+      for (const m of cloudModels) {
+        const shortName = String(m.model || "").split("/").pop();
+        const key = shortName.toLowerCase();
+        if (!shortName || seenModelNames.has(key)) continue;
+        seenModelNames.add(key);
+        unifiedModels.push({
+          value: `cloud:${m.id}`,
+          label: shortName,
+          level: Number(m.level) || 2,
+          hint: [`L${Number(m.level) || 2}`, m.structured ? "structured" : ""].filter(Boolean).join(" · "),
+        });
+      }
+      unifiedModels.sort((a, b) => b.level - a.level || a.label.localeCompare(b.label));
+      if (unifiedModels.length) {
+        const mg = document.createElement("optgroup");
+        mg.label = "Models";
+        for (const u of unifiedModels) {
+          mg.append(new Option(u.label, u.value));
+          modelItems.push({ value: u.value, group: "Models", label: u.label, hint: u.hint });
         }
-        for (const [fam, list] of byFam) {
-          const mg = document.createElement("optgroup");
-          const gLabel = names[fam] || fam;
-          mg.label = gLabel;
-          for (const m of list.slice(0, 35)) {
-            const hint = [`L${m.level}`, m.tools ? "tools" : "", m.cooling ? "cooling" : ""].filter(Boolean).join(" · ");
-            mg.append(new Option(m.model, `relay-model:${m.alias}`));
-            modelItems.push({ value: `relay-model:${m.alias}`, group: gLabel, label: m.model, hint });
-          }
-          provider.append(mg);
-        }
+        provider.append(mg);
       }
 
       let preferred = "";
@@ -1071,7 +1087,9 @@ export async function mountProductionConsole() {
       const directDraftMatch = message.match(/^(?:please\s+)?(?:draft|create|build|make)\s+(?:a\s+|an\s+)?(?:3d\s+)?(?:interactive\s+)?lesson\s+(?:now\s+|right\s+now\s+)?(?:for|on|about)\s+(.{3,100}?)(?:\s+right\s+now|\s+now)?[.!?]*$/i);
       const directReadMatch = message.match(/^(?:inspect|read|check)\s+(?:the\s+)?(?:chapter\s+)?(?:source\s+)?(?:for|of)\s+(.{3,80}?)[.!?]*$/i);
 
-      if (wantsContentCounts(message)) {
+      if (activeChatTask && chat) {
+        turn = await reviseActiveTask(message, modelSel, mySeq, startedAt);
+      } else if (wantsContentCounts(message)) {
         const txt = await fetchContentCounts(S.sb);
         turn = {content: txt, steps: [{ tool: "read_library_counts", label: "Read live library counts", detail: "chapters · parts · bank" }], ms: Date.now() - startedAt};
       } else if (asksForProgress(message)) {
@@ -1158,6 +1176,7 @@ export async function mountProductionConsole() {
       if (sidebarBackdrop) sidebarBackdrop.hidden = !(open && !desktop.matches);
     };
     setSidebarState(desktop.matches);
+    desktop.addEventListener?.("change", (e) => setSidebarState(e.matches));
     root.querySelector("#btnToggleSidebar")?.addEventListener("click", () => setSidebarState(false));
     root.querySelector("#btnExpandSidebar")?.addEventListener("click", () => setSidebarState(true));
     root.querySelector("#btnOpenSidebar")?.addEventListener("click", () => setSidebarState(true));
@@ -1293,6 +1312,265 @@ export async function mountProductionConsole() {
   const drawerBg = root.querySelector("#taskDrawerBackdrop");
   let activeDrawerTask = null;
   let drawerLog = [];
+  let activeChatTask = null;
+  let activePaneTab = "preview";
+  const artifactPane = root.querySelector("#cwArtifactPane");
+  const activeTaskChip = root.querySelector("#aiActiveTaskChip");
+  const activeTaskChipLabel = root.querySelector("#aiActiveTaskChipLabel");
+  const mobileTabs = root.querySelector("#aiMobileTabs");
+
+  function findTaskItem(ref) {
+    if (!ref) return null;
+    return ref.taskType === "artifact"
+      ? state.artifacts.find(a => a.id === ref.id) || null
+      : state.jobs.find(j => j.id === ref.id) || null;
+  }
+
+  function renderHumanPreview(item, isArt) {
+    const cp = isArt ? (item.payload || {}) : (item.checkpoint_state || {});
+    const draft = isArt ? cp : (cp.draft?.content || cp.draft || {});
+    const review = isArt ? (item.independent_review || cp.review) : cp.review;
+    const checks = isArt ? (item.deterministic_checks || cp.checks) : cp.checks;
+    const outline = Array.isArray(cp.private_outline) ? cp.private_outline : (Array.isArray(draft?.outline) ? draft.outline : []);
+    const questions = Array.isArray(draft?.items) ? draft.items
+      : Array.isArray(draft?.questions) ? draft.questions
+      : Array.isArray(cp?.items) ? cp.items
+      : Array.isArray(cp?.questions) ? cp.questions : [];
+    const nodes = Array.isArray(draft?.nodes) ? draft.nodes : (Array.isArray(draft?.slides) ? draft.slides : []);
+    const summaryText = typeof draft?.summary === "string" ? draft.summary
+      : typeof draft?.overview === "string" ? draft.overview : "";
+    const parts = [];
+
+    if (!isArt) {
+      const pct = jobPercent(item);
+      parts.push(`<div class="cw-pv-progress">
+        <div class="store-bar"><i style="width:${pct}%"></i></div>
+        <small>${pct}% · ${esc(stageLabel(item.stage || item.status))}</small>
+      </div>`);
+    }
+    if (item.error_message) {
+      parts.push(`<div class="cw-pv-error"><strong>Issue detected</strong><p>${esc(item.error_message)}</p></div>`);
+    }
+    if (cp.teacher_instructions) {
+      parts.push(`<div class="cw-pv-card cw-pv-note"><small>Latest instruction</small><p>${esc(cp.teacher_instructions)}</p></div>`);
+    }
+    if (review && (review.notes || typeof review.passed === "boolean")) {
+      parts.push(`<div class="cw-pv-card">
+        <div class="cw-pv-card-head"><strong>Academic review</strong><span class="store-pill ${review.passed || review.approved ? "is-ready" : "is-failed"}">${review.passed || review.approved ? "Passed" : "Needs edit"}</span></div>
+        ${review.notes ? `<p>${esc(review.notes)}</p>` : ""}
+      </div>`);
+    }
+    if (checks && typeof checks.passed === "boolean") {
+      parts.push(`<div class="cw-pv-checks">
+        <span class="cw-pv-check ${checks.passed ? "is-ok" : "is-bad"}">${checks.passed ? "✓" : "!"} Automated checks</span>
+        ${checks.sympy_verified ? `<span class="cw-pv-check is-ok">✓ Math verified</span>` : ""}
+        ${checks.provenance_verified ? `<span class="cw-pv-check is-ok">✓ Source grounded</span>` : ""}
+      </div>`);
+    }
+    if (summaryText) {
+      parts.push(`<div class="cw-pv-card"><small>Summary</small><p>${esc(summaryText)}</p></div>`);
+    }
+    if (outline.length) {
+      parts.push(`<div class="cw-pv-card"><small>Outline</small><ol class="cw-pv-list">${outline.map(h => `<li>${esc(typeof h === "string" ? h : (h.title || JSON.stringify(h)))}</li>`).join("")}</ol></div>`);
+    }
+    if (questions.length) {
+      parts.push(`<div class="cw-pv-section">
+        <small class="cw-pv-label">Questions (${questions.length})</small>
+        ${questions.slice(0, 20).map((q, i) => {
+          const stem = q.stem || q.question || q.prompt || q.title || "";
+          const opts = Array.isArray(q.options) ? q.options : [];
+          const ans = q.answer ?? q.correct_answer ?? q.solution ?? "";
+          const marks = q.marks ? `${q.marks} mark${q.marks === 1 ? "" : "s"}` : "";
+          return `<article class="cw-pv-q">
+            <div class="cw-pv-q-head"><span>Q${i + 1}</span>${marks ? `<small>${esc(marks)}</small>` : ""}</div>
+            <p>${esc(stem)}</p>
+            ${opts.length ? `<ul class="cw-pv-opts">${opts.map(o => `<li>${esc(typeof o === "string" ? o : (o.text || JSON.stringify(o)))}</li>`).join("")}</ul>` : ""}
+            ${ans ? `<div class="cw-pv-ans"><strong>Answer:</strong> ${esc(typeof ans === "string" ? ans : JSON.stringify(ans))}</div>` : ""}
+          </article>`;
+        }).join("")}
+      </div>`);
+    }
+    if (nodes.length) {
+      parts.push(`<div class="cw-pv-section">
+        <small class="cw-pv-label">Slides / Interactive steps (${nodes.length})</small>
+        ${nodes.slice(0, 16).map((n, i) => `<article class="cw-pv-q">
+          <div class="cw-pv-q-head"><span>Step ${i + 1}</span>${n.kind || n.type ? `<small>${esc(n.kind || n.type)}</small>` : ""}</div>
+          <strong>${esc(n.title || n.heading || "")}</strong>
+          ${n.body || n.narration || n.prompt ? `<p>${esc(n.body || n.narration || n.prompt)}</p>` : ""}
+        </article>`).join("")}
+      </div>`);
+    }
+    if (!questions.length && !nodes.length && !outline.length && !summaryText && !review && !item.error_message) {
+      parts.push(`<div class="cw-pv-empty"><p>${isArt ? "Draft saved and awaiting review." : ["running", "queued", "scheduled"].includes(item.status) ? "Working on this task — live updates appear here automatically." : "No generated preview yet. Ask AI in chat to draft or revise it."}</p></div>`);
+    }
+    return parts.join("");
+  }
+
+  function renderActiveTaskPane() {
+    if (!workspace || !artifactPane) return;
+    const item = findTaskItem(activeChatTask);
+    if (!activeChatTask || !item) {
+      workspace.dataset.taskOpen = "false";
+      artifactPane.hidden = true;
+      if (activeTaskChip) activeTaskChip.hidden = true;
+      if (mobileTabs) mobileTabs.hidden = true;
+      const greet = root.querySelector(".cw-greeting");
+      if (greet) greet.textContent = "What should we work on?";
+      if (input) input.placeholder = "Ask AIMERS anything…";
+      return;
+    }
+    const isArt = activeChatTask.taskType === "artifact";
+    const title = item.title || item.chapter_code;
+    const statusLabel = isArt ? (item.review_status || "awaiting_approval") : stageLabel(item.status);
+    const pct = isArt ? 100 : jobPercent(item);
+    const canPause = !isArt && ["scheduled", "queued", "running"].includes(item.status);
+    const canResume = !isArt && ["paused", "quota_paused", "failed"].includes(item.status);
+    const canCancel = !isArt && !["cancelled", "completed"].includes(item.status);
+    const cp = isArt ? (item.payload || {}) : (item.checkpoint_state || {});
+    const stages = Array.isArray(cp.completed_stages) ? cp.completed_stages : [];
+    const revisions = Array.isArray(cp.revisions) ? cp.revisions : [];
+
+    workspace.dataset.taskOpen = "true";
+    artifactPane.hidden = false;
+    if (activeTaskChip && activeTaskChipLabel) {
+      activeTaskChipLabel.textContent = title;
+      activeTaskChip.hidden = false;
+    }
+    if (mobileTabs) {
+      mobileTabs.hidden = false;
+      mobileTabs.querySelectorAll("[data-mobile-tab]").forEach(b =>
+        b.classList.toggle("is-active", b.dataset.mobileTab === (workspace.dataset.mobileTab || "chat"))
+      );
+    }
+    const greet = root.querySelector(".cw-greeting");
+    if (greet) greet.textContent = `Ask AI to edit ${item.chapter_code || "this task"}`;
+    if (input) input.placeholder = `Ask AI to change anything on ${item.chapter_code || "this task"}…`;
+    if (starterPills) {
+      const presets = ["Simplify wording for Class 10", "Add 2 extra board-style MCQs", "Fix any errors or weak steps"];
+      const labels = ["Simplify wording", "Add 2 MCQs", "Fix mistakes"];
+      starterPills.querySelectorAll("button").forEach((b, i) => {
+        if (labels[i]) { b.textContent = labels[i]; b.dataset.quickPrompt = presets[i]; }
+      });
+    }
+
+    let bodyHtml = "";
+    if (activePaneTab === "preview") {
+      bodyHtml = renderHumanPreview(item, isArt);
+    } else if (activePaneTab === "activity") {
+      bodyHtml = `<div class="cw-pv-section">
+        ${stages.length ? `<div class="cw-pv-card"><small>Completed stages</small><ul class="cw-pv-list">${stages.map(s => `<li>✓ ${esc(stageLabel(s))}</li>`).join("")}</ul></div>` : ""}
+        <div class="cw-pv-card"><small>Revision history (${revisions.length})</small>${revisions.length ? `<ul class="cw-pv-list">${revisions.slice().reverse().map(r => `<li><strong>${esc(r.summary || r.instruction)}</strong><br><span class="mut">${esc(jobDate(r.at))}</span></li>`).join("")}</ul>` : `<p class="mut">No edits yet — ask AI in chat to revise anything.</p>`}</div>
+      </div>`;
+    } else {
+      bodyHtml = `<div class="cw-pv-json-wrap">
+        <button type="button" class="agent-copy-btn" data-copy-task-json>Copy JSON</button>
+        <pre class="chat-code">${esc(JSON.stringify(cp, null, 2).slice(0, 12000))}</pre>
+      </div>`;
+    }
+
+    artifactPane.innerHTML = `
+      <header class="cw-ap-head">
+        <div class="cw-ap-title">
+          <span class="store-pill is-${esc(isArt ? "ready" : item.status)}">${esc(statusLabel)}${!isArt && pct > 0 && pct < 100 ? ` · ${pct}%` : ""}</span>
+          <h2>${esc(title)}</h2>
+          <small>${esc([item.chapter_code, isArt ? item.source_reference : stageLabel(item.job_kind), jobDate(item.updated_at || item.created_at)].filter(Boolean).join(" · "))}</small>
+        </div>
+        <button type="button" class="cw-icon-btn" id="btnCloseArtifactPane" aria-label="Close preview">${icon("x")}</button>
+      </header>
+      <div class="cw-ap-actions">
+        ${canPause ? `<button type="button" class="store-btn" data-pane-act="pause">${icon("minus")} Pause</button>` : ""}
+        ${canResume ? `<button type="button" class="store-btn is-accent" data-pane-act="resume">${icon("play")} ${item.status === "failed" ? "Retry" : "Resume"}</button>` : ""}
+        ${canCancel ? `<button type="button" class="store-btn is-danger" data-pane-act="cancel">Cancel</button>` : ""}
+        ${isArt ? `<a class="store-btn is-accent" href="#/studio">Open in Curriculum ↗</a>` : ""}
+        <button type="button" class="store-btn" data-pane-refresh aria-label="Refresh">${icon("rotate-ccw")} Refresh</button>
+      </div>
+      <nav class="cw-ap-tabs" aria-label="Task view tabs">
+        ${[["preview", "Preview"], ["activity", "Activity"], ["json", "JSON"]].map(([id, label]) =>
+          `<button type="button" class="cw-ap-tab${activePaneTab === id ? " is-active" : ""}" data-pane-tab="${id}">${label}</button>`
+        ).join("")}
+      </nav>
+      <div class="cw-ap-body">${bodyHtml}</div>`;
+
+    artifactPane.querySelector("#btnCloseArtifactPane").onclick = closeActiveChatTask;
+    artifactPane.querySelector("[data-pane-refresh]")?.addEventListener("click", async () => {
+      await getStatus();
+      renderActiveTaskPane();
+    });
+    artifactPane.querySelector("[data-copy-task-json]")?.addEventListener("click", (e) => {
+      navigator.clipboard?.writeText(JSON.stringify(cp, null, 2)).then(() => {
+        e.currentTarget.textContent = "Copied";
+        setTimeout(() => { e.currentTarget.textContent = "Copy JSON"; }, 1200);
+      }).catch(() => {});
+    });
+    artifactPane.querySelectorAll("[data-pane-tab]").forEach(b => {
+      b.onclick = () => { activePaneTab = b.dataset.paneTab; renderActiveTaskPane(); };
+    });
+    artifactPane.querySelectorAll("[data-pane-act]").forEach(b => {
+      b.onclick = async () => {
+        const act = b.dataset.paneAct;
+        if (act === "cancel" && !await confirmBox("Cancel this task?", "Cancel")) return;
+        b.disabled = true;
+        await controlJob(activeChatTask.id, act);
+        renderActiveTaskPane();
+        renderAll();
+      };
+    });
+  }
+
+  function closeActiveChatTask() {
+    activeChatTask = null;
+    if (workspace) workspace.dataset.mobileTab = "chat";
+    renderActiveTaskPane();
+  }
+
+  async function reviseActiveTask(instruction, modelSel, mySeq, startedAt) {
+    const item = findTaskItem(activeChatTask);
+    if (!item) throw Error("This task is no longer available.");
+    const isArt = activeChatTask.taskType === "artifact";
+    const cp = isArt ? (item.payload || {}) : (item.checkpoint_state || {});
+    const val = provider?.value || "auto";
+    const useRelay = val === "relay" || val.startsWith("relay:") || val.startsWith("relay-model:");
+    let res;
+    if (useRelay) {
+      const alias = val.startsWith("relay-model:") ? val.slice("relay-model:".length) : null;
+      const fam = alias && alias.includes("/") ? alias.split("/")[0] : (val.startsWith("relay:") ? val.slice("relay:".length) : null);
+      const who = alias ? (PROVIDER_NAMES[fam] || alias.split("/").pop()) : (fam ? (PROVIDER_NAMES[fam] || fam) : "AI");
+      setLive(`Updating ${item.chapter_code} with ${who}…`, true, startedAt);
+      const snippet = JSON.stringify({ title: item.title, chapter: item.chapter_code, status: item.status || item.review_status, state: cp }).slice(0, 1050);
+      const prompt = `Revise this AIMERS task per teacher request. Reply JSON {"summary":"...","updated_instructions":"..."}.\nREQUEST: ${instruction.slice(0, 500)}\nTASK: ${snippet}`.slice(0, 1850);
+      const relayReply = await sendViaRelay({ request_id: crypto.randomUUID(), message: prompt, timezone_name: "Asia/Kolkata", site_tools: false }, fam, alias, mySeq, startedAt);
+      let summary = String(relayReply.reply || "").trim().slice(0, 600);
+      let updated_instructions = instruction;
+      try {
+        const parsed = JSON.parse(summary.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+        if (parsed?.summary) summary = String(parsed.summary).slice(0, 600);
+        if (typeof parsed?.updated_instructions === "string" && parsed.updated_instructions.trim()) updated_instructions = parsed.updated_instructions.slice(0, 1600);
+      } catch { /* plain text reply saved cleanly */ }
+      res = await api("teacher_agent_revise_task", {
+        task_type: activeChatTask.taskType,
+        id: activeChatTask.id,
+        instruction,
+        relay_result: { summary, updated_instructions, provider: relayReply.provider || who, model: alias || fam || "ai" },
+      });
+    } else {
+      setLive(`Updating ${item.chapter_code}…`, true, startedAt);
+      res = await api("teacher_agent_revise_task", {
+        task_type: activeChatTask.taskType,
+        id: activeChatTask.id,
+        instruction,
+        ...(modelSel.cloudModelId ? { model_id: modelSel.cloudModelId } : {}),
+      });
+    }
+    if (res.job) state.jobs = state.jobs.map(j => j.id === res.job.id ? { ...j, ...res.job } : j);
+    if (res.artifact) state.artifacts = state.artifacts.map(a => a.id === res.artifact.id ? { ...a, ...res.artifact } : a);
+    renderActiveTaskPane();
+    return {
+      content: res.summary || "Task updated.",
+      steps: res.tool_steps || [],
+      model: res.provider || res.model || modelSel.label,
+      ms: Date.now() - startedAt,
+    };
+  }
 
   function closeTaskDrawer() {
     if (drawer) drawer.hidden = true;
@@ -1479,6 +1757,15 @@ export async function mountProductionConsole() {
   root.querySelector("#btnRefreshJobs")?.addEventListener("click", async () => { await getStatus(); renderAll(); toast("Queue refreshed."); });
   root.querySelector("#btnRefreshArtifacts")?.addEventListener("click", async () => { await getStatus(); renderAll(); toast("Drafts refreshed."); });
 
+  root.querySelector("#btnCloseActiveTask")?.addEventListener("click", closeActiveChatTask);
+  if (mobileTabs) {
+    mobileTabs.onclick = (e) => {
+      const b = e.target.closest("[data-mobile-tab]");
+      if (!b || !workspace) return;
+      workspace.dataset.mobileTab = b.dataset.mobileTab;
+      mobileTabs.querySelectorAll("[data-mobile-tab]").forEach(x => x.classList.toggle("is-active", x === b));
+    };
+  }
   root.addEventListener("click", (event) => {
     const bulkBtn = event.target.closest("[data-bulk-act]");
     if (bulkBtn && !bulkBtn.disabled) {
@@ -1495,7 +1782,14 @@ export async function mountProductionConsole() {
     });
     const openBtn = event.target.closest("[data-open-task]");
     if (openBtn) {
-      openTaskDrawer(openBtn.dataset.openTask, openBtn.dataset.taskId);
+      try { sessionStorage.setItem("aimers_open_task", JSON.stringify({ taskType: openBtn.dataset.openTask, id: openBtn.dataset.taskId })); } catch { /* ignore */ }
+      if (chat) {
+        activeChatTask = { taskType: openBtn.dataset.openTask, id: openBtn.dataset.taskId };
+        activePaneTab = "preview";
+        renderActiveTaskPane();
+      } else {
+        location.hash = "#/command/ask";
+      }
       return;
     }
   });
@@ -1518,14 +1812,26 @@ export async function mountProductionConsole() {
   const initial = getStatus();
   renderAll();
   await initial;
+  if (chat) {
+    try {
+      const pending = JSON.parse(sessionStorage.getItem("aimers_open_task") || "null");
+      if (pending?.id && pending?.taskType) {
+        sessionStorage.removeItem("aimers_open_task");
+        activeChatTask = pending;
+        activePaneTab = "preview";
+        renderActiveTaskPane();
+      }
+    } catch { /* ignore */ }
+  }
   renderAll();
   async function refreshVisible() {
     if (!root.isConnected) return;
     if (!document.hidden) {
       await getStatus();
       renderAll({quiet:true});
+      if (chat && activeChatTask) renderActiveTaskPane();
     }
-    if (root.isConnected) setTimeout(refreshVisible, 12000);
+    if (root.isConnected) setTimeout(refreshVisible, activeChatTask ? 6000 : 12000);
   }
-  setTimeout(refreshVisible, 12000);
+  setTimeout(refreshVisible, activeChatTask ? 6000 : 12000);
 }

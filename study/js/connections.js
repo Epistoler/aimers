@@ -1,7 +1,7 @@
 import { S, api, esc, isTeacher, need, route } from "./core.js";
 import { icon } from "./icons.js";
 import { view } from "./shell.js";
-import { studioLinks } from "./studio.js?v=relay-hub-v1";
+import { studioLinks } from "./studio.js?v=live-pane-v1";
 
 const families = {
   groq: ["Groq", "https://api.groq.com/openai/v1"],
@@ -30,8 +30,8 @@ async function screen() {
   if (!isTeacher()) return;
   const root = view(`<section class="studio-area connection-room">
     ${studioLinks()}
-    <h1>Relay &amp; providers</h1>
-    <p>All 8 Private Relay providers and Cloud Gateway keys in one place — no terminal needed.</p>
+    <h1>AI &amp; models</h1>
+    <p>All connected agents and models in one place — routed automatically across local and cloud.</p>
     <div data-relay class="relay-hub" aria-label="Private Relay status"><p class="small mut">Checking Private Relay…</p></div>
     <h2 class="conn-section-title">Cloud Gateway (always-on fallback &amp; student tutor)</h2>
     <p data-status role="status">Loading connections…</p>
@@ -60,11 +60,11 @@ async function screen() {
     relayBox.innerHTML = `
       <div class="relay-hero">
         <div class="relay-hero-meta">
-          <span class="relay-pill ${online ? "is-online" : "is-offline"}">${online ? `Online · ${fams.size} providers · ${models.length} models` : "Offline · Waiting for your PC"}</span>
-          <h2>Private Relay (your PC)</h2>
+          <span class="relay-pill ${online ? "is-online" : "is-offline"}">${online ? `Ready · ${models.length} models` : "Limited · cloud fallback"}</span>
+          <h2>Connected AI models</h2>
           <small>${errorText ? esc(errorText) : online
-            ? "Auto-starts silently when Windows signs in (Relay Provider + AIMERS PC Host). Every model below is live inside Talk to AIMERS."
-            : "Relay auto-starts silently when Windows signs in on your PC. Until it connects, Cloud Gateway models keep answering below."}</small>
+            ? "All agents and models route automatically whenever your PC is on, with cloud fallback if it sleeps."
+            : "Local agents will connect automatically when your PC signs in. Cloud models remain available below."}</small>
         </div>
         <div class="store-toolbar-actions">
           <button type="button" class="store-btn" data-relay-refresh>${icon("rotate-ccw")} Refresh</button>
