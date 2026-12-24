@@ -6,7 +6,7 @@ import * as students from "./students.js";
 import * as lessons from "./lessons.js";
 import * as questions from "./questions.js";
 import * as learn from "./learn.js?v=duo-sfx-v1";
-import * as practice from "./practice.js";
+import * as practice from "./practice.js?v=all-qtypes-v1";
 import * as tests from "./tests.js";
 import * as mytests from "./mytests.js";
 import * as calendar from "./calendar.js";
