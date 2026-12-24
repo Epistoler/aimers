@@ -10,7 +10,7 @@ const fmt = value => new Date(value).toLocaleString("en-IN", {timeZone: "Asia/Ko
 
 export function studioLinks() {
   return `<nav class="studio-links" aria-label="Teacher workspace">
-    <a href="#/command/ask">AIMERS chat</a><a href="#/connections">Relay &amp; providers</a>
+    <a href="#/command/ask">AIMERS chat</a><a href="#/connections">AI &amp; models</a>
     <a href="#/studio">Curriculum</a><a href="#/preview/samples">3D review samples</a>
     <a href="#/studio/activity">Provider activity</a><a href="#/command/production">Job queue</a>
   </nav>`;
