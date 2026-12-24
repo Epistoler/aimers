@@ -62,9 +62,14 @@ async function builder() {
         <button class="flow-action" data-step="3" ${picked.size && picked.size <= 30 ? "" : "disabled"}>Set options →</button></div>`;
       if (picked.size > 30) status.textContent = "Choose up to 30 chapters per set.";
     } else {
+      const ALL_TYPES = [["mcq", "MCQ"], ["ar", "Assertion–Reason"], ["num", "Numerical"], ["sa", "Short answer"], ["la", "Long answer"], ["case", "Case-based"]];
+      const defTypes = new Set(Array.isArray(settings.qtypes) && settings.qtypes.length ? settings.qtypes : ALL_TYPES.map(([k]) => k));
       body.innerHTML = `<h2 tabindex="-1">Your set</h2><p>${plural(picked.size, "chapter")}</p>
         <label for="practice-size">Questions</label><input id="practice-size" type="number" min="1" max="40" value="${Number(settings.n) || 10}">
-        <p>Questions come from the teacher-approved bank.</p>
+        <fieldset class="flow-picks" style="margin-top:10px"><legend>Question types</legend>${ALL_TYPES.map(([k, lbl]) =>
+          `<label><input type="checkbox" data-qtype="${k}" ${defTypes.has(k) ? "checked" : ""}>${esc(lbl)}</label>`
+        ).join("")}</fieldset>
+        <p class="small mut">MCQs &amp; numericals are auto-checked by rules; written answers are marked against the rubric by AI (and flagged for your teacher if unsure).</p>
         <div class="flow-strip">${preset ? "" : '<button class="flow-action" data-step="2">← Chapters</button>'}
         <button class="flow-action" data-start ${picked.size ? "" : "disabled"}>Start ${mode === "test" ? "self-test" : "practice"} →</button></div>`;
     }
@@ -100,10 +105,12 @@ async function builder() {
     button.disabled = true;
     status.textContent = "Finding questions…";
     try {
-      const n = Math.max(1, Math.min(40, Number(body.querySelector("input").value) || 10));
-      const qtypes = ["mcq", "ar", "num"];
-      const requestedTypes = settings.qtypes?.filter(type => qtypes.includes(type));
-      const types = requestedTypes?.length ? requestedTypes : qtypes;
+      const n = Math.max(1, Math.min(40, Number(body.querySelector("#practice-size")?.value || body.querySelector("input").value) || 10));
+      const allTypes = ["mcq", "ar", "num", "sa", "la", "case"];
+      const pickedTypes = [...body.querySelectorAll("input[data-qtype]:checked")].map(el => el.dataset.qtype).filter(t => allTypes.includes(t));
+      if (!pickedTypes.length) { status.textContent = "Choose at least one question type."; pending = false; button.disabled = false; return; }
+      const requestedTypes = settings.qtypes?.filter(type => allTypes.includes(type));
+      const types = pickedTypes.length ? pickedTypes : (requestedTypes?.length ? requestedTypes : allTypes);
       const result = await api("start_session", {
         mode, chapter_ids: [...picked], concept_ids: settings.concept_ids ||
           (concept && picked.has(concept.chapter_id) ? [concept.id] : []),
@@ -156,7 +163,7 @@ function feedback(q, r, val) {
   const head = `<div class="${full ? "okb" : r.marks > 0 ? "wn" : "err"}"><b>${full ? "Correct." : r.marks > 0 ? "Partly right." : "Not quite."}</b> ${r.marks} / ${q.marks} mark${q.marks === 1 ? "" : "s"}.`;
   if (CH.includes(q.qtype)) return head + ` ${esc(rv.explain || "")}</div>` + rep();
   if (q.qtype === "num") return head + ` ${full ? "" : "The answer is <b>" + esc(rv.answer) + " " + esc(rv.unit || "") + "</b>."} ${esc(rv.explain || "")}</div>` + rep();
-  return head + `</div>${fb.right ? `<div class="okb"><b>What you got right:</b> ${esc(fb.right)}</div>` : ""}${fb.missing ? `<div class="wn"><b>What is missing:</b> ${esc(fb.missing)}</div>` : ""}${fb.tip ? `<div class="okb"><b>Tip:</b> ${esc(fb.tip)}</div>` : ""}<details class="card"><summary><b>Model answer and marking points</b></summary><p>${esc(rv.model)}</p><ul>${(rv.rubric || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details><p class="mut small">Marked by AI. If you think it is wrong, tell your teacher.</p>` + rep();
+  return head + `</div>${fb.error ? `<div class="wn">${esc(fb.error)}</div>` : ""}${fb.right ? `<div class="okb"><b>What you got right:</b> ${esc(fb.right)}</div>` : ""}${fb.missing ? `<div class="wn"><b>What is missing:</b> ${esc(fb.missing)}</div>` : ""}${fb.tip ? `<div class="okb"><b>Tip:</b> ${esc(fb.tip)}</div>` : ""}${fb.review ? `<div class="wn small">Flagged for your teacher to double-check.</div>` : ""}<details class="card"><summary><b>Model answer and marking points</b></summary><p>${esc(rv.model)}</p><ul>${(rv.rubric || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details><p class="mut small">Marked by AI against the rubric. If you think it is wrong, tell your teacher.</p>` + rep();
   function rep() { return `<button class="small" data-rp="1">Report a problem with this question</button>`; }
 }
 

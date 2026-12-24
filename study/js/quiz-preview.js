@@ -65,6 +65,16 @@ const SAMPLE_QUESTIONS = [
     answer: 2,
     explain: "Setting x² − 4 = 0 gives x = ±2, so the positive x-intercept is 2.",
   },
+  {
+    id: "q_sci_sub_sa",
+    subject: "Science · Ch. 1 · Short answer (2 marks)",
+    qtype: "sa",
+    marks: 2,
+    q: "Explain briefly why we change coefficients instead of subscripts when balancing a chemical equation.",
+    model: "Changing a subscript alters the chemical formula and creates a different substance (e.g. H₂O becomes H₂O₂). Changing a coefficient only adjusts the number of molecules while keeping each substance the same.",
+    keywords: [["subscript", "formula", "identity", "different", "substance"], ["coefficient", "molecule", "number", "amount", "same"]],
+    explain: "In live practice, AI grades your explanation against the teacher's rubric and shows what was right, what's missing, and a short tip.",
+  },
 ];
 
 function esc(s) {
@@ -114,6 +124,10 @@ export function mountQuizPreview(container, mode = "practice", options = {}) {
       const n = Number(String(raw ?? "").trim().replace("−", "-"));
       return Number.isFinite(n) && Math.abs(n - q.answer) < 1e-6;
     }
+    if (q.qtype === "sa") {
+      const txt = String(raw ?? "").toLowerCase();
+      return Array.isArray(q.keywords) && q.keywords.every(group => group.some(w => txt.includes(w)));
+    }
     return Number(raw) === q.answer;
   }
 
@@ -125,8 +139,8 @@ export function mountQuizPreview(container, mode = "practice", options = {}) {
       const val = answers[q.id];
       const ok = val !== undefined && val !== "" && scoreOne(q, val);
       if (ok) score++;
-      const yours = val === undefined || val === "" ? "(blank)" : (q.qtype === "num" ? val : q.options[Number(val)]);
-      const right = q.qtype === "num" ? String(q.answer) : q.options[q.answer];
+      const yours = val === undefined || val === "" ? "(blank)" : (q.qtype === "num" || q.qtype === "sa" ? val : q.options[Number(val)]);
+      const right = q.qtype === "num" ? String(q.answer) : q.qtype === "sa" ? q.model : q.options[q.answer];
       return { q, ok, yours, right };
     });
     const pct = Math.round((score / qs.length) * 100);
@@ -201,12 +215,14 @@ export function mountQuizPreview(container, mode = "practice", options = {}) {
   function renderQuestion() {
     const q = qs[idx];
     const g = loadGamify();
-    const curVal = isTest ? answers[q.id] : (q.qtype === "num" ? numVal : picked);
+    const curVal = isTest ? answers[q.id] : (q.qtype === "num" || q.qtype === "sa" ? numVal : picked);
     const pct = Math.round(((idx + (checked && !isTest ? 1 : 0)) / qs.length) * 100);
     const okNow = checked ? scoreOne(q, curVal) : false;
 
     const inputHtml = q.qtype === "num"
       ? `<input class="qp-num" type="text" inputmode="decimal" autocomplete="off" placeholder="Enter a number" value="${esc(curVal ?? "")}" ${checked && !isTest ? "disabled" : ""} aria-label="Numeric answer">`
+      : q.qtype === "sa"
+      ? `<textarea class="qp-num" rows="4" style="min-height:110px;resize:vertical;text-align:left;" placeholder="Write your answer in your own words…" ${checked && !isTest ? "disabled" : ""} aria-label="Written answer">${esc(curVal ?? "")}</textarea>`
       : `<div class="qp-opts">${q.options.map((opt, i) => {
           let cls = "qp-opt";
           if (!isTest && checked) {
@@ -231,13 +247,13 @@ export function mountQuizPreview(container, mode = "practice", options = {}) {
         <div class="qp-drawer-inner">
           <div class="qp-drawer-msg">
             <strong>${okNow ? (combo >= 3 ? `On fire! ${combo}× combo` : "Nicely done!") : "Not quite — keep going!"}</strong>
-            <p>${esc(q.explain)}</p>
+            <p>${esc(q.explain)}${q.model ? ` Model answer: ${esc(q.model)}` : ""}</p>
           </div>
           <button type="button" class="qp-cta" data-qp-next>${idx === qs.length - 1 ? "See summary" : "Continue"}</button>
         </div>
       </div>`;
     } else if (!isTest) {
-      const ready = q.qtype === "num" ? String(numVal).trim() !== "" : picked !== null;
+      const ready = q.qtype === "num" || q.qtype === "sa" ? String(numVal).trim() !== "" : picked !== null;
       drawerHtml = `<div class="qp-drawer"><div class="qp-drawer-inner">
         <button type="button" class="qp-cta" data-qp-check ${ready ? "" : "disabled"}>Check</button>
       </div></div>`;
@@ -303,7 +319,7 @@ export function mountQuizPreview(container, mode = "practice", options = {}) {
     if (checkBtn) {
       checkBtn.onclick = () => {
         unlockSfx();
-        const raw = q.qtype === "num" ? numVal : picked;
+        const raw = q.qtype === "num" || q.qtype === "sa" ? numVal : picked;
         checked = true;
         const ok = scoreOne(q, raw);
         answers[q.id] = raw;
