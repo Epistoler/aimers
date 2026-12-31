@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>The Human Eye — CBSE Class 10 Revision — Revision PPT</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; height: 100dvh; overflow: hidden;
+      background: #070a10; color: #f6efe3;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 22px;
+    }
+    .top a, .top button {
+      border: 0; background: transparent; color: rgba(246,239,227,.68);
+      font: 500 11.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em;
+      text-transform: uppercase; text-decoration: none; cursor: pointer; padding: 6px 4px;
+    }
+    .top .dl { color: #f2b35e; }
+    main {
+      height: 100%; display: flex; align-items: center; justify-content: center;
+      padding: 62px 22px 76px;
+      background:
+        radial-gradient(ellipse 65% 42% at 22% 20%, rgba(92,225,214,.14), transparent 70%),
+        radial-gradient(ellipse 55% 38% at 78% 76%, rgba(242,179,94,.12), transparent 70%),
+        radial-gradient(circle at 50% 42%, #131d28, #070a10 82%);
+    }
+    .slide {
+      width: min(100%, 960px); aspect-ratio: 16 / 9;
+      padding: clamp(22px, 5vw, 56px);
+      display: flex; flex-direction: column; justify-content: center;
+      border-radius: 20px; background: rgba(14, 20, 29, 0.72);
+      border: 1px solid rgba(246, 239, 227, 0.12);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    }
+    .ey { font: 600 11px/1 ui-monospace, monospace; letter-spacing: .16em; color: #5ce1d6; text-transform: uppercase; margin-bottom: 12px; }
+    h1 { font: 400 clamp(24px, 3.8vw, 40px)/1.12 Georgia, serif; margin: 0 0 18px; letter-spacing: -.01em; }
+    ul { margin: 0; padding-left: 20px; }
+    li { margin: 8px 0; font-size: clamp(14px, 1.8vw, 19px); line-height: 1.45; color: rgba(246,239,227,.9); }
+    .formula {
+      align-self: flex-start; margin-top: 18px; padding: 10px 16px; border-radius: 12px;
+      background: rgba(242,179,94,.14); border: 1px solid rgba(242,179,94,.42);
+      color: #f2b35e; font: 600 clamp(14px, 1.8vw, 19px)/1.2 ui-monospace, Menlo, monospace;
+    }
+    .tip { margin-top: 14px; font-size: clamp(12.5px, 1.4vw, 14.5px); color: #8fd49b; }
+    .bar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 22px; background: linear-gradient(to top, rgba(7,10,16,.95), transparent);
+    }
+    .bar button {
+      border: 1px solid rgba(246,239,227,.18); background: rgba(16,22,30,.72);
+      color: #f6efe3; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+      font: 500 12.5px/1 system-ui, sans-serif;
+    }
+    .bar button.done { background: #5ce1d6; color: #091118; border-color: transparent; font-weight: 600; }
+    .bar span { font: 500 12px/1 ui-monospace, monospace; color: rgba(246,239,227,.62); }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="../../student.html">← Back to Map</a>
+    <button class="dl" id="dl-pptx" type="button">↓ Download .pptx</button>
+  </header>
+  <main><div class="slide" id="sl"></div></main>
+  <nav class="bar">
+    <button id="prev" type="button">← Back</button>
+    <span id="cnt">1 / 1</span>
+    <button id="next" type="button">Next →</button>
+  </nav>
+  <script type="application/json" id="deck-data">{"title": "The Human Eye — CBSE Class 10 Revision", "slides": [{"num": 1, "heading": "Structure of the Human Eye", "bullets": ["Cornea – transparent front window", "Pupil – aperture controlled by iris", "Iris – regulates light entry", "Lens – flexible, focuses light on retina", "Retina – photoreceptor layer", "Optic nerve – carries visual signals to brain"], "formula": "Power of eye (D) = 1/f (m)", "exam_tip": "Remember the order: cornea → aqueous humour → lens → vitreous humour"}, {"num": 2, "heading": "Accommodation – How the Eye Focuses", "bullets": ["Ciliary muscles contract → suspensory ligaments relax", "Lens becomes more convex for near objects", "Lens flattens for distant objects", "Accommodation reflex involves pupil constriction", "Near point of a normal eye ≈ 25 cm"], "formula": "Accommodation power (D) = 1/v – 1/u", "exam_tip": "Near point ≈ 25 cm → use it to calculate required lens power"}, {"num": 3, "heading": "Defect – Myopia (Nearsightedness)", "bullets": ["Image formed in front of retina", "Distant objects appear blurred", "Caused by excessive curvature of cornea/lens", "Corrected with a diverging (concave) lens", "Lens power required is negative (−)"], "formula": "1/f = 1/v – 1/u", "exam_tip": "Myopia â†’ use a minus lens (âˆ’) and remember â€œfar = fuzzyâ€"}, {"num": 4, "heading": "Defect – Hypermetropia (Farsightedness)", "bullets": ["Image formed behind the retina", "Near objects appear blurred", "Caused by insufficient curvature of cornea/lens", "Corrected with a converging (convex) lens", "Lens power required is positive (+)"], "formula": "1/f = 1/v – 1/u", "exam_tip": "Hypermetropia â†’ use a plus lens (+) and recall â€œnear = fuzzyâ€"}, {"num": 5, "heading": "Colour Vision & Dispersion", "bullets": ["Three types of cones detect red, green, blue wavelengths", "Rods work in dim light but give no colour", "Colour blindness often due to missing/defective cones (e.g., deuteranopia)", "Dispersion separates white light into spectrum (prism effect)", "Primary colours combine to give all perceived colours"], "formula": "Δθ = (n‑1)·A  (prism deviation)", "exam_tip": "Link cones to primary colours (R‑G‑B) for quick recall"}, {"num": 6, "heading": "Eye Protection & Common Injuries", "bullets": ["UV radiation can cause cataract – wear UV‑blocking sunglasses", "Bright light can damage retina – use hats or shade", "Foreign bodies → rinse with clean water, avoid rubbing", "Safety goggles prevent injuries in labs and sports", "Regular eye check‑ups detect problems early"], "formula": "", "exam_tip": "UV protection = lower cataract risk; always carry a clean eye‑wash solution"}], "file_name": "SCI-10-CH10-Revision"}</script>
+  <script>
+    (function(){
+      var D=JSON.parse(document.getElementById("deck-data").textContent),i=0,done=false;
+      var sl=document.getElementById("sl"),cnt=document.getElementById("cnt"),prev=document.getElementById("prev"),next=document.getElementById("next");
+      function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
+      function send(m){try{parent.postMessage(m,"*");}catch(e){}}
+      function render(){
+        var s=D.slides[i];
+        sl.innerHTML='<div class="ey">Slide '+(i+1)+' of '+D.slides.length+' · Exam Revision PPT</div><h1>'+esc(s.heading)+'</h1><ul>'+(s.bullets||[]).map(function(b){return'<li>'+esc(b)+'</li>';}).join('')+'</ul>'+(s.formula?'<div class="formula">'+esc(s.formula)+'</div>':'')+(s.exam_tip?'<div class="tip">Exam tip: '+esc(s.exam_tip)+'</div>':'');
+        cnt.textContent=(i+1)+' / '+D.slides.length;
+        prev.disabled=i===0;
+        if(i===D.slides.length-1){next.textContent=done?'Done ✓':'Finish ✓';next.className='done';}else{next.textContent='Next →';next.className='';}
+        send({type:'aimers:slide',slide:i+1,total:D.slides.length});
+        send({type:'aimers:location',index:i+1,total:D.slides.length,topic:s.heading,excerpt:(s.bullets||[]).join(' ')});
+      }
+      prev.onclick=function(){if(i>0){i--;render();}};
+      next.onclick=function(){if(i<D.slides.length-1){i++;render();}else{done=true;next.textContent='Done ✓';send({type:'aimers:done'});}};
+      document.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')prev.click();else if(e.key==='ArrowRight')next.click();});
+      document.getElementById('dl-pptx').onclick=async function(){
+        if(!window.PptxGenJS){
+          var sc=document.createElement('script');sc.src='../../../study/vendor/pptxgen.bundle.js';document.head.appendChild(sc);
+          await new Promise(function(r,j){sc.onload=r;sc.onerror=j;});
+        }
+        var pptx=new PptxGenJS();pptx.layout='LAYOUT_16x9';
+        D.slides.forEach(function(s){
+          var sl=pptx.addSlide();sl.background={color:'0E141C'};
+          sl.addText(s.heading,{x:0.6,y:0.5,w:8.8,h:0.8,fontSize:28,color:'F6EFE3',fontFace:'Georgia'});
+          sl.addText((s.bullets||[]).map(function(b){return{text:b,options:{bullet:true}};}),{x:0.7,y:1.5,w:8.6,h:2.5,fontSize:17,color:'E2DDD3'});
+          if(s.formula)sl.addText(s.formula,{x:0.7,y:4.1,w:8.6,h:0.6,fontSize:18,color:'F2B35E',bold:true});
+          if(s.exam_tip)sl.addText('Exam tip: '+s.exam_tip,{x:0.7,y:4.8,w:8.6,h:0.5,fontSize:13,color:'8FD49B'});
+        });
+        await pptx.writeFile({fileName:(D.file_name||'AIMERS-Revision')+'.pptx'});
+      };
+      send({type:'aimers:outline',topics:D.slides.map(function(s){return s.heading;})});
+      render();
+    })();
+  </script>
+</body>
+</html>

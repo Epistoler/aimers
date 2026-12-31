@@ -1,0 +1,41 @@
+{
+  "id": "ch11-06-vi-graphs",
+  "title": "6 · Reading V–I graphs",
+  "subject": "Science",
+  "intro": "Can you tell which of two resistors has greater resistance by comparing their voltage–current graphs?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "eq",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.39,
+      "label": "R = \\frac{V}{I} = \\text{slope of V–I}",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "gr",
+      "kind": "plot",
+      "x": 0.5,
+      "y": 0.65,
+      "label": "V = 2I (R = 2 Ω)",
+      "fn": "2*x",
+      "domain": [
+        0,
+        5
+      ],
+      "color": "teal"
+    }
+  ]
+}

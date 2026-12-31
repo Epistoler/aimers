@@ -1,0 +1,1791 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090c12">
+  <title>Sprout Lesson — AIMERS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230a0d13' stroke='%238fd49b' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #090c12;
+      --paper: #f6efe3;
+      --mute: rgba(246, 239, 227, 0.58);
+      --amber: #f2b35e;
+      --coral: #f07d6a;
+      --sage: #8fd49b;
+      --teal: #5ce1d6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      user-select: none;
+    }
+    /* Cute lightweight SVG fallback when WebGL2 is unavailable or context is lost */
+    #fallback-sprout {
+      position: fixed;
+      left: 50%;
+      top: 21%;
+      width: 138px;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      pointer-events: none;
+      filter: drop-shadow(0 14px 24px rgba(92, 225, 214, 0.2));
+      animation: fallbackBob 4.2s ease-in-out infinite;
+    }
+    #fallback-sprout.hopping { animation: fallbackHop 0.4s ease; }
+    @keyframes fallbackBob {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+      50% { transform: translate(-50%, -50%) translateY(-4px); }
+    }
+    @keyframes fallbackHop {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0) scale(1); }
+      45% { transform: translate(-50%, -50%) translateY(-10px) scale(1.02, 0.98); }
+    }
+    @media (max-width: 520px) {
+      #fallback-sprout { width: 108px; top: 20%; }
+    }
+    /* Full-bleed living WebGL2 companion canvas */
+    canvas#gl {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Interactive open-sky genetics overlay (zero cards, zero borders!) */
+    #world-ui {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .token {
+      position: fixed;
+      width: 52px;
+      height: 52px;
+      margin: -26px 0 0 -26px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font: 700 26px/1 Georgia, serif;
+      cursor: grab;
+      pointer-events: auto;
+      touch-action: none;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, left 0.55s cubic-bezier(0.22, 1, 0.36, 1), top 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    .token.dragging {
+      cursor: grabbing;
+      transition: none;
+      transform: scale(1.18);
+      z-index: 15;
+    }
+    .token.T {
+      background: radial-gradient(circle at 35% 32%, #ffe9b8 0%, #f2b35e 58%, #b36b1b 100%);
+      color: #241404;
+      box-shadow: 0 0 26px rgba(242, 179, 94, 0.55), 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+    .token.t {
+      background: radial-gradient(circle at 35% 32%, #ffd2c9 0%, #f07d6a 58%, #a63d2d 100%);
+      color: #2b0b07;
+      box-shadow: 0 0 24px rgba(240, 125, 106, 0.52), 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+    .token.pulse {
+      animation: ringPulse 0.9s ease infinite;
+    }
+    @keyframes ringPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.16); }
+    }
+
+    .parent-tag {
+      position: fixed;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      font: 500 12px/1.25 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 227, 0.62);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .parent-tag strong {
+      display: block;
+      font: 400 20px/1.1 Georgia, serif;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--paper);
+      margin-bottom: 3px;
+    }
+
+    /* Open glowing pairing zone in mid-air (NO card box!) */
+    #pair-zone {
+      position: fixed;
+      width: 126px;
+      height: 126px;
+      margin: -63px 0 0 -63px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(246, 239, 227, 0.24);
+      background: radial-gradient(circle, rgba(92, 225, 214, 0.08) 0%, rgba(92, 225, 214, 0) 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+    }
+    #pair-zone.hot {
+      transform: scale(1.1);
+      border-color: rgba(242, 179, 94, 0.72);
+      background: radial-gradient(circle, rgba(242, 179, 94, 0.18) 0%, rgba(242, 179, 94, 0) 72%);
+    }
+    #pair-zone small {
+      font: 500 10px/1 ui-monospace, monospace;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 227, 0.42);
+    }
+
+    /* Sprout result floating directly in the open sky */
+    .sprout-pop {
+      position: fixed;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      animation: growUp 0.55s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+    }
+    @keyframes growUp {
+      from { opacity: 0; transform: translate(-50%, -40%) scale(0.25); }
+      to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+    }
+    .sprout-pop .stem {
+      width: 5px;
+      border-radius: 99px;
+      background: linear-gradient(to top, #3e8759, #8fd49b);
+      box-shadow: 0 0 18px rgba(143, 212, 155, 0.45);
+    }
+    .sprout-pop.short .stem {
+      background: linear-gradient(to top, #9b4539, #f07d6a);
+      box-shadow: 0 0 18px rgba(240, 125, 106, 0.55);
+    }
+    .sprout-pop .bloom {
+      width: 24px;
+      height: 24px;
+      margin-bottom: -5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #fff8e6, #f2b35e 75%);
+      box-shadow: 0 0 22px rgba(242, 179, 94, 0.6);
+    }
+    .sprout-pop.short .bloom {
+      width: 20px;
+      height: 20px;
+      background: radial-gradient(circle at 38% 35%, #ffe2d6, #f07d6a 75%);
+      box-shadow: 0 0 22px rgba(240, 125, 106, 0.72);
+    }
+    .sprout-pop span {
+      margin-top: 6px;
+      font: 600 11px/1 ui-monospace, monospace;
+      letter-spacing: 0.08em;
+      color: var(--sage);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+    .sprout-pop.short span { color: #ffbdb0; }
+
+    /* Subtle quiet link shown only when an AI stage animation is active */
+    #btn-back-stage {
+      border: 0;
+      background: transparent;
+      color: var(--teal);
+      font: 500 11px/1 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+    #btn-back-stage:hover { color: var(--paper); }
+    #world-ui { transition: opacity 0.35s ease; }
+    #world-ui.dimmed { opacity: 0; pointer-events: none; }
+    #world-ui.dimmed * { pointer-events: none !important; }
+
+    /* Bare floating header */
+    .topbar {
+      position: fixed;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font: 500 13px/1 system-ui, sans-serif;
+      color: rgba(246, 239, 227, 0.88);
+    }
+    .brand i {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--sage);
+      box-shadow: 0 0 10px var(--sage);
+    }
+    .brand small {
+      font: 500 10px/1 ui-monospace, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 227, 0.45);
+      margin-left: 4px;
+    }
+    .top-right {
+      display: inline-flex;
+      gap: 16px;
+    }
+    .quiet-btn {
+      border: 0;
+      background: transparent;
+      color: rgba(246, 239, 227, 0.62);
+      font: 500 11.5px/1 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+    .quiet-btn.on { color: var(--teal); }
+    .quiet-btn:hover { color: var(--paper); }
+
+    /* Invisible drag hitbox floating exactly over Sprout so students can move it anywhere */
+    #sprout-handle {
+      position: fixed;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 3; /* below #world-ui (4) so tokens/parent labels always stay clickable */
+      cursor: grab;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #sprout-handle.dragging { cursor: grabbing; }
+
+    /* Soft floating dialogue box anchored right beside Sprout (replaces bottom caption) */
+    #dialogue-box {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 13;
+      width: max-content;
+      max-width: min(300px, calc(100vw - 28px));
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: rgba(16, 22, 30, 0.78);
+      border: 1px solid rgba(246, 239, 227, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--paper);
+      font: 400 clamp(13.5px, 1.4vw, 15px)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      letter-spacing: -0.005em;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    #dialogue-box[data-empty="1"] { opacity: 0; pointer-events: none; }
+    #dialogue-box::before {
+      content: "";
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      background: rgba(16, 22, 30, 0.85);
+      border-left: 1px solid rgba(246, 239, 227, 0.16);
+      border-bottom: 1px solid rgba(246, 239, 227, 0.16);
+      transform: rotate(45deg);
+    }
+    #dialogue-box[data-side="right"]::before { left: -6px; top: 22px; transform: rotate(45deg); }
+    #dialogue-box[data-side="left"]::before { right: -6px; top: 22px; transform: rotate(-135deg); }
+    #dialogue-box[data-side="below"]::before { left: 50%; top: -6px; margin-left: -5px; transform: rotate(135deg); }
+    #dialogue-box[data-side="above"]::before { left: 50%; bottom: -6px; margin-left: -5px; transform: rotate(-45deg); }
+    #dialogue-box .dots {
+      display: inline-flex;
+      gap: 4px;
+      padding: 2px 0;
+    }
+    #dialogue-box .dots i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--mute);
+      animation: dotPulse 1s ease-in-out infinite;
+    }
+    #dialogue-box .dots i:nth-child(2) { animation-delay: 0.16s; }
+    #dialogue-box .dots i:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 0.3; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-2px); }
+    }
+
+    .ask-bar[hidden] { display: none; }
+    /* Pure Lesson-Only mode (?lesson=...): ONLY the lesson + WebGL2 Sprout sprite on screen! */
+    body.lesson-only .brand,
+    body.lesson-only #btn-back-stage,
+    body.lesson-only #btn-music { display: none !important; }
+    body.lesson-only .topbar { justify-content: flex-start; padding: 14px 20px; }
+    body.lesson-only .quiet-btn {
+      padding: 6px 10px; border: 0; background: transparent;
+      color: rgba(246, 239, 227, 0.42); font-size: 13px; letter-spacing: 0.04em;
+    }
+    body.lesson-only .quiet-btn:hover { color: rgba(246, 239, 227, 0.85); }
+    #btn-doubt {
+      position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      z-index: 15; width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid rgba(246, 239, 227, 0.16);
+      background: rgba(16, 22, 30, 0.56);
+      backdrop-filter: blur(10px);
+      color: rgba(246, 239, 227, 0.72);
+      font: 600 15px/1 system-ui, sans-serif;
+      cursor: pointer; display: grid; place-items: center;
+      transition: opacity 0.2s, border-color 0.2s;
+    }
+    #btn-doubt:hover { border-color: rgba(92, 225, 214, 0.6); color: var(--paper); }
+    #btn-doubt[hidden] { display: none; }
+    .ask-bar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      z-index: 14;
+      width: min(460px, calc(100vw - 28px));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px 6px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(246, 239, 227, 0.14);
+      backdrop-filter: blur(14px);
+      transition: bottom 0.18s ease;
+    }
+    .ask-bar input {
+      flex: 1;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--paper);
+      font: 400 16px/1.2 system-ui, sans-serif; /* 16px prevents iOS auto-zoom */
+      min-width: 0;
+    }
+    @media (max-width: 520px) {
+      .topbar { top: calc(12px + env(safe-area-inset-top, 0px)); left: 14px; right: 14px; }
+      .brand { font-size: 12px; gap: 6px; }
+      .brand small { display: block; margin-left: 0; font-size: 9px; }
+      .brand > span { display: flex; flex-direction: column; gap: 2px; }
+      .top-right { gap: 10px; }
+      .quiet-btn { font-size: 10.5px; letter-spacing: 0.1em; }
+      .token { width: 46px; height: 46px; margin: -23px 0 0 -23px; font-size: 23px; }
+      #pair-zone { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+      .parent-tag { font-size: 10.5px; }
+      .parent-tag strong { font-size: 16px; }
+      #dialogue-box { max-width: calc(100vw - 24px); padding: 10px 14px; font-size: 13.5px; }
+    }
+    .ask-bar input::placeholder { color: rgba(246, 239, 227, 0.42); }
+    .icon-round {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--paper);
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .icon-round.send { background: var(--amber); color: #1b1206; font-weight: 700; }
+    .icon-round.mic.listening { background: var(--coral); color: #fff; animation: ringPulse 0.9s infinite; }
+
+    /* One-tap gentle entry so voice & ambient sound unlock cleanly */
+    #welcome {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 14vh;
+      background: radial-gradient(circle at 50% 45%, rgba(9, 12, 18, 0.1) 0%, rgba(9, 12, 18, 0.72) 100%);
+      cursor: pointer;
+      transition: opacity 0.6s ease;
+    }
+    #welcome.off { opacity: 0; pointer-events: none; }
+    #welcome h1 {
+      margin: 0 0 8px;
+      font: 300 clamp(28px, 4.6vw, 48px)/1.1 Georgia, serif;
+      letter-spacing: -0.02em;
+    }
+    #welcome h1 em { font-style: italic; color: var(--amber); }
+    #welcome p {
+      margin: 0;
+      font: 500 11px/1 ui-monospace, monospace;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <svg id="fallback-sprout" viewBox="0 0 220 220" aria-label="Sprout companion" hidden>
+    <g id="fb-leaves">
+      <path d="M110 48 C108 32 108 26 110 20" stroke="#62b97e" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <ellipse cx="91" cy="24" rx="19" ry="9" transform="rotate(-28 91 24)" fill="#8fd49b"/>
+      <ellipse cx="129" cy="26" rx="17" ry="8" transform="rotate(28 129 26)" fill="#6ec485"/>
+    </g>
+    <ellipse id="fb-hand-l" cx="30" cy="112" rx="16" ry="18" fill="#f5e6d3"/>
+    <ellipse id="fb-hand-r" cx="190" cy="112" rx="16" ry="18" fill="#f5e6d3"/>
+    <ellipse id="fb-foot-l" cx="84" cy="186" rx="17" ry="10" fill="#77d19f"/>
+    <ellipse id="fb-foot-r" cx="136" cy="186" rx="17" ry="10" fill="#77d19f"/>
+    <path d="M110 48 C154 48 168 88 168 122 C168 156 144 172 110 172 C76 172 52 156 52 122 C52 88 66 48 110 48 Z" fill="#fcf0e0"/>
+    <ellipse cx="78" cy="122" rx="11" ry="6" fill="#f7998f" opacity="0.48"/>
+    <ellipse cx="142" cy="122" rx="11" ry="6" fill="#f7998f" opacity="0.48"/>
+    <ellipse id="fb-eye-l" cx="90" cy="106" rx="9" ry="11" fill="#1c1413"/>
+    <ellipse id="fb-eye-r" cx="130" cy="106" rx="9" ry="11" fill="#1c1413"/>
+    <circle id="fb-gl-l" cx="87" cy="102" r="3" fill="#fff"/>
+    <circle id="fb-gl-r" cx="127" cy="102" r="3" fill="#fff"/>
+    <path id="fb-mouth" d="M100 128 Q110 138 120 128" stroke="#3d2421" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </svg>
+
+  <div id="world-ui">
+    <div id="pair-zone" hidden>
+      <small id="pair-hint">Drop 2 tokens</small>
+    </div>
+    <div id="parents-layer"></div>
+    <div id="tokens-layer"></div>
+    <div id="sprouts-layer"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <i></i>
+      <span>Sprout Studio</span>
+      <small id="ai-status">checking brain…</small>
+    </div>
+    <div class="top-right">
+      <button id="btn-back-stage" type="button" hidden>← Heredity</button>
+      <a href="./student.html" class="quiet-btn" style="text-decoration:none">← Lessons</a>
+      <button id="btn-music" class="quiet-btn on" type="button">Music On</button>
+    </div>
+  </header>
+
+  <div id="sprout-handle" title="Drag Sprout anywhere"></div>
+  <div id="dialogue-box" data-side="right" data-empty="1" role="status" aria-live="polite"></div>
+
+  <button id="btn-doubt" type="button" title="Ask Sprout a doubt" aria-label="Ask a doubt" hidden>?</button>
+
+  <form class="ask-bar" id="ask-form" hidden>
+    <input id="ask-input" type="text" placeholder="Ask Sprout to explain or animate any topic…" autocomplete="off">
+    <button id="btn-mic" class="icon-round mic" type="button" title="Speak your question" aria-label="Speak">●</button>
+    <button class="icon-round send" type="submit" aria-label="Send">↑</button>
+  </form>
+
+  <div id="welcome">
+    <h1>Meet <em>Sprout</em></h1>
+    <p>Tap anywhere to begin · live AI companion</p>
+  </div>
+
+  <script type="module">
+    import { playSfx, unlockSfx } from "../study/js/aimers-sfx.js";
+    import { createSproutStage } from "./sprout-stage.js";
+    import { buildMascotSvg } from "./mascot-rig.js";
+
+    // =========================================================================
+    // 1. REAL WEBGL2 LIVING COMPANION (mobile-hardened + SVG fallback!)
+    // =========================================================================
+    const canvas = document.getElementById("gl");
+    const fbEl = document.getElementById("fallback-sprout");
+    const fbEyeL = document.getElementById("fb-eye-l");
+    const fbEyeR = document.getElementById("fb-eye-r");
+    const fbMouth = document.getElementById("fb-mouth");
+    const fbFootL = document.getElementById("fb-foot-l");
+    const fbFootR = document.getElementById("fb-foot-r");
+    const isMobileDevice = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+      (navigator.maxTouchPoints > 1 && Math.min(window.innerWidth, window.innerHeight) < 820);
+    let gl = null;
+    let prog = null;
+    let u = null;
+    let useFallback = false;
+    let contextLost = false;
+    let rafId = 0;
+    let renderScale = isMobileDevice ? 0.92 : 1.0;
+    let maxSteps = isMobileDevice ? 52 : 80;
+    let perfSum = 0, perfCount = 0, lastFrameNow = performance.now();
+
+    const VS = `#version 300 es
+      in vec2 p;
+      void main() { gl_Position = vec4(p, 0.0, 1.0); }
+    `;
+
+    const FS = `#version 300 es
+      precision highp float;
+      out vec4 fragColor;
+
+      uniform vec2 uRes;
+      uniform float uTime;
+      uniform vec2 uGaze;
+      uniform vec2 uPos;       // world X, Y so Sprout calmly leans toward what it teaches
+      uniform float uScale;    // consistent compact size on every screen (phone & desktop)
+      uniform vec2 uPointTo;   // world target where Sprout points its right hand
+      uniform float uPointAmt;
+      uniform vec3 uTint;
+      uniform vec3 uAccent;
+      uniform float uBlink;
+      uniform float uBounce;
+      uniform float uTalk;     // real voice mouth animation!
+      uniform float uHappy;
+      uniform float uWink;
+      uniform float uWow;
+      uniform float uGentle;
+      uniform float uCurious;
+      uniform float uThink;
+      uniform float uTeach;
+      uniform int uMaxSteps;
+
+      mat2 rot(float a) { float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }
+      float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+      float sdCapsule3(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+      float sdCapsule2(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+      float sdEllipsoid(vec3 p, vec3 r) { float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-4); }
+
+      vec3 bodyCenter() {
+        return vec3(uPos.x, uPos.y + uBounce + sin(uTime * 1.4) * 0.022 * uScale, 0.0);
+      }
+
+      vec3 toBody(vec3 p) {
+        vec3 q = (p - bodyCenter()) / uScale;
+        float tilt = uCurious * 0.11 + uWink * (-0.08) + uThink * (-0.05) + uGentle * 0.06 + sin(uTime * 0.7) * 0.012;
+        q.xy *= rot(tilt);
+        q.xz *= rot(-uGaze.x * 0.18);
+        q.yz *= rot(uGaze.y * 0.09);
+        return q;
+      }
+
+      vec2 mapScene(vec3 p) {
+        vec3 c = bodyCenter();
+        vec3 lp = (p - c) / uScale;
+        vec3 q = toBody(p);
+        float pinch = 1.0 + 0.11 * smoothstep(0.65, -0.55, q.y);
+        vec3 bq = vec3(q.x / (0.86 * pinch), q.y / 0.90, q.z / (0.78 * pinch));
+        vec2 res = vec2((length(bq) - 1.0) * 0.78, 1.0);
+
+        // Cute double-leaf sprout on head (calm gentle sway)
+        vec3 sBase = q - vec3(0.0, 0.84, -0.02);
+        sBase.xy *= rot(sin(uTime * 1.6) * 0.045 + uHappy * sin(uTime * 5.5) * 0.08);
+        float dStem = sdCapsule3(sBase, vec3(0.0), vec3(0.0, 0.24, 0.0), 0.036);
+        vec3 lf1 = sBase - vec3(-0.18, 0.28, 0.0); lf1.xy *= rot(0.55);
+        vec3 lf2 = sBase - vec3(0.17, 0.26, 0.0); lf2.xy *= rot(-0.55);
+        float dSprout = smin(dStem, min(sdEllipsoid(lf1, vec3(0.20, 0.095, 0.05)), sdEllipsoid(lf2, vec3(0.18, 0.085, 0.05))), 0.04);
+        if (dSprout < res.x) res = vec2(dSprout, 2.0);
+
+        // Detached floating hands (calm, natural resting poses — no dancing/waving loops)
+        vec3 lHand = vec3(-1.22, -0.06, 0.18);
+        lHand = mix(lHand, vec3(-1.16, 0.10, 0.28), uCurious);
+        lHand = mix(lHand, vec3(-1.22, 0.14, 0.22), uHappy);
+        lHand = mix(lHand, vec3(-1.22, 0.18, 0.24), uWow);
+        lHand = mix(lHand, vec3(-1.12, -0.04, 0.40), uGentle);
+
+        vec3 rHand = vec3(1.22, -0.06, 0.18);
+        rHand = mix(rHand, vec3(1.16, 0.10, 0.28), uCurious);
+        rHand = mix(rHand, vec3(0.42, -0.32, 0.78), uThink);
+        rHand = mix(rHand, vec3(1.22, 0.14, 0.22), uHappy);
+        rHand = mix(rHand, vec3(1.20, 0.12, 0.28), uWink);
+        rHand = mix(rHand, vec3(1.22, 0.18, 0.24), uWow);
+        rHand = mix(rHand, vec3(1.12, -0.04, 0.40), uGentle);
+        if (uPointAmt > 0.02) {
+          vec3 pDir = normalize(vec3(uPointTo.x - c.x, uPointTo.y - c.y, 0.45 * uScale));
+          rHand = mix(rHand, pDir * 1.44, uPointAmt);
+        }
+
+        float dHL = sdEllipsoid(lp - lHand, vec3(0.20, 0.22, 0.18));
+        float dHR = sdEllipsoid(lp - rHand, vec3(0.20, 0.22, 0.18));
+        float dTL = sdEllipsoid(lp - (lHand + vec3(0.14, 0.08, 0.06)), vec3(0.085, 0.10, 0.085));
+        float dTR = sdEllipsoid(lp - (rHand + vec3(-0.14, 0.08, 0.06)), vec3(0.085, 0.10, 0.085));
+        float dHands = min(smin(dHL, dTL, 0.045), smin(dHR, dTR, 0.045));
+        if (dHands < res.x) res = vec2(dHands, 3.0);
+
+        // Detached floating feet (quiet, steady resting stance — no kicking)
+        vec3 fql = lp - vec3(-0.42, -1.10, 0.06);
+        vec3 fqr = lp - vec3(0.42, -1.10, 0.06);
+        float dFeet = min(sdEllipsoid(fql, vec3(0.21, 0.14, 0.29)), sdEllipsoid(fqr, vec3(0.21, 0.14, 0.29)));
+        if (dFeet < res.x) res = vec2(dFeet, 4.0);
+
+        return vec2(res.x * uScale, res.y);
+      }
+
+      vec3 calcNormal(vec3 p) {
+        vec2 e = vec2(0.002 * uScale, -0.002 * uScale);
+        return normalize(e.xyy * mapScene(p + e.xyy).x + e.yyx * mapScene(p + e.yyx).x + e.yxy * mapScene(p + e.yxy).x + e.xxx * mapScene(p + e.xxx).x);
+      }
+
+      void main() {
+        const float WORLD_SCALE = 5.5;
+        vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+        vec3 ro = vec3(0.0, 0.05, 8.8);
+        vec3 rd = normalize(vec3(uv, -1.6));
+
+        // Open deep twilight sky with soft living glow
+        vec3 bg = mix(vec3(0.032, 0.042, 0.062), vec3(0.092, 0.125, 0.138), exp(-length(uv * vec2(0.8, 1.0)) * 1.7));
+        vec3 col = bg;
+
+        vec3 c = bodyCenter();
+        // Soft glowing guidance ray from pointing hand to target object!
+        if (uPointAmt > 0.02) {
+          vec2 dir = normalize(uPointTo - c.xy);
+          vec2 pFrom = (c.xy - vec2(0.0, 0.05)) / WORLD_SCALE + dir * (1.45 * uScale / WORLD_SCALE);
+          vec2 pTo = (uPointTo - vec2(0.0, 0.05)) / WORLD_SCALE;
+          float dRay = sdCapsule2(uv, pFrom, pTo, 0.0026);
+          col += uAccent * exp(-max(0.0, dRay) * 58.0) * 0.48 * uPointAmt;
+        }
+
+        // Ambient soft floating shadow directly beneath Sprout
+        vec2 shUv = (uv - vec2(uPos.x / WORLD_SCALE, (uPos.y - 1.32 * uScale - 0.05) / WORLD_SCALE)) / (vec2(0.16, 0.022) * uScale);
+        col += mix(uAccent, vec3(0.95, 0.78, 0.52), 0.35) * exp(-dot(shUv, shUv) * 1.2) * 0.14;
+
+        // Analytical bounding-sphere skip: 90%+ of sky pixels do ZERO raymarch steps!
+        float matId = -1.0;
+        float t = 0.0;
+        float bRad = 2.25 * uScale;
+        vec3 oc = ro - c;
+        float b = dot(oc, rd);
+        float disc = b * b - (dot(oc, oc) - bRad * bRad);
+        if (disc > 0.0) {
+          float sq = sqrt(disc);
+          float tStart = max(0.0, -b - sq);
+          float tEnd = -b + sq;
+          t = tStart;
+          for (int i = 0; i < 80; i++) {
+            if (i >= uMaxSteps || t > tEnd) break;
+            vec3 p = ro + rd * t;
+            vec2 h = mapScene(p);
+            if (h.x < 0.0018 * uScale) { matId = h.y; break; }
+            t += h.x;
+          }
+        }
+
+        if (matId > 0.0) {
+          vec3 p = ro + rd * t;
+          vec3 n = calcNormal(p);
+          vec3 v = -rd;
+          vec3 l1 = normalize(vec3(0.55, 0.85, 0.92));
+          vec3 l2 = normalize(vec3(-0.78, 0.22, 0.58));
+          float diff2 = max(dot(n, l2), 0.0);
+          float wrap = max(0.0, (dot(n, l1) + 0.55) / 1.55);
+          float fres = pow(1.0 - max(dot(n, v), 0.0), 2.8);
+          float spec = pow(max(dot(reflect(-l1, n), v), 0.0), 16.0);
+
+          if (matId < 1.5) {
+            vec3 q = toBody(p);
+            vec3 baseSkin = mix(uTint * vec3(0.95, 0.88, 0.82), uTint, n.y * 0.45 + 0.55);
+            vec3 bodyCol = baseSkin * (0.36 + 0.62 * wrap + 0.14 * diff2) + vec3(1.0, 0.97, 0.92) * spec * 0.12 + mix(uAccent, vec3(1.0, 0.9, 0.75), 0.65) * fres * 0.28;
+
+            vec2 look = vec2(uGaze.x * 0.11, uGaze.y * 0.09);
+            look = mix(look, vec2(0.14, 0.12), uThink);
+            float front = smoothstep(0.15, 0.45, n.z);
+            vec2 fuv = vec2(q.x, q.y - 0.10) - look;
+
+            float eyeX = 0.27;
+            vec2 le = fuv - vec2(-eyeX, 0.04);
+            vec2 re = fuv - vec2(eyeX, 0.04);
+            float eW = mix(0.105, 0.128, uWow) * (1.0 + uCurious * 0.08);
+            float eH = mix(0.10, 0.13, uWow) * (1.0 + uCurious * 0.12) * (1.0 - uThink * 0.22) * (1.0 - uGentle * 0.18) * max(0.05, 1.0 - uBlink);
+            float dEyeL = sdCapsule2(le, vec2(0.0, -eH * 0.42), vec2(0.0, eH * 0.42), eW);
+            float dEyeR = sdCapsule2(re, vec2(0.0, -eH * 0.42), vec2(0.0, eH * 0.42), eW);
+            float arcL = length(vec2(max(abs(le.x) - 0.095, 0.0), le.y + le.x * le.x * 6.5 - 0.06)) - 0.032;
+            float arcR = length(vec2(max(abs(re.x) - 0.095, 0.0), re.y + re.x * re.x * 6.5 - 0.06)) - 0.032;
+            float fL = mix(dEyeL, arcL, max(uHappy, uWink));
+            float fR = mix(dEyeR, arcR, uHappy);
+            float eyeMask = smoothstep(0.014, -0.012, min(fL, fR)) * front;
+
+            float oL = 1.0 - max(uHappy, uWink), oR = 1.0 - uHappy;
+            float gl1 = max(smoothstep(0.044, 0.02, length(le - vec2(-0.032, eH * 0.34 + 0.01))) * oL, smoothstep(0.044, 0.02, length(re - vec2(-0.032, eH * 0.34 + 0.01))) * oR);
+            float sparkle = gl1 * eyeMask;
+
+            float bL = sdCapsule2(le, vec2(-0.09, 0.20 + uCurious * 0.05), vec2(0.09, 0.20 + uGentle * 0.055 + uCurious * 0.075), 0.022);
+            float bR = sdCapsule2(re, vec2(-0.09, 0.20 + uGentle * 0.055), vec2(0.09, 0.20 - uCurious * 0.01), 0.022);
+            float brow = smoothstep(0.012, -0.01, min(bL, bR)) * max(uGentle * 0.85, uCurious * 0.65) * front;
+
+            // Real animated mouth when speaking (opens & closes smoothly!)
+            float talkOpen = uTalk * (0.04 + 0.045 * abs(sin(uTime * 14.0)));
+            float mY = -0.18;
+            float smileC = (0.95 + uHappy * 0.9) * (fuv.x * fuv.x) + uWink * fuv.x * 0.18;
+            float mLen = mix(0.085, 0.135, uHappy) * (1.0 - uGentle * 0.18);
+            float dSmile = length(vec2(max(abs(fuv.x) - mLen, 0.0), fuv.y - (mY + smileC))) - 0.022;
+            float dTalkO = length((fuv - vec2(0.0, -0.18)) * vec2(0.95, 1.05)) - (0.03 + talkOpen);
+            float dWowO = length((fuv - vec2(0.0, -0.18)) * vec2(1.0, 1.12)) - mix(0.044, 0.068, uWow);
+            float dMouth = mix(mix(dSmile, dWowO, max(uCurious * 0.65, uWow)), dTalkO, clamp(uTalk * 0.85, 0.0, 1.0));
+            float mouthMask = smoothstep(0.012, -0.010, dMouth) * (1.0 - uThink * 0.78) * front;
+
+            vec2 cL = (fuv - vec2(-0.44, -0.09)) * vec2(0.85, 1.45);
+            vec2 cR = (fuv - vec2(0.44, -0.09)) * vec2(0.85, 1.45);
+            float blush = (smoothstep(0.16, 0.02, length(cL)) + smoothstep(0.16, 0.02, length(cR))) * (0.32 + uHappy * 0.4 + uWink * 0.34 + uGentle * 0.25) * front;
+
+            col = mix(bodyCol, vec3(0.97, 0.60, 0.56), blush * 0.48);
+            col = mix(col, vec3(0.11, 0.08, 0.075), eyeMask);
+            col = mix(col, vec3(0.32, 0.23, 0.20), brow * 0.75);
+            col = mix(col, vec3(0.24, 0.14, 0.13), mouthMask * 0.88);
+            col = mix(col, vec3(1.0, 0.99, 0.98), sparkle * 0.96);
+          } else if (matId < 2.5) {
+            col = mix(vec3(0.36, 0.72, 0.48), vec3(0.58, 0.88, 0.62), n.y * 0.5 + 0.5) * (0.35 + 0.65 * wrap) + vec3(0.7, 0.95, 0.75) * fres * 0.22;
+          } else {
+            vec3 limbCol = matId < 3.5 ? mix(uTint * vec3(0.94, 0.84, 0.78), uTint, 0.55) : mix(uAccent * 0.75 + vec3(0.2, 0.2, 0.22), uAccent, 0.65);
+            col = limbCol * (0.38 + 0.62 * wrap + 0.14 * diff2) + vec3(1.0, 0.94, 0.86) * fres * 0.22;
+          }
+        }
+
+        col *= mix(0.68, 1.0, smoothstep(1.5, 0.35, length(uv)));
+        col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+        fragColor = vec4(col, 1.0);
+      }
+    `;
+
+    function mkShader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader compile failed");
+      return s;
+    }
+
+    function enableFallback(reason) {
+      useFallback = true;
+      canvas.hidden = true;
+      fbEl.hidden = false;
+      if (reason) console.info("[Sprout] Using lightweight SVG companion:", reason);
+    }
+
+    function resize() {
+      const dprCap = isMobileDevice ? 1.0 : 1.5;
+      const dpr = Math.min(window.devicePixelRatio || 1, dprCap) * renderScale;
+      canvas.width = Math.max(1, Math.round(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.round(window.innerHeight * dpr));
+      if (gl && !useFallback && !contextLost) gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+
+    function initWebGL() {
+      try {
+        gl = canvas.getContext("webgl2", {
+          antialias: !isMobileDevice,
+          alpha: false,
+          powerPreference: isMobileDevice ? "low-power" : "high-performance",
+        });
+        if (!gl) { enableFallback("WebGL2 unavailable"); return false; }
+
+        prog = gl.createProgram();
+        gl.attachShader(prog, mkShader(gl.VERTEX_SHADER, VS));
+        gl.attachShader(prog, mkShader(gl.FRAGMENT_SHADER, FS));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(prog) || "program link failed");
+        }
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const locP = gl.getAttribLocation(prog, "p");
+        gl.enableVertexAttribArray(locP);
+        gl.vertexAttribPointer(locP, 2, gl.FLOAT, false, 0, 0);
+
+        const U = (n) => gl.getUniformLocation(prog, n);
+        u = {
+          res: U("uRes"), time: U("uTime"), gaze: U("uGaze"), pos: U("uPos"),
+          scale: U("uScale"),
+          pointTo: U("uPointTo"), pointAmt: U("uPointAmt"),
+          tint: U("uTint"), accent: U("uAccent"),
+          blink: U("uBlink"), bounce: U("uBounce"), talk: U("uTalk"),
+          happy: U("uHappy"), wink: U("uWink"), wow: U("uWow"),
+          gentle: U("uGentle"), curious: U("uCurious"), think: U("uThink"), teach: U("uTeach"),
+          maxSteps: U("uMaxSteps"),
+        };
+        useFallback = false;
+        contextLost = false;
+        canvas.hidden = false;
+        fbEl.hidden = true;
+        resize();
+        return true;
+      } catch (err) {
+        enableFallback(err?.message || "WebGL init error");
+        return false;
+      }
+    }
+
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      contextLost = true;
+      enableFallback("webglcontextlost");
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      if (initWebGL()) startLoop();
+    });
+
+    initWebGL();
+
+    const MOODS = {
+      idle: { tint: [0.99, 0.94, 0.87], accent: [0.46, 0.82, 0.62] },
+      curious: { tint: [0.96, 0.97, 0.92], accent: [0.36, 0.84, 0.78] },
+      think: { tint: [0.97, 0.94, 0.98], accent: [0.68, 0.58, 0.94] },
+      happy: { tint: [1.0, 0.95, 0.84], accent: [0.96, 0.74, 0.36] },
+      wink: { tint: [1.0, 0.93, 0.86], accent: [0.95, 0.62, 0.48] },
+      wow: { tint: [0.98, 0.96, 0.88], accent: [0.36, 0.88, 0.92] },
+      gentle: { tint: [1.0, 0.92, 0.88], accent: [0.94, 0.64, 0.54] },
+      teach: { tint: [0.99, 0.95, 0.88], accent: [0.42, 0.86, 0.78] },
+    };
+
+    const WORLD_SCALE = 5.5;
+    const RO_Y = 0.05;
+    // Keep Sprout consistently compact & calm on every screen (~138px tall desktop, ~108px mobile)
+    const getBotScale = () => {
+      const W = window.innerWidth, H = window.innerHeight;
+      const targetPx = W < H ? 108 : 138;
+      return Math.max(0.36, Math.min(0.75, (targetPx / Math.min(W, H)) * (WORLD_SCALE / 2.4)));
+    };
+    const getHomeY = () => {
+      const W = window.innerWidth, H = window.innerHeight;
+      const targetScreenY = W < H ? 0.20 * H : 0.22 * H;
+      return RO_Y + ((0.5 * H - targetScreenY) / Math.min(W, H)) * WORLD_SCALE;
+    };
+    const bot = {
+      mood: "idle",
+      scale: getBotScale(),
+      anchorX: 0, anchorY: getHomeY(),
+      posX: 0, posY: getHomeY(), targetX: 0, targetY: getHomeY(),
+      dragging: false,
+      pointX: 0, pointY: 0, pointAmt: 0, targetPointAmt: 0,
+      talk: 0, isSpeaking: false,
+      bounceVel: 0, bouncePos: 0,
+      gazeX: 0, gazeY: 0, targetGazeX: 0, targetGazeY: 0,
+      cur: {
+        tint: [0.99, 0.94, 0.87], accent: [0.46, 0.82, 0.62],
+        happy: 0, wink: 0, wow: 0, gentle: 0, curious: 0, think: 0, teach: 0,
+      }
+    };
+
+    const sproutHandle = document.getElementById("sprout-handle");
+    const dialogueBox = document.getElementById("dialogue-box");
+
+    function worldToScreen(wx, wy) {
+      const W = window.innerWidth, H = window.innerHeight;
+      const m = Math.min(W, H);
+      return {
+        x: W * 0.5 + (wx / WORLD_SCALE) * m,
+        y: H * 0.5 - ((wy - RO_Y) / WORLD_SCALE) * m,
+      };
+    }
+    function screenToWorld(px, py) {
+      const W = window.innerWidth, H = window.innerHeight;
+      const m = Math.min(W, H);
+      return {
+        x: ((px - W * 0.5) / m) * WORLD_SCALE,
+        y: ((H * 0.5 - py) / m) * WORLD_SCALE + RO_Y,
+      };
+    }
+    function clampWorld(wx, wy) {
+      const W = window.innerWidth, H = window.innerHeight;
+      const padX = Math.max(58, (1.25 * bot.scale / WORLD_SCALE) * Math.min(W, H));
+      const padTop = 76;
+      const padBot = 128;
+      const s = worldToScreen(wx, wy);
+      return screenToWorld(
+        Math.max(padX, Math.min(W - padX, s.x)),
+        Math.max(padTop, Math.min(H - padBot, s.y))
+      );
+    }
+    function moveSproutToScreen(px, py) {
+      const sw = screenToWorld(px, py);
+      const w = clampWorld(sw.x, sw.y);
+      bot.anchorX = w.x;
+      bot.anchorY = w.y;
+      bot.targetX = w.x;
+      bot.targetY = w.y;
+    }
+
+    // Let students drag Sprout freely anywhere across the sky!
+    let dragOffX = 0, dragOffY = 0;
+    sproutHandle.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      bot.dragging = true;
+      sproutHandle.classList.add("dragging");
+      sproutHandle.setPointerCapture(e.pointerId);
+      const s = worldToScreen(bot.posX, bot.posY);
+      dragOffX = s.x - e.clientX;
+      dragOffY = s.y - e.clientY;
+      setEmotion("curious");
+    });
+    sproutHandle.addEventListener("pointermove", (e) => {
+      if (!bot.dragging) return;
+      moveSproutToScreen(e.clientX + dragOffX, e.clientY + dragOffY);
+    });
+    const endSproutDrag = () => {
+      if (!bot.dragging) return;
+      bot.dragging = false;
+      sproutHandle.classList.remove("dragging");
+      setEmotion("happy", true);
+    };
+    sproutHandle.addEventListener("pointerup", endSproutDrag);
+    sproutHandle.addEventListener("pointercancel", endSproutDrag);
+
+    function syncSproutOverlay() {
+      const W = window.innerWidth, H = window.innerHeight;
+      const s = worldToScreen(bot.posX, bot.posY);
+      const pxSize = Math.max(76, (2.25 * bot.scale / WORLD_SCALE) * Math.min(W, H));
+      sproutHandle.style.left = s.x.toFixed(1) + "px";
+      sproutHandle.style.top = s.y.toFixed(1) + "px";
+      sproutHandle.style.width = pxSize.toFixed(0) + "px";
+      sproutHandle.style.height = pxSize.toFixed(0) + "px";
+
+      if (dialogueBox.dataset.empty === "1") return;
+      const bw = dialogueBox.offsetWidth || 220;
+      const bh = dialogueBox.offsetHeight || 54;
+      const gap = pxSize * 0.64 + 24;
+      let side = "right", bx = 0, by = 0;
+
+      if (W < 640) {
+        // On phones, sit cleanly below (or above if dragged low) centered inside margins
+        if (s.y > H * 0.52) {
+          side = "above";
+          by = Math.max(58, s.y - pxSize * 0.52 - bh - 12);
+        } else {
+          side = "below";
+          by = Math.min(H - bh - 92, s.y + pxSize * 0.54 + 10);
+        }
+        bx = Math.max(12, Math.min(W - bw - 12, s.x - bw * 0.5));
+      } else {
+        if (s.x + gap + bw <= W - 16) {
+          side = "right";
+          bx = s.x + gap;
+        } else if (s.x - gap - bw >= 16) {
+          side = "left";
+          bx = s.x - gap - bw;
+        } else if (s.y > H * 0.52) {
+          side = "above";
+          bx = Math.max(14, Math.min(W - bw - 14, s.x - bw * 0.5));
+          by = Math.max(58, s.y - pxSize * 0.52 - bh - 12);
+        } else {
+          side = "below";
+          bx = Math.max(14, Math.min(W - bw - 14, s.x - bw * 0.5));
+          by = Math.min(H - bh - 92, s.y + pxSize * 0.54 + 10);
+        }
+        if (side === "left" || side === "right") {
+          by = Math.max(58, Math.min(H - bh - 96, s.y - 28));
+        }
+      }
+      dialogueBox.dataset.side = side;
+      dialogueBox.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(by)}px, 0)`;
+    }
+
+    function setEmotion(mood, hop = false) {
+      bot.mood = MOODS[mood] ? mood : "idle";
+      if (hop) {
+        bot.bounceVel = 1.25 * bot.scale;
+        if (useFallback) {
+          fbEl.classList.remove("hopping");
+          void fbEl.offsetWidth;
+          fbEl.classList.add("hopping");
+        }
+      }
+    }
+    function pointAtScreen(px, py, durationMs = 2800) {
+      const m = Math.min(window.innerWidth, window.innerHeight);
+      bot.pointX = ((px - window.innerWidth * 0.5) / m) * WORLD_SCALE;
+      bot.pointY = ((window.innerHeight * 0.5 - py) / m) * WORLD_SCALE + RO_Y;
+      bot.targetPointAmt = 1;
+      clearTimeout(pointAtScreen._t);
+      if (durationMs > 0) pointAtScreen._t = setTimeout(() => { bot.targetPointAmt = 0; }, durationMs);
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      bot.targetGazeX = (e.clientX / window.innerWidth - 0.5) * 2.0;
+      bot.targetGazeY = -(e.clientY / window.innerHeight - 0.5) * 2.0;
+    });
+
+    const lerp = (a, b, k) => a + (b - a) * k;
+    let nextBlinkAt = 2.8, blinkAmt = 0;
+    const t0 = performance.now();
+
+    function syncFallbackSvg(t) {
+      const s = worldToScreen(bot.posX, bot.posY);
+      fbEl.style.left = s.x.toFixed(1) + "px";
+      fbEl.style.top = s.y.toFixed(1) + "px";
+      if (customMascotCfg) return;
+      const ry = Math.max(1.5, 11 * (1 - blinkAmt));
+      fbEyeL.setAttribute("ry", (bot.mood === "wink" ? 2.5 : ry).toFixed(1));
+      fbEyeR.setAttribute("ry", ry.toFixed(1));
+      const talkAmt = bot.isSpeaking ? (5 + Math.abs(Math.sin(t * 13)) * 7) : 0;
+      if (talkAmt > 1) {
+        fbMouth.setAttribute("d", `M102 128 Q110 ${128 + talkAmt} 118 128 Q110 ${128 - talkAmt * 0.3} 102 128`);
+      } else if (bot.mood === "wow" || bot.mood === "curious") {
+        fbMouth.setAttribute("d", "M105 129 A5 5 0 1 0 115 129 A5 5 0 1 0 105 129");
+      } else {
+        fbMouth.setAttribute("d", bot.mood === "happy" ? "M97 126 Q110 142 123 126" : "M100 128 Q110 137 120 128");
+      }
+      const [ar, ag, ab] = bot.cur.accent;
+      const fc = `rgb(${Math.round(ar * 255)}, ${Math.round(ag * 255)}, ${Math.round(ab * 255)})`;
+      fbFootL.setAttribute("fill", fc);
+      fbFootR.setAttribute("fill", fc);
+    }
+
+    function renderLoop(now) {
+      rafId = 0;
+      if (document.hidden) return;
+      const dt = Math.min(100, now - lastFrameNow);
+      lastFrameNow = now;
+      const t = (now - t0) * 0.001;
+      const mt = MOODS[bot.mood];
+      for (let i = 0; i < 3; i++) {
+        bot.cur.tint[i] = lerp(bot.cur.tint[i], mt.tint[i], 0.08);
+        bot.cur.accent[i] = lerp(bot.cur.accent[i], mt.accent[i], 0.08);
+      }
+      for (const k of ["happy", "wink", "wow", "gentle", "curious", "think", "teach"]) {
+        bot.cur[k] = lerp(bot.cur[k], bot.mood === k ? 1 : 0, 0.12);
+      }
+      if (!bot.dragging) {
+        // Gentle living drift around wherever Sprout currently is (never rigidly pinned!)
+        const driftX = Math.sin(t * 0.34) * 0.22;
+        const driftY = Math.cos(t * 0.46) * 0.08;
+        bot.targetX = bot.anchorX + driftX;
+        bot.targetY = bot.anchorY + driftY;
+      }
+      const followRate = bot.dragging ? 0.28 : 0.055;
+      bot.posX = lerp(bot.posX, bot.targetX, followRate);
+      bot.posY = lerp(bot.posY, bot.targetY, followRate);
+      bot.pointAmt = lerp(bot.pointAmt, bot.targetPointAmt, 0.1);
+      bot.talk = lerp(bot.talk, bot.isSpeaking ? 1 : 0, 0.18);
+      bot.bounceVel += (-bot.bouncePos * 42.0 - bot.bounceVel * 7.5) * 0.016;
+      bot.bouncePos += bot.bounceVel * 0.016;
+      bot.gazeX = lerp(bot.gazeX, bot.targetGazeX, 0.08);
+      bot.gazeY = lerp(bot.gazeY, bot.targetGazeY, 0.08);
+      if (t > nextBlinkAt) {
+        const bp = (t - nextBlinkAt) / 0.15;
+        if (bp < 1.0) blinkAmt = Math.sin(bp * Math.PI);
+        else { blinkAmt = 0; nextBlinkAt = t + 2.8 + Math.random() * 2.2; }
+      }
+
+      syncSproutOverlay();
+
+      if (useFallback || contextLost || !gl) {
+        syncFallbackSvg(t);
+      } else {
+        // Adaptive quality guard so budget phones stay cool & smooth
+        perfSum += dt;
+        perfCount++;
+        if (perfCount >= 36) {
+          const avg = perfSum / perfCount;
+          perfSum = 0;
+          perfCount = 0;
+          if (avg > 40 && (renderScale > 0.65 || maxSteps > 40)) {
+            renderScale = Math.max(0.62, renderScale * 0.84);
+            maxSteps = Math.max(40, maxSteps - 10);
+            resize();
+          }
+        }
+        gl.uniform2f(u.res, canvas.width, canvas.height);
+        gl.uniform1f(u.time, t);
+        gl.uniform2f(u.gaze, bot.gazeX, bot.gazeY);
+        gl.uniform2f(u.pos, bot.posX, bot.posY);
+        gl.uniform1f(u.scale, bot.scale);
+        gl.uniform2f(u.pointTo, bot.pointX, bot.pointY);
+        gl.uniform1f(u.pointAmt, bot.pointAmt);
+        gl.uniform3fv(u.tint, bot.cur.tint);
+        gl.uniform3fv(u.accent, bot.cur.accent);
+        gl.uniform1f(u.blink, blinkAmt);
+        gl.uniform1f(u.bounce, bot.bouncePos);
+        gl.uniform1f(u.talk, bot.talk);
+        gl.uniform1f(u.happy, bot.cur.happy);
+        gl.uniform1f(u.wink, bot.cur.wink);
+        gl.uniform1f(u.wow, bot.cur.wow);
+        gl.uniform1f(u.gentle, bot.cur.gentle);
+        gl.uniform1f(u.curious, bot.cur.curious);
+        gl.uniform1f(u.think, bot.cur.think);
+        gl.uniform1f(u.teach, bot.cur.teach);
+        gl.uniform1i(u.maxSteps, maxSteps);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      rafId = requestAnimationFrame(renderLoop);
+    }
+
+    function startLoop() {
+      if (!rafId && !document.hidden) {
+        lastFrameNow = performance.now();
+        rafId = requestAnimationFrame(renderLoop);
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      } else {
+        startLoop();
+      }
+    });
+    startLoop();
+
+    // =========================================================================
+    // 2. DIALOGUE BOX (typewriter + mouth sync, zero robotic TTS) & AMBIENT MUSIC
+    // =========================================================================
+    const music = new Audio("../study/assets/meditation-impromptu-01.mp3");
+    music.preload = "none"; // lazy-load only after user tap (saves 3.7 MB on mobile load)
+    music.loop = true;
+    music.volume = 0.12;
+    let musicOn = true;
+    let typeTimer = 0;
+    let fullLine = "";
+
+    function showThinking() {
+      clearInterval(typeTimer);
+      fullLine = "";
+      bot.isSpeaking = false;
+      dialogueBox.innerHTML = `<span class="dots"><i></i><i></i><i></i></span>`;
+      dialogueBox.dataset.empty = "0";
+      syncSproutOverlay();
+    }
+
+    function speak(text, emotion = "idle", { hop = false } = {}) {
+      setEmotion(emotion, hop);
+      clearInterval(typeTimer);
+      fullLine = String(text || "");
+      if (!fullLine) {
+        dialogueBox.textContent = "";
+        dialogueBox.dataset.empty = "1";
+        bot.isSpeaking = false;
+        return;
+      }
+      dialogueBox.dataset.empty = "0";
+      dialogueBox.textContent = "";
+      let idx = 0;
+      bot.isSpeaking = true;
+      const step = fullLine.length > 90 ? 2 : 1;
+      typeTimer = setInterval(() => {
+        idx = Math.min(fullLine.length, idx + step);
+        dialogueBox.textContent = fullLine.slice(0, idx);
+        syncSproutOverlay();
+        if (idx >= fullLine.length) {
+          clearInterval(typeTimer);
+          bot.isSpeaking = false;
+        }
+      }, 22);
+      syncSproutOverlay();
+    }
+
+    // Tap the dialogue box to reveal full line immediately if still typing
+    dialogueBox.addEventListener("click", () => {
+      if (fullLine && dialogueBox.textContent.length < fullLine.length) {
+        clearInterval(typeTimer);
+        dialogueBox.textContent = fullLine;
+        bot.isSpeaking = false;
+        syncSproutOverlay();
+      }
+    });
+
+    document.getElementById("btn-music").onclick = () => {
+      musicOn = !musicOn;
+      document.getElementById("btn-music").classList.toggle("on", musicOn);
+      document.getElementById("btn-music").textContent = musicOn ? "Music On" : "Music Off";
+      if (musicOn) music.play().catch(() => {});
+      else music.pause();
+    };
+
+    // =========================================================================
+    // 3. LIVE INTERACTIVE GENETICS STAGE (Drag tokens right in open sky!)
+    // =========================================================================
+    const worldUi = document.getElementById("world-ui");
+    const backStageBtn = document.getElementById("btn-back-stage");
+    const parentsLayer = document.getElementById("parents-layer");
+    const tokensLayer = document.getElementById("tokens-layer");
+    const sproutsLayer = document.getElementById("sprouts-layer");
+    const pairZone = document.getElementById("pair-zone");
+    const pairHint = document.getElementById("pair-hint");
+
+    // Reusable JSON-driven animation tool (drives ANY subject via AI or external agents)
+    const stage = createSproutStage({
+      moveSprout: (px, py) => moveSproutToScreen(px, py),
+      pointAt: (px, py, ms) => pointAtScreen(px, py, ms),
+      playSfx: (name) => playSfx(name),
+      say: (text, emo, opts) => speak(text, emo, opts),
+      onActiveChange: (active) => {
+        worldUi.hidden = active; // true clean-slate swap (zero old layer bleeding behind!)
+        backStageBtn.hidden = !active;
+      },
+    });
+    window.sproutStage = stage; // open hook for Codex/Aurelia/MCP tools to animate directly!
+
+    backStageBtn.onclick = () => {
+      stage.cancel();
+      stage.clear();
+      playSfx("tap");
+      speak("Back to the Heredity lab — drag one token from each parent whenever you're ready!", "happy");
+    };
+
+    let parent1 = "Tt", parent2 = "Tt";
+    let tokenElements = [];
+    let dropped = []; // [{ side, allele, el }]
+    let grownCount = 0;
+    let foundShort = false;
+    let idleTimer = null;
+    let history = [];
+    let brainLive = false;
+
+    const layout = () => {
+      const W = window.innerWidth, H = window.innerHeight;
+      const portrait = W < H;
+      const narrow = W <= 520;
+      return {
+        p1x: portrait ? W * 0.24 : W * 0.22,
+        p2x: portrait ? W * 0.76 : W * 0.78,
+        py: portrait ? H * 0.44 : H * 0.43,
+        tokGap: narrow ? 28 : 36,
+        zoneX: W * 0.50,
+        zoneY: portrait ? H * 0.67 : H * 0.67,
+        sproutStep: Math.min(95, (W - 64) / 3.6),
+      };
+    };
+
+    function placeParents() {
+      const { p1x, p2x, py, zoneX, zoneY } = layout();
+      pairZone.style.left = zoneX + "px";
+      pairZone.style.top = zoneY + "px";
+      pairZone.hidden = false;
+
+      parentsLayer.replaceChildren();
+      [
+        ["left", parent1, p1x],
+        ["right", parent2, p2x],
+      ].forEach(([side, code, px]) => {
+        const tag = document.createElement("div");
+        tag.className = "parent-tag";
+        tag.style.left = px + "px";
+        tag.style.top = (py - 58) + "px";
+        const isTall = code.includes("T");
+        tag.innerHTML = `<strong>${isTall ? "Tall Parent" : "Short Parent"}</strong>${code} · tap to swap`;
+        tag.onclick = () => {
+          const ord = ["TT", "Tt", "tt"];
+          if (side === "left") parent1 = ord[(ord.indexOf(parent1) + 1) % 3];
+          else parent2 = ord[(ord.indexOf(parent2) + 1) % 3];
+          playSfx("toggle");
+          resetTokens();
+          speak(`Now we have ${parent1} and ${parent2}. Drag one token from each side!`, "curious");
+        };
+        parentsLayer.append(tag);
+      });
+    }
+
+    function resetTokens() {
+      stage.cancel();
+      stage.clear();
+      placeParents();
+      dropped = [];
+      pairHint.textContent = "Drop 2 tokens";
+      tokensLayer.replaceChildren();
+      tokenElements = [];
+      const { p1x, p2x, py, tokGap } = layout();
+      const mkTok = (allele, side, x, y) => {
+        const el = document.createElement("div");
+        el.className = "token " + allele;
+        el.textContent = allele;
+        el.dataset.side = side;
+        el.dataset.allele = allele;
+        el.dataset.homeX = x;
+        el.dataset.homeY = y;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        makeDraggable(el);
+        tokensLayer.append(el);
+        tokenElements.push(el);
+      };
+      mkTok(parent1[0], "left", p1x - tokGap, py + 12);
+      mkTok(parent1[1], "left", p1x + tokGap, py + 12);
+      mkTok(parent2[0], "right", p2x - tokGap, py + 12);
+      mkTok(parent2[1], "right", p2x + tokGap, py + 12);
+    }
+
+    function resetIdleCoach() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (dropped.length === 0 && grownCount === 0) {
+          const t = tokenElements.find((e) => e.dataset.allele === "t");
+          if (t) {
+            const r = t.getBoundingClientRect();
+            moveSproutToScreen(r.left + r.width * 0.5 + 110, r.top - 76);
+            pointAtScreen(r.left + r.width * 0.5, r.top + r.height * 0.5, 3200);
+          }
+          speak("Hey! Try dragging one glowing token from each parent into the circle.", "curious");
+        }
+      }, 11500);
+    }
+
+    function makeDraggable(el) {
+      let dragging = false;
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        resetIdleCoach();
+        unlockSfx();
+        playSfx("tap");
+        dragging = true;
+        el.classList.add("dragging");
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        el.style.left = e.clientX + "px";
+        el.style.top = e.clientY + "px";
+        const { zoneX, zoneY } = layout();
+        pairZone.classList.toggle("hot", Math.hypot(e.clientX - zoneX, e.clientY - zoneY) < 95);
+      });
+      const finish = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        el.classList.remove("dragging");
+        pairZone.classList.remove("hot");
+        const { zoneX, zoneY } = layout();
+        if (Math.hypot(e.clientX - zoneX, e.clientY - zoneY) < 105) {
+          acceptToken(el);
+        } else {
+          // Snap back smoothly
+          el.style.left = el.dataset.homeX + "px";
+          el.style.top = el.dataset.homeY + "px";
+        }
+      };
+      el.addEventListener("pointerup", finish);
+      el.addEventListener("pointercancel", finish);
+    }
+
+    function acceptToken(el) {
+      const { zoneX, zoneY } = layout();
+      const side = el.dataset.side;
+      // If same side already placed, replace gently
+      const prevIdx = dropped.findIndex((d) => d.side === side);
+      if (prevIdx >= 0) {
+        const prev = dropped[prevIdx].el;
+        prev.style.left = prev.dataset.homeX + "px";
+        prev.style.top = prev.dataset.homeY + "px";
+        dropped.splice(prevIdx, 1);
+      }
+      const off = side === "left" ? -30 : 30;
+      el.style.left = (zoneX + off) + "px";
+      el.style.top = zoneY + "px";
+      dropped.push({ side, allele: el.dataset.allele, el });
+      playSfx("select");
+
+      if (dropped.length === 1) {
+        pairHint.textContent = "Now 1 from the other side";
+        setEmotion("curious");
+      } else if (dropped.length === 2) {
+        const pair = dropped.map((d) => d.allele).sort((a, b) => (a === b ? 0 : a === "T" ? -1 : 1)).join("");
+        completePair(pair);
+      }
+    }
+
+    function completePair(code) {
+      const isTall = code.includes("T");
+      grownCount++;
+      const { zoneX, zoneY, sproutStep } = layout();
+      pairHint.textContent = code;
+      playSfx(isTall ? "chem_pop" : "step_clear");
+
+      // Grow sprout right inside the open sky!
+      const sp = document.createElement("div");
+      sp.className = "sprout-pop" + (isTall ? "" : " short");
+      const slotX = zoneX + ((grownCount - 1) % 4 - 1.5) * sproutStep;
+      sp.style.left = Math.max(46, Math.min(window.innerWidth - 46, slotX)) + "px";
+      sp.style.top = (zoneY + 18) + "px";
+      sp.innerHTML = `<div class="bloom"></div><div class="stem" style="height:${isTall ? 92 : 40}px"></div><span>${code} · ${isTall ? "Tall" : "Short!"}</span>`;
+      if (sproutsLayer.children.length >= 4) sproutsLayer.firstElementChild.remove();
+      sproutsLayer.append(sp);
+
+      if (!isTall && !foundShort) {
+        foundShort = true;
+        playSfx("fanfare");
+        speak("Whoa! Two tiny t's met — and a short plant appeared even though both parents were tall!", "wow", { hop: true });
+      } else if (!isTall) {
+        speak("Another short tt plant! No big T to hide the t.", "happy", { hop: true });
+      } else if (code === "Tt") {
+        speak("T and t together still grows tall — because T is dominant and hides t.", "wink");
+      } else {
+        speak("Two big T's — pure tall!", "happy", { hop: true });
+      }
+
+      setTimeout(() => {
+        if (dropped.length === 2) {
+          dropped.forEach((d) => {
+            d.el.style.left = d.el.dataset.homeX + "px";
+            d.el.style.top = d.el.dataset.homeY + "px";
+          });
+          dropped = [];
+          pairHint.textContent = "Try another pair";
+        }
+      }, 1700);
+    }
+
+    // Physical mascot actions executed directly in the open world!
+    function performAction(action) {
+      stage.cancel();
+      const { p1x, p2x, py, zoneX, zoneY } = layout();
+
+      if (action === "demo_cross") {
+        resetTokens();
+        const tLeft = tokenElements.find((e) => e.dataset.side === "left" && e.dataset.allele === "t") || tokenElements[0];
+        const tRight = tokenElements.find((e) => e.dataset.side === "right" && e.dataset.allele === "t") || tokenElements[2];
+        const rl = tLeft.getBoundingClientRect();
+        moveSproutToScreen(rl.left + 115, rl.top - 78);
+        pointAtScreen(rl.left + rl.width * 0.5, rl.top + rl.height * 0.5, 1300);
+        tLeft.classList.add("pulse");
+        setTimeout(() => {
+          tLeft.classList.remove("pulse");
+          acceptToken(tLeft);
+          const rr = tRight.getBoundingClientRect();
+          moveSproutToScreen(rr.left - 115, rr.top - 78);
+          pointAtScreen(rr.left + rr.width * 0.5, rr.top + rr.height * 0.5, 1300);
+          tRight.classList.add("pulse");
+        }, 1250);
+        setTimeout(() => {
+          tRight.classList.remove("pulse");
+          moveSproutToScreen(zoneX, Math.max(130, zoneY - 190));
+          acceptToken(tRight);
+        }, 2500);
+      } else if (action === "show_eyes") {
+        stage.run([
+          { op: "clear" },
+          { op: "spawn", id: "e1", kind: "eye", x: 0.28, y: 0.62, label: "BB", color: "amber" },
+          { op: "spawn", id: "e2", kind: "eye", x: 0.43, y: 0.62, label: "Bb", color: "amber" },
+          { op: "spawn", id: "e3", kind: "eye", x: 0.58, y: 0.62, label: "Bb", color: "amber" },
+          { op: "spawn", id: "e4", kind: "eye", x: 0.73, y: 0.62, label: "bb", sub: "Blue!", color: "blue" },
+          { op: "pulse", id: "e4" },
+          { op: "sprout_move", x: 0.50, y: 0.24 },
+          { op: "sprout_point", id: "e4", ms: 3200 },
+          { op: "sfx", name: "step_clear" },
+        ]);
+      } else if (action === "show_TT") {
+        parent1 = "TT"; parent2 = "TT"; resetTokens();
+        moveSproutToScreen(p1x + 110, py - 86);
+        pointAtScreen(p1x, py, 2000);
+      } else if (action === "show_Tt_tt") {
+        parent1 = "Tt"; parent2 = "tt"; resetTokens();
+        moveSproutToScreen(p2x - 110, py - 86);
+        pointAtScreen(p2x, py, 2000);
+      } else if (action === "point_dominant") {
+        const bigT = tokenElements.find((e) => e.dataset.allele === "T");
+        if (bigT) {
+          const r = bigT.getBoundingClientRect();
+          bigT.classList.add("pulse");
+          moveSproutToScreen(r.left + 110, r.top - 78);
+          pointAtScreen(r.left + r.width * 0.5, r.top + r.height * 0.5, 2600);
+          setTimeout(() => bigT.classList.remove("pulse"), 2600);
+        }
+      } else if (action === "point_recessive" || action === "highlight_short") {
+        const lit = tokenElements.find((e) => e.dataset.allele === "t");
+        if (lit) {
+          const r = lit.getBoundingClientRect();
+          lit.classList.add("pulse");
+          moveSproutToScreen(r.left + (r.left > window.innerWidth * 0.5 ? -110 : 110), r.top - 78);
+          pointAtScreen(r.left + r.width * 0.5, r.top + r.height * 0.5, 2600);
+          setTimeout(() => lit.classList.remove("pulse"), 2600);
+        }
+      } else if (action === "encourage_drag") {
+        const tok = tokenElements[0];
+        if (tok) {
+          const r = tok.getBoundingClientRect();
+          tok.classList.add("pulse");
+          moveSproutToScreen(r.left + 110, r.top - 78);
+          pointAtScreen(r.left + r.width * 0.5, r.top + r.height * 0.5, 1700);
+          setTimeout(() => {
+            tok.classList.remove("pulse");
+            moveSproutToScreen(zoneX, Math.max(130, zoneY - 185));
+            pointAtScreen(zoneX, zoneY, 1700);
+          }, 1700);
+        } else {
+          pointAtScreen(zoneX, zoneY, 2200);
+        }
+      } else if (action === "celebrate") {
+        playSfx("fanfare");
+        setEmotion("happy", true);
+      }
+    }
+
+    // =========================================================================
+    // 4. REAL LIVE AI TEACHER BRAIN (local Ollama qwen3.5:4b via /api/teacher)
+    // =========================================================================
+    async function checkBrain() {
+      if (location.port !== "8789") {
+        brainLive = false;
+        document.getElementById("ai-status").textContent = "Offline guided mode";
+        return;
+      }
+      try {
+        const r = await fetch("/api/teacher/health", { cache: "no-store" });
+        if (!r.ok) throw new Error();
+        const j = await r.json();
+        brainLive = true;
+        document.getElementById("ai-status").textContent = "Live AI · " + j.model;
+      } catch {
+        brainLive = false;
+        document.getElementById("ai-status").textContent = "Offline guided mode";
+      }
+    }
+    checkBrain();
+
+    function localSmartFallback(q) {
+      const lc = q.toLowerCase();
+      if (lc.includes("eye") || lc.includes("blue") || lc.includes("baby")) {
+        return {
+          say: "Two brown-eyed Bb parents can still pass two small b's — making 1 blue-eyed baby in 4!",
+          emotion: "wow",
+          action: "none",
+          steps: [
+            { op: "clear" },
+            { op: "spawn", id: "e1", kind: "eye", x: 0.28, y: 0.62, label: "BB", color: "amber" },
+            { op: "spawn", id: "e2", kind: "eye", x: 0.43, y: 0.62, label: "Bb", color: "amber" },
+            { op: "spawn", id: "e3", kind: "eye", x: 0.58, y: 0.62, label: "Bb", color: "amber" },
+            { op: "spawn", id: "e4", kind: "eye", x: 0.73, y: 0.62, label: "bb", sub: "Blue!", color: "blue" },
+            { op: "pulse", id: "e4" },
+            { op: "sprout_point", id: "e4", ms: 2800 },
+            { op: "sfx", name: "step_clear" },
+          ],
+        };
+      }
+      if (lc.includes("photosyn") || lc.includes("sunlight") || lc.includes("chlorophyll")) {
+        return {
+          say: "Leaves catch sunlight, pull in CO2 and water, and release oxygen plus sugar!",
+          emotion: "teach",
+          action: "none",
+          steps: [
+            { op: "clear" },
+            { op: "spawn", id: "sun", kind: "orb", x: 0.22, y: 0.46, label: "Sun", color: "gold" },
+            { op: "spawn", id: "leaf", kind: "plant", x: 0.50, y: 0.66, label: "Leaf", color: "sage", height: 78 },
+            { op: "spawn", id: "co2", kind: "atom", x: 0.22, y: 0.68, label: "CO2", color: "teal" },
+            { op: "spawn", id: "o2", kind: "atom", x: 0.78, y: 0.58, label: "O2", color: "blue" },
+            { op: "connect", from: "sun", to: "leaf", label: "light", color: "gold" },
+            { op: "connect", from: "co2", to: "leaf", label: "in", color: "teal" },
+            { op: "connect", from: "leaf", to: "o2", label: "out", color: "blue" },
+            { op: "sprout_point", id: "leaf", ms: 2800 },
+          ],
+        };
+      }
+      if (lc.includes("gravity") || lc.includes("orbit") || lc.includes("moon") || lc.includes("planet")) {
+        return {
+          say: "Real Matter.js physics! Gravity pulls the Moon inward while sideways speed keeps it in orbit.",
+          emotion: "wow",
+          action: "none",
+          steps: [
+            { op: "clear" },
+            { op: "spawn", id: "earth", kind: "planet", x: 0.50, y: 0.60, label: "Earth", color: "blue", size: 1.15 },
+            { op: "spawn", id: "moon", kind: "orb", x: 0.68, y: 0.60, label: "Moon", color: "cream", size: 0.68 },
+            { op: "connect", from: "earth", to: "moon", label: "gravity", color: "teal", dashed: true },
+            { op: "physics_orbit", centerId: "earth", orbiterId: "moon", speed: 1.0 },
+            { op: "sprout_point", id: "earth", ms: 2400 },
+          ],
+        };
+      }
+      if (lc.includes("quadratic") || lc.includes("parabola") || lc.includes("graph") || lc.includes("equation") || lc.includes("math")) {
+        return {
+          say: "Here is the quadratic formula and its real interactive parabola — try zooming or hovering!",
+          emotion: "teach",
+          action: "none",
+          steps: [
+            { op: "clear" },
+            { op: "spawn", id: "eq", kind: "math", x: 0.50, y: 0.41, label: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", color: "amber" },
+            { op: "spawn", id: "gp", kind: "plot", x: 0.50, y: 0.66, fn: "x^2 - 2", domain: [-4, 4], color: "teal", label: "y = x² − 2" },
+            { op: "sprout_point", id: "eq", ms: 2400 },
+          ],
+        };
+      }
+      if (lc.includes("medium") || lc.includes("blend") || lc.includes("mix")) {
+        return { say: "Genes don't mix like paint! Watch that big T — whenever it shows up, it completely hides the small t.", emotion: "teach", action: "point_dominant", steps: [] };
+      }
+      if (lc.includes("show") || lc.includes("solve") || lc.includes("how") || lc.includes("demo")) {
+        return { say: "Sure — watch me pull one token from each parent and pair them right here!", emotion: "teach", action: "demo_cross", steps: [] };
+      }
+      if (lc.includes("tt x tt") || lc.includes("pure tall")) {
+        return { say: "Swapped to TT and TT. Zero small t tokens exist, so every sprout grows tall!", emotion: "teach", action: "show_TT", steps: [] };
+      }
+      if (lc.includes("geno") || lc.includes("pheno")) {
+        return { say: "Genotype is the hidden two-letter code like Tt. Phenotype is what your eyes see — like Tall!", emotion: "wink", action: "point_dominant", steps: [] };
+      }
+      return { say: "Ask me to animate any science or math idea — or drag one token from each parent into the circle!", emotion: "curious", action: "encourage_drag", steps: [] };
+    }
+
+    async function askSprout(question) {
+      resetIdleCoach();
+      stage.cancel();
+      setEmotion("think");
+      showThinking();
+      history.push({ role: "user", content: question });
+      let reply = null;
+      if (brainLive) {
+        try {
+          const resp = await fetch("/api/teacher", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question,
+              state: { parent1, parent2, grownCount, foundShort },
+              history: history.slice(-6),
+            }),
+          });
+          if (resp.ok) reply = await resp.json();
+        } catch {}
+      }
+      if (!reply || !reply.say) reply = localSmartFallback(question);
+      history.push({ role: "assistant", content: reply.say });
+      speak(reply.say, reply.emotion || "teach", { hop: reply.emotion === "happy" || reply.emotion === "wow" });
+      if (Array.isArray(reply.steps) && reply.steps.length > 0) {
+        stage.run(reply.steps);
+      } else if (reply.action && reply.action !== "none") {
+        performAction(reply.action);
+      }
+    }
+
+    // Whisper input bar + real SpeechRecognition mic!
+    const askForm = document.getElementById("ask-form");
+    const askInput = document.getElementById("ask-input");
+    const micBtn = document.getElementById("btn-mic");
+    askForm.onsubmit = (e) => {
+      e.preventDefault();
+      const q = askInput.value.trim();
+      if (!q) return;
+      askInput.value = "";
+      askSprout(q);
+    };
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      const rec = new SR();
+      rec.lang = "en-IN";
+      rec.interimResults = false;
+      rec.onstart = () => { micBtn.classList.add("listening"); setEmotion("curious"); };
+      rec.onend = () => { micBtn.classList.remove("listening"); };
+      rec.onresult = (e) => {
+        const heard = e.results?.[0]?.[0]?.transcript || "";
+        if (heard) { askInput.value = heard; askSprout(heard); }
+      };
+      micBtn.onclick = () => { try { rec.start(); } catch {} };
+    } else {
+      micBtn.hidden = true;
+    }
+
+    // Support loading Aurelia/Studio draft lessons via ?lesson=<id> (including custom mascots!)
+    const lessonParam = new URLSearchParams(window.location.search).get("lesson");
+    const doubtBtn = document.getElementById("btn-doubt");
+    if (lessonParam) {
+      document.body.classList.add("lesson-only");
+      const wp = document.querySelector("#welcome p");
+      if (wp) wp.textContent = "Tap anywhere to begin";
+    }
+    doubtBtn.addEventListener("click", () => {
+      askForm.hidden = !askForm.hidden;
+      if (!askForm.hidden) document.getElementById("ask-input").focus();
+    });
+    let customMascotCfg = null;
+    function hexToRgb01(hex) {
+      const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+      return m ? [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255] : null;
+    }
+    async function loadDraftLesson(id) {
+      try {
+        const useLocalApi = location.port === "8789";
+        let r = useLocalApi ? await fetch(`/api/lessons/${encodeURIComponent(id)}`, { cache: "no-store" }) : null;
+        if (!r || !r.ok) {
+          r = await fetch(`./drafts/sprout/${encodeURIComponent(id)}.json`, { cache: "no-store" });
+        }
+        if (!r.ok) return false;
+        const doc = await r.json();
+        document.title = `${doc.title || "Lesson"} — AIMERS`;
+        document.querySelector(".brand > span").textContent = doc.title || "Sprout Studio";
+        if (doc.mascot && typeof doc.mascot === "object") {
+          customMascotCfg = doc.mascot;
+          // If the lesson uses a non-sprout custom topper (ears/halo/antenna/crown), switch cleanly to the custom SVG mascot rig!
+          if (doc.mascot.topper && doc.mascot.topper !== "sprout") {
+            enableFallback("custom mascot: " + doc.mascot.name);
+            fbEl.replaceChildren(...buildMascotSvg(doc.mascot, { emotion: doc.emotion || "teach" }).childNodes);
+          } else {
+            const bt = hexToRgb01(doc.mascot.bodyColor);
+            const at = hexToRgb01(doc.mascot.accentColor);
+            if (bt) bot.cur.tint = bt;
+            if (at) bot.cur.accent = at;
+          }
+        }
+        speak(doc.intro || `Let's explore ${doc.title}!`, doc.emotion || "teach", { hop: true });
+        if (Array.isArray(doc.steps) && doc.steps.length) stage.run(doc.steps);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // Start gently on tap — unlocks SFX, music & spawns either ?lesson=<id> or Heredity!
+    document.getElementById("welcome").addEventListener("click", () => {
+      document.getElementById("welcome").classList.add("off");
+      if (lessonParam) {
+        askForm.hidden = true;
+        doubtBtn.hidden = false;
+      } else {
+        askForm.hidden = false;
+      }
+      unlockSfx();
+      if (musicOn) music.play().catch(() => {});
+      playSfx("select");
+      resetTokens();
+      setTimeout(async () => {
+        if (lessonParam && await loadDraftLesson(lessonParam)) return;
+        speak("Hi! Both parents are tall. Drag one glowing token from each side into the circle — let's see what grows!", "happy", { hop: true });
+        resetIdleCoach();
+      }, 360);
+    }, { once: true });
+
+    let lastW = window.innerWidth;
+    let lastPortrait = window.innerWidth < window.innerHeight;
+    window.addEventListener("resize", () => {
+      resize();
+      const newW = window.innerWidth;
+      const newPortrait = newW < window.innerHeight;
+      const realResize = Math.abs(newW - lastW) > 60 || newPortrait !== lastPortrait;
+      if (realResize) {
+        lastW = newW;
+        lastPortrait = newPortrait;
+        bot.scale = getBotScale();
+        const clamped = clampWorld(bot.anchorX, bot.anchorY);
+        bot.anchorX = clamped.x;
+        bot.anchorY = clamped.y;
+        if (!pairZone.hidden) resetTokens();
+      }
+      syncSproutOverlay();
+    });
+
+    // Keep the ask bar smoothly above the mobile soft keyboard without resetting tokens
+    if (window.visualViewport) {
+      const syncKb = () => {
+        const kb = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
+        askForm.style.bottom = `calc(${20 + Math.round(kb)}px + env(safe-area-inset-bottom, 0px))`;
+      };
+      window.visualViewport.addEventListener("resize", syncKb);
+      window.visualViewport.addEventListener("scroll", syncKb);
+    }
+  </script>
+</body>
+</html>

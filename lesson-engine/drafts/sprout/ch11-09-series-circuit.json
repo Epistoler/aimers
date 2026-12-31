@@ -1,0 +1,44 @@
+{
+  "id": "ch11-09-series-circuit",
+  "title": "9 · Series circuits: one road",
+  "subject": "Science",
+  "intro": "What happens to the first lamp when you add a second lamp to the same unbranched circuit?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "rs",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.48,
+      "label": "R_s = R_1 + R_2 + R_3",
+      "color": "coral"
+    },
+    {
+      "op": "spawn",
+      "id": "vs",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.65,
+      "label": "I\\text{ same} \\;\\cdot\\; V = V_1 + V_2 + V_3",
+      "color": "amber"
+    },
+    {
+      "op": "connect",
+      "from": "rs",
+      "to": "vs",
+      "label": "1 path",
+      "color": "coral",
+      "dashed": true
+    }
+  ]
+}

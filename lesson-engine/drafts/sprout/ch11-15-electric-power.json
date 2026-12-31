@@ -1,0 +1,55 @@
+{
+  "id": "ch11-15-electric-power",
+  "title": "15 · Power & the 60 W vs 100 W trap",
+  "subject": "Science",
+  "intro": "At the same supply voltage, which has greater resistance, a 60 W bulb or a 100 W bulb?",
+  "emotion": "wow",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "pf",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.46,
+      "label": "P = VI = I^2R = \\frac{V^2}{R}",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "b60",
+      "kind": "orb",
+      "x": 0.34,
+      "y": 0.68,
+      "label": "60 W",
+      "sub": "R = 807 Ω",
+      "color": "coral"
+    },
+    {
+      "op": "spawn",
+      "id": "b100",
+      "kind": "orb",
+      "x": 0.66,
+      "y": 0.68,
+      "label": "100 W",
+      "sub": "R = 484 Ω",
+      "color": "teal"
+    },
+    {
+      "op": "connect",
+      "from": "b60",
+      "to": "b100",
+      "label": "same 220 V",
+      "color": "gold",
+      "dashed": true
+    }
+  ]
+}

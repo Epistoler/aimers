@@ -1,0 +1,24 @@
+{
+  "id": "ch10-02-accommodation",
+  "title": "How the eye focuses",
+  "subject": "Science",
+  "intro": "Look up at a distant mountain, then straight down at your palm — how can one rigid camera focus both?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.16
+    },
+    {
+      "op": "spawn",
+      "id": "ol",
+      "kind": "optics_lab",
+      "mode": "accommodation"
+    }
+  ]
+}

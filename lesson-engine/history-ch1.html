@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b10">
+  <title>History Ch. 1 · The Rise of Nationalism in Europe — AIMERS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230b0b10' stroke='%23f07d6a' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #0a0b10;
+      --paper: #f6efe3;
+      --mute: rgba(246, 239, 227, 0.56);
+      --line: rgba(246, 239, 227, 0.12);
+      --coral: #f07d6a;
+      --amber: #f2b35e;
+      --sage: #8fd49b;
+      --teal: #5ce1d6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 75% 8%, rgba(240, 125, 106, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 18% 92%, rgba(242, 179, 94, 0.10) 0%, transparent 42%),
+        var(--ink);
+      color: var(--paper);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) clamp(16px, 4vw, 28px) 12px;
+    }
+    .topbar a, .topbar button {
+      border: 0; background: transparent; color: var(--mute);
+      font: 500 11.5px/1 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      text-decoration: none; cursor: pointer; padding: 6px 4px;
+    }
+    .topbar a:hover, .topbar button:hover, .topbar button.on { color: var(--paper); }
+    .topbar .on { color: var(--amber); border-bottom: 1.5px solid var(--amber); }
+    .nav-mid { display: inline-flex; gap: 18px; align-items: center; }
+
+    /* ===================================================================== */
+    /* MODE A: OPEN-SKY LEARN (Zero cards, zero borders, 1 idea at a time!)  */
+    /* ===================================================================== */
+    #view-learn {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 64px clamp(18px, 5vw, 48px) 84px;
+      gap: 22px;
+    }
+    .sprout-row {
+      display: flex; align-items: center; gap: 16px;
+      max-width: 680px; width: 100%; justify-content: center;
+    }
+    .sprout-fig {
+      width: 78px; height: 78px; flex-shrink: 0;
+      filter: drop-shadow(0 12px 24px rgba(240, 125, 106, 0.22));
+      animation: calmBob 4.2s ease-in-out infinite;
+    }
+    @keyframes calmBob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+    .say-bubble {
+      max-width: 460px; padding: 11px 16px; border-radius: 16px;
+      background: rgba(18, 20, 28, 0.72); border: 1px solid rgba(246, 239, 227, 0.14);
+      backdrop-filter: blur(12px); font: 400 14.5px/1.42 system-ui, sans-serif; color: var(--paper);
+    }
+    .moment-head { text-align: center; }
+    .moment-year {
+      font: 600 11.5px/1 ui-monospace, monospace; letter-spacing: 0.22em;
+      text-transform: uppercase; color: var(--coral); margin-bottom: 6px;
+    }
+    .moment-title {
+      margin: 0; font: 400 clamp(24px, 3.8vw, 38px)/1.12 Georgia, serif; letter-spacing: -0.015em;
+    }
+
+    /* Interactive open-sky orbs (zero boxes!) */
+    .orbs-stage {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(14px, 3vw, 28px);
+      max-width: 740px; margin-top: 6px;
+    }
+    .orb-btn {
+      border: 0; background: transparent; color: var(--paper);
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      cursor: pointer; padding: 4px; transition: transform 0.22s ease;
+    }
+    .orb-btn:hover { transform: translateY(-4px) scale(1.06); }
+    .orb-dot {
+      width: clamp(66px, 9vw, 84px); height: clamp(66px, 9vw, 84px);
+      border-radius: 50%;
+      display: grid; place-items: center; text-align: center; padding: 8px;
+      font: 600 clamp(11px, 1.3vw, 12.5px)/1.15 system-ui, sans-serif;
+      color: #0b0d12;
+      background: radial-gradient(circle at 34% 30%, #fff 0%, var(--c) 56%, rgba(0,0,0,0.5) 130%);
+      box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent);
+      opacity: 0.62; transition: opacity 0.25s, box-shadow 0.25s, transform 0.25s;
+    }
+    .orb-btn.seen .orb-dot, .orb-btn.on .orb-dot {
+      opacity: 1;
+      box-shadow: 0 0 42px color-mix(in srgb, var(--c) 72%, transparent);
+    }
+    .orb-btn small { font: 500 10.5px/1 ui-monospace, monospace; color: var(--mute); letter-spacing: 0.06em; }
+    .reveal-line {
+      min-height: 2.2em; max-width: 600px; text-align: center;
+      font: 300 clamp(16px, 2.2vw, 20px)/1.4 Georgia, serif; color: var(--paper);
+      padding: 0 12px;
+    }
+
+    /* Bare two-side flip (zero card slabs!) */
+    .flip-tabs { display: inline-flex; gap: 28px; margin-bottom: 8px; }
+    .flip-tabs button {
+      border: 0; background: transparent; color: var(--mute);
+      font: 600 13px/1 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase;
+      padding: 8px 4px; cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .flip-tabs button.on { color: var(--fc); border-bottom-color: var(--fc); }
+    .flip-points {
+      max-width: 580px; width: 100%; display: flex; flex-direction: column; gap: 12px;
+      padding-left: 18px; border-left: 2px solid var(--fc, var(--sage));
+    }
+    .flip-points div { font: 300 clamp(15.5px, 2vw, 18.5px)/1.42 Georgia, serif; }
+
+    /* Bare horizontal timeline beads */
+    .tl-line {
+      position: relative; display: flex; align-items: center; justify-content: space-between;
+      width: min(680px, 100%); padding: 18px 0;
+    }
+    .tl-line::before {
+      content: ""; position: absolute; left: 22px; right: 22px; top: 50%; height: 2px;
+      background: rgba(246, 239, 227, 0.22); transform: translateY(-50%);
+    }
+    .tl-bead {
+      position: relative; z-index: 2; border: 0; background: transparent;
+      display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; color: var(--mute);
+    }
+    .tl-bead i {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #171c26; border: 2px solid rgba(246, 239, 227, 0.35);
+      transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+    .tl-bead.seen i { border-color: var(--amber); background: rgba(242, 179, 94, 0.25); }
+    .tl-bead.on i { transform: scale(1.35); background: var(--amber); border-color: #fff; box-shadow: 0 0 22px var(--amber); }
+    .tl-bead span { font: 600 11px/1 ui-monospace, monospace; }
+    .tl-detail { max-width: 580px; text-align: center; }
+    .tl-detail strong { display: block; font: 400 21px/1.2 Georgia, serif; color: var(--amber); margin-bottom: 6px; }
+    .tl-detail p { margin: 0; font: 300 16px/1.45 Georgia, serif; color: var(--paper); }
+
+    /* Bottom quiet controls */
+    .bottom-bar {
+      position: fixed; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      display: flex; align-items: center; justify-content: center; gap: 22px; z-index: 20;
+    }
+    .nav-arrow {
+      border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--paper);
+      padding: 9px 16px; border-radius: 999px; cursor: pointer;
+      font: 500 12px/1 ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .nav-arrow.primary { background: var(--coral); color: #1a0c0a; border-color: transparent; font-weight: 700; }
+    .dots { display: inline-flex; gap: 7px; }
+    .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(246, 239, 227, 0.22); cursor: pointer; }
+    .dots i.on { background: var(--amber); transform: scale(1.3); box-shadow: 0 0 10px var(--amber); }
+
+    /* ===================================================================== */
+    /* MODE B: PROPER 16:9 PPT-STYLE REVISION DECK (+ real .pptx download!)  */
+    /* ===================================================================== */
+    #view-revision {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 64px clamp(16px, 4vw, 40px) 84px;
+    }
+    .ppt-frame {
+      width: min(940px, 100%, calc((100dvh - 160px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      padding: clamp(22px, 4vw, 48px) clamp(24px, 4.5vw, 56px);
+      border-radius: 14px;
+      background: linear-gradient(135deg, #131822 0%, #0d1018 60%, #171219 100%);
+      border: 1px solid rgba(246, 239, 227, 0.14);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+      display: flex; flex-direction: column; justify-content: space-between;
+      overflow-y: auto;
+    }
+    .ppt-tag {
+      font: 600 11px/1 ui-monospace, monospace; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--coral);
+    }
+    .ppt-title {
+      margin: 8px 0 8px;
+      font: 400 clamp(22px, 3.6vw, 40px)/1.12 Georgia, serif; letter-spacing: -0.02em;
+    }
+    .ppt-lead {
+      margin: 0 0 18px;
+      font: 300 clamp(13.5px, 1.8vw, 18px)/1.4 system-ui, sans-serif; color: var(--mute);
+    }
+    .ppt-bullets { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .ppt-bullets li { font: 400 clamp(13px, 1.6vw, 17px)/1.42 system-ui, sans-serif; color: rgba(246,239,227,0.9); }
+    .ppt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .ppt-col h4 { margin: 0 0 10px; font: 600 13px/1 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; }
+    .ppt-col ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font: 400 clamp(12.5px, 1.45vw, 15.5px)/1.38 system-ui, sans-serif; }
+    .ppt-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px;
+      font: 500 11px/1 ui-monospace, monospace; color: var(--amber);
+    }
+    .ppt-foot span:last-child { color: var(--mute); }
+    .xp-pop {
+      position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%);
+      font: 600 18px/1 ui-monospace, monospace; color: var(--amber);
+      text-shadow: 0 0 22px rgba(242, 179, 94, 0.75); pointer-events: none; z-index: 40;
+      animation: xpUp 1.15s ease-out forwards;
+    }
+    @keyframes xpUp { 0%{opacity:0;transform:translate(-50%,-40%)} 25%{opacity:1;transform:translate(-50%,-60%)} 100%{opacity:0;transform:translate(-50%,-130%)} }
+    [hidden] { display: none !important; }
+    @media (max-width: 600px) {
+      .sprout-row { flex-direction: column; text-align: center; gap: 10px; }
+      .sprout-fig { width: 64px; height: 64px; }
+      .ppt-cols { grid-template-columns: 1fr; gap: 14px; }
+      .ppt-frame { aspect-ratio: auto; min-height: 62vh; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="./student.html?subject=sst">← Map</a>
+    <div class="nav-mid">
+      <button id="btn-mode-learn" class="on" type="button">Learn</button>
+      <button id="btn-mode-rev" type="button">Revision PPT</button>
+    </div>
+    <button id="btn-dl-pptx" type="button" hidden>↓ .pptx</button>
+  </header>
+
+  <main id="view-learn"></main>
+  <main id="view-revision" hidden></main>
+
+  <div class="bottom-bar" id="bottom-bar"></div>
+
+  <script type="module">
+    import { UNIT, LEARN_MOMENTS, REVISION_SLIDES } from "./history-ch1-data.js";
+    import { buildMascotSvg, DEFAULT_MASCOT } from "./mascot-rig.js";
+    import { playSfx, unlockSfx } from "../study/js/aimers-sfx.js";
+
+    const params = new URLSearchParams(window.location.search);
+    let mode = params.get("mode") === "revision" ? "revision" : "learn";
+    let mIdx = Math.max(0, Math.min(LEARN_MOMENTS.length - 1, Number(params.get("m") || 0) || 0));
+    let sIdx = 0;
+    const rewardedMoments = new Set();
+
+    const viewLearn = document.getElementById("view-learn");
+    const viewRev = document.getElementById("view-revision");
+    const bar = document.getElementById("bottom-bar");
+    const btnLearn = document.getElementById("btn-mode-learn");
+    const btnRev = document.getElementById("btn-mode-rev");
+    const btnPptx = document.getElementById("btn-dl-pptx");
+
+    function awardXp(momentId, pts = 10) {
+      if (rewardedMoments.has(momentId)) return;
+      rewardedMoments.add(momentId);
+      try {
+        const k = "aimers-student-xp-v1";
+        localStorage.setItem(k, String((Number(localStorage.getItem(k) || "0") || 0) + pts));
+        const ck = "aimers-student-map-v1";
+        const s = new Set(JSON.parse(localStorage.getItem(ck) || "[]"));
+        s.add("sst-h1-" + momentId);
+        localStorage.setItem(ck, JSON.stringify([...s]));
+      } catch {}
+      const d = document.createElement("div"); d.className = "xp-pop"; d.textContent = `+${pts} XP`;
+      document.body.append(d); setTimeout(() => d.remove(), 1200);
+      playSfx("step_clear");
+    }
+
+    function setMode(next) {
+      mode = next;
+      viewLearn.hidden = mode !== "learn";
+      viewRev.hidden = mode !== "revision";
+      btnLearn.classList.toggle("on", mode === "learn");
+      btnRev.classList.toggle("on", mode === "revision");
+      btnPptx.hidden = mode !== "revision";
+      if (mode === "learn") renderLearn();
+      else renderRevision();
+    }
+
+    // =====================================================================
+    // LEARN MODE (slow, open-sky, zero cards, 1 idea at a time!)
+    // =====================================================================
+    function renderLearn() {
+      const m = LEARN_MOMENTS[mIdx];
+      viewLearn.replaceChildren();
+
+      const spRow = document.createElement("div"); spRow.className = "sprout-row";
+      const spFig = document.createElement("div"); spFig.className = "sprout-fig";
+      spFig.append(buildMascotSvg({ ...DEFAULT_MASCOT, accentColor: "#f07d6a" }, { emotion: "curious" }));
+      const bub = document.createElement("div"); bub.className = "say-bubble"; bub.textContent = m.sprout;
+      spRow.append(spFig, bub);
+
+      const head = document.createElement("div"); head.className = "moment-head";
+      head.innerHTML = `<div class="moment-year">${m.year} · ${UNIT.code}</div><h1 class="moment-title">${m.title}</h1>`;
+      viewLearn.append(spRow, head);
+
+      if (m.kind === "reveal_orbs") {
+        const seen = new Set();
+        const stage = document.createElement("div"); stage.className = "orbs-stage";
+        const line = document.createElement("div"); line.className = "reveal-line"; line.textContent = "Tap any glowing orb above.";
+        m.items.forEach((it, i) => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "orb-btn";
+          b.style.setProperty("--c", it.color);
+          b.innerHTML = `<div class="orb-dot">${it.label}</div><small>${it.sub}</small>`;
+          b.onclick = () => {
+            unlockSfx(); playSfx("select");
+            seen.add(i);
+            stage.querySelectorAll(".orb-btn").forEach((n, k) => n.classList.toggle("on", k === i));
+            b.classList.add("seen");
+            line.textContent = it.note;
+            bub.textContent = it.note;
+            if (seen.size >= Math.min(3, m.items.length)) awardXp(m.id, 10);
+          };
+          stage.append(b);
+        });
+        viewLearn.append(stage, line);
+      } else if (m.kind === "flip_two") {
+        let side = "left";
+        const tabs = document.createElement("div"); tabs.className = "flip-tabs";
+        const pts = document.createElement("div"); pts.className = "flip-points";
+        const bL = document.createElement("button"); bL.type = "button"; bL.textContent = m.leftTitle; bL.style.setProperty("--fc", m.leftColor);
+        const bR = document.createElement("button"); bR.type = "button"; bR.textContent = m.rightTitle; bR.style.setProperty("--fc", m.rightColor);
+        const draw = () => {
+          bL.classList.toggle("on", side === "left");
+          bR.classList.toggle("on", side === "right");
+          const col = side === "left" ? m.leftColor : m.rightColor;
+          pts.style.setProperty("--fc", col);
+          pts.replaceChildren();
+          (side === "left" ? m.leftPoints : m.rightPoints).forEach((t) => {
+            const d = document.createElement("div"); d.textContent = t; pts.append(d);
+          });
+        };
+        bL.onclick = () => { unlockSfx(); playSfx("toggle"); side = "left"; draw(); };
+        bR.onclick = () => { unlockSfx(); playSfx("toggle"); side = "right"; draw(); awardXp(m.id, 10); };
+        tabs.append(bL, bR);
+        draw();
+        viewLearn.append(tabs, pts);
+      } else if (m.kind === "timeline_beads") {
+        let idx = 0; const seen = new Set([0]);
+        const line = document.createElement("div"); line.className = "tl-line";
+        const det = document.createElement("div"); det.className = "tl-detail";
+        const draw = () => {
+          line.querySelectorAll(".tl-bead").forEach((b, k) => {
+            b.classList.toggle("on", k === idx);
+            b.classList.toggle("seen", seen.has(k));
+          });
+          const ev = m.events[idx];
+          det.replaceChildren();
+          const st = document.createElement("strong"); st.textContent = `${ev.year} — ${ev.title}`;
+          const p = document.createElement("p"); p.textContent = ev.detail;
+          det.append(st, p);
+          bub.textContent = ev.title;
+        };
+        m.events.forEach((ev, k) => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "tl-bead";
+          b.innerHTML = `<i></i><span>${ev.year}</span>`;
+          b.onclick = () => { unlockSfx(); playSfx("tap"); idx = k; seen.add(k); draw(); if (seen.size >= 3) awardXp(m.id, 10); };
+          line.append(b);
+        });
+        draw();
+        viewLearn.append(line, det);
+      }
+
+      bar.replaceChildren();
+      const prev = document.createElement("button"); prev.className = "nav-arrow"; prev.type = "button"; prev.textContent = "←";
+      prev.disabled = mIdx === 0; prev.style.opacity = mIdx === 0 ? "0.35" : "1";
+      prev.onclick = () => { if (mIdx > 0) { mIdx--; renderLearn(); } };
+
+      const dots = document.createElement("div"); dots.className = "dots";
+      LEARN_MOMENTS.forEach((_, i) => {
+        const d = document.createElement("i"); if (i === mIdx) d.className = "on";
+        d.onclick = () => { mIdx = i; renderLearn(); }; dots.append(d);
+      });
+
+      const next = document.createElement("button"); next.className = "nav-arrow primary"; next.type = "button";
+      next.textContent = mIdx === LEARN_MOMENTS.length - 1 ? "Revision PPT →" : "Next →";
+      next.onclick = () => {
+        if (mIdx < LEARN_MOMENTS.length - 1) { mIdx++; renderLearn(); }
+        else setMode("revision");
+      };
+      bar.append(prev, dots, next);
+    }
+
+    // =====================================================================
+    // REVISION MODE (proper widescreen 16:9 PPT exam notes + .pptx export!)
+    // =====================================================================
+    function renderRevision() {
+      const sl = REVISION_SLIDES[sIdx];
+      viewRev.replaceChildren();
+      const frame = document.createElement("div"); frame.className = "ppt-frame";
+      const top = document.createElement("div");
+      const tag = document.createElement("div"); tag.className = "ppt-tag"; tag.textContent = sl.tag;
+      const ti = document.createElement("h2"); ti.className = "ppt-title"; ti.textContent = sl.title;
+      const ld = document.createElement("p"); ld.className = "ppt-lead"; ld.textContent = sl.lead;
+      top.append(tag, ti, ld);
+
+      if (sl.columns) {
+        const cols = document.createElement("div"); cols.className = "ppt-cols";
+        for (const col of sl.columns) {
+          const c = document.createElement("div"); c.className = "ppt-col";
+          const h = document.createElement("h4"); h.style.color = col.color; h.textContent = col.head;
+          const ul = document.createElement("ul");
+          for (const item of col.items) { const li = document.createElement("li"); li.textContent = item; ul.append(li); }
+          c.append(h, ul); cols.append(c);
+        }
+        top.append(cols);
+      } else {
+        const ul = document.createElement("ul"); ul.className = "ppt-bullets";
+        for (const item of sl.bullets) { const li = document.createElement("li"); li.textContent = item; ul.append(li); }
+        top.append(ul);
+      }
+
+      const foot = document.createElement("div"); foot.className = "ppt-foot";
+      foot.innerHTML = `<span>${sl.keyDate}</span><span>${sIdx + 1} / ${REVISION_SLIDES.length} · ${UNIT.code}</span>`;
+      frame.append(top, foot);
+      viewRev.append(frame);
+
+      bar.replaceChildren();
+      const prev = document.createElement("button"); prev.className = "nav-arrow"; prev.type = "button"; prev.textContent = "← Slide";
+      prev.disabled = sIdx === 0; prev.style.opacity = sIdx === 0 ? "0.35" : "1";
+      prev.onclick = () => { if (sIdx > 0) { sIdx--; renderRevision(); } };
+      const cnt = document.createElement("span");
+      cnt.style.cssText = "font:500 12px ui-monospace,monospace;color:rgba(246,239,227,0.6)";
+      cnt.textContent = `${sIdx + 1} / ${REVISION_SLIDES.length}`;
+      const next = document.createElement("button"); next.className = "nav-arrow primary"; next.type = "button";
+      next.textContent = sIdx === REVISION_SLIDES.length - 1 ? "Practice →" : "Next Slide →";
+      next.onclick = () => {
+        if (sIdx < REVISION_SLIDES.length - 1) { sIdx++; renderRevision(); }
+        else window.location.href = "./student.html?view=practice&subject=sst";
+      };
+      bar.append(prev, cnt, next);
+    }
+
+    // Real editable PowerPoint (.pptx) download using vendored MIT pptxgenjs
+    btnPptx.onclick = async () => {
+      btnPptx.textContent = "Building…";
+      try {
+        if (!window.PptxGenJS) {
+          await new Promise((res, rej) => {
+            const s = document.createElement("script"); s.src = "../study/vendor/pptxgen.bundle.js";
+            s.onload = res; s.onerror = rej; document.head.append(s);
+          });
+        }
+        const pptx = new window.PptxGenJS();
+        pptx.layout = "LAYOUT_16x9";
+        pptx.title = `${UNIT.code} · ${UNIT.chapter}`;
+        for (const sl of REVISION_SLIDES) {
+          const slide = pptx.addSlide();
+          slide.background = { color: "0E1118" };
+          slide.addText(sl.tag, { x: 0.6, y: 0.4, w: 8.8, h: 0.3, fontSize: 11, bold: true, color: "F07D6A" });
+          slide.addText(sl.title, { x: 0.6, y: 0.72, w: 8.8, h: 0.62, fontSize: 28, bold: true, color: "F6EFE3" });
+          slide.addText(sl.lead, { x: 0.6, y: 1.38, w: 8.8, h: 0.5, fontSize: 14, color: "B8B2A8" });
+          if (sl.columns) {
+            sl.columns.forEach((col, i) => {
+              const cx = i === 0 ? 0.6 : 5.2;
+              slide.addText(col.head, { x: cx, y: 2.05, w: 4.2, h: 0.35, fontSize: 14, bold: true, color: col.color.replace("#", "") });
+              slide.addText(col.items.map((t) => ({ text: t, options: { bullet: true } })), { x: cx, y: 2.48, w: 4.2, h: 2.3, fontSize: 13.5, color: "F6EFE3", paraSpaceAfter: 8 });
+            });
+          } else {
+            slide.addText(sl.bullets.map((t) => ({ text: t, options: { bullet: true } })), { x: 0.6, y: 2.1, w: 8.8, h: 2.6, fontSize: 15, color: "F6EFE3", paraSpaceAfter: 10 });
+          }
+          slide.addText(`${sl.keyDate}   |   ${UNIT.source}`, { x: 0.6, y: 5.05, w: 8.8, h: 0.3, fontSize: 10.5, color: "F2B35E" });
+        }
+        await pptx.writeFile({ fileName: "NCERT-History-Ch1-Rise-of-Nationalism-in-Europe.pptx" });
+      } catch {
+        alert("Could not generate .pptx — try Chrome/Edge.");
+      } finally {
+        btnPptx.textContent = "↓ .pptx";
+      }
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (mode === "revision") {
+        if (e.key === "ArrowRight" && sIdx < REVISION_SLIDES.length - 1) { sIdx++; renderRevision(); }
+        if (e.key === "ArrowLeft" && sIdx > 0) { sIdx--; renderRevision(); }
+      }
+    });
+
+    btnLearn.onclick = () => setMode("learn");
+    btnRev.onclick = () => setMode("revision");
+    setMode(mode);
+  </script>
+</body>
+</html>

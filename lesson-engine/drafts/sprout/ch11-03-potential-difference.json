@@ -1,0 +1,49 @@
+{
+  "id": "ch11-03-potential-difference",
+  "title": "3 · Why does charge move? (Voltage)",
+  "subject": "Science",
+  "intro": "What does a battery give each coulomb of charge that moves through a circuit?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.21
+    },
+    {
+      "op": "spawn",
+      "id": "vf",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.48,
+      "label": "V = \\frac{W}{Q}",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "vu",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.66,
+      "label": "1\\,\\text{V} = 1\\,\\text{J}\\,\\text{C}^{-1}",
+      "color": "teal"
+    },
+    {
+      "op": "connect",
+      "from": "vf",
+      "to": "vu",
+      "label": "SI unit",
+      "color": "teal",
+      "dashed": true
+    },
+    {
+      "op": "sprout_point",
+      "id": "vf",
+      "ms": 2200
+    }
+  ]
+}

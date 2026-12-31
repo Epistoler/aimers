@@ -1,0 +1,24 @@
+{
+  "id": "ch10-01-eye-parts",
+  "title": "Parts of the eye",
+  "subject": "Science",
+  "intro": "You walk from bright sunlight into a dark room — why does it take a moment before anything appears?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.16
+    },
+    {
+      "op": "spawn",
+      "id": "ol",
+      "kind": "optics_lab",
+      "mode": "eye"
+    }
+  ]
+}

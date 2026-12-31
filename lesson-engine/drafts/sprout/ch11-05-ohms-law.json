@@ -1,0 +1,23 @@
+{
+  "id": "ch11-05-ohms-law",
+  "title": "5 · Discovering Ohm's Law",
+  "subject": "Science",
+  "intro": "If you double the voltage across the same resistor at constant temperature, what happens to the current?",
+  "emotion": "wow",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.18
+    },
+    {
+      "op": "spawn",
+      "id": "oc",
+      "kind": "open_circuit"
+    }
+  ]
+}

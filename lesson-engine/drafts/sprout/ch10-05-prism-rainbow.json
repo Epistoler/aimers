@@ -1,0 +1,24 @@
+{
+  "id": "ch10-05-prism-rainbow",
+  "title": "Prism and rainbow",
+  "subject": "Science",
+  "intro": "One white sunbeam hits clear glass and seven glowing colours fan out — did the glass paint them or sort them?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.16
+    },
+    {
+      "op": "spawn",
+      "id": "ol",
+      "kind": "optics_lab",
+      "mode": "prism"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "water-builder",
+  "title": "Build Water (H₂O)",
+  "subject": "Science",
+  "intro": "Drag two glowing H atoms and one O atom into the circle to form a water molecule!",
+  "emotion": "happy",
+  "status": "draft",
+  "steps": [
+    { "op": "clear" },
+    { "op": "spawn", "id": "zone", "kind": "dropzone", "x": 0.50, "y": 0.68, "label": "Drop H + H + O", "color": "blue", "accept": ["h1", "h2", "o1"] },
+    { "op": "spawn", "id": "h1", "kind": "atom", "x": 0.24, "y": 0.48, "label": "H", "color": "cream", "draggable": true },
+    { "op": "spawn", "id": "h2", "kind": "atom", "x": 0.50, "y": 0.48, "label": "H", "color": "cream", "draggable": true },
+    { "op": "spawn", "id": "o1", "kind": "atom", "x": 0.76, "y": 0.48, "label": "O", "color": "blue", "draggable": true },
+    { "op": "layout", "template": "builder", "ids": ["zone", "h1", "h2", "o1"] },
+    { "op": "match_rule", "zone": "zone", "expect": ["h1", "h2", "o1"], "say": "Boom! Two Hydrogens bonded with one Oxygen — you just built H₂O!", "emotion": "wow" }
+  ]
+}

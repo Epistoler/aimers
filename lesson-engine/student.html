@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090e12">
+  <title>AIMERS — Subject Map</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23090e12' stroke='%2367d6b8' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #080c10;
+      --paper: #f6efe3;
+      --mute: rgba(246, 239, 227, 0.56);
+      --line: rgba(246, 239, 227, 0.11);
+      --accent: #67d6b8;
+      --amber: #f2b35e;
+      --coral: #f07d6a;
+      --violet: #a88ff0;
+      --sage: #8fd49b;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 72% -4%, color-mix(in srgb, var(--accent) 18%, transparent) 0%, transparent 48%),
+        radial-gradient(circle at 12% 96%, rgba(242, 179, 94, 0.08) 0%, transparent 42%),
+        var(--ink);
+      color: var(--paper);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      transition: background 0.45s ease;
+    }
+
+    /* Clean top bar matching desktop-path / phone-subjects */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) clamp(16px, 4vw, 36px) 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(8, 12, 16, 0.72);
+      backdrop-filter: blur(14px);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font: 600 13px/1 system-ui, sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--paper);
+      cursor: pointer;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      display: grid;
+      place-items: center;
+      font: 600 13px/1 Georgia, serif;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+    .top-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .streak {
+      font: 500 11.5px/1 ui-monospace, Menlo, monospace;
+      color: var(--amber);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(242, 179, 94, 0.28);
+      background: rgba(242, 179, 94, 0.08);
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--mute);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: color 0.2s, background 0.2s, border-color 0.2s;
+    }
+    .icon-btn:hover, .icon-btn.on {
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+
+    .shell {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 28px clamp(18px, 4vw, 32px) calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* SCREEN 1: Subject Picker (phone-subjects.png aesthetic) */
+    .eyebrow {
+      font: 600 11px/1 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    h1.serif {
+      margin: 0 0 12px;
+      font: 400 clamp(34px, 6vw, 52px)/1.08 Georgia, serif;
+      letter-spacing: -0.02em;
+      color: var(--paper);
+    }
+    .subjects {
+      margin-top: 26px;
+      display: flex;
+      flex-direction: column;
+    }
+    .subj-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 20px 6px;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      border-top: 0;
+      border-left: 0;
+      border-right: 0;
+      width: 100%;
+      text-align: left;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .subj-row:hover { transform: translateX(5px); }
+    .subj-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 1.5px solid color-mix(in srgb, var(--sc) 45%, transparent);
+      background: color-mix(in srgb, var(--sc) 11%, transparent);
+      color: var(--sc);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font: 600 18px/1 Georgia, serif;
+    }
+    .subj-copy { flex: 1; min-width: 0; }
+    .subj-copy strong {
+      display: block;
+      font: 600 17px/1.2 system-ui, sans-serif;
+      color: var(--paper);
+      margin-bottom: 4px;
+    }
+    .subj-copy span {
+      display: block;
+      font: 400 13.5px/1.3 system-ui, sans-serif;
+      color: var(--mute);
+    }
+    .subj-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--mute);
+      font: 500 11px/1 ui-monospace, monospace;
+      flex-shrink: 0;
+    }
+
+    /* SCREEN 2: Winding S-Curve Unit Map (Duolingo + phone-path.png) */
+    .back-link {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: 500 14px/1 system-ui, sans-serif;
+      padding: 4px 0;
+      margin-bottom: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .unit-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 34px;
+      flex-wrap: wrap;
+    }
+    .unit-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font: 400 13.5px/1.2 system-ui, sans-serif;
+      color: var(--mute);
+    }
+    .guide-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      color: var(--accent);
+      font: 500 11.5px/1 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .guide-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+    /* Unit divider banner (Duolingo-style chunking, calm AIMERS look) */
+    .unit-divider {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 24px 0 28px;
+      font: 600 11px/1 ui-monospace, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+    .unit-divider::before, .unit-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    /* Winding serpentine map container */
+    .map-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+    .map-spline {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    /* Anchor container is a 0x0 point at (pts[i].x, pts[i].y) so the circle sits DEAD-CENTER on the spline! */
+    .map-node {
+      position: absolute;
+      width: 0;
+      height: 0;
+      z-index: 3;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      padding: 0;
+      overflow: visible;
+    }
+    .node-circle {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid rgba(246, 239, 227, 0.18);
+      background: #131a21;
+      color: rgba(246, 239, 227, 0.45);
+      transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 0.25s ease;
+    }
+    .map-node:hover .node-circle { transform: translate(-50%, -50%) scale(1.08); }
+    .map-node.done .node-circle {
+      background: color-mix(in srgb, var(--accent) 22%, #11191c);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 26%, transparent);
+    }
+    .map-node.active .node-circle {
+      width: 78px;
+      height: 78px;
+      background: var(--accent);
+      border-color: color-mix(in srgb, #fff 55%, var(--accent));
+      color: #0b1416;
+      box-shadow: 0 0 38px color-mix(in srgb, var(--accent) 55%, transparent), 0 8px 24px rgba(0, 0, 0, 0.45);
+      animation: nodePulse 2.8s ease-in-out infinite;
+    }
+    @keyframes nodePulse {
+      0%, 100% { box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 46%, transparent), 0 8px 22px rgba(0, 0, 0, 0.45); }
+      50% { box-shadow: 0 0 48px color-mix(in srgb, var(--accent) 70%, transparent), 0 8px 26px rgba(0, 0, 0, 0.5); }
+    }
+    .map-node.kind-practice .node-circle { border-style: dashed; }
+    .map-node.kind-checkpoint .node-circle { border-width: 2px; border-color: rgba(242, 179, 94, 0.45); color: rgba(242, 179, 94, 0.72); }
+    .map-node.kind-checkpoint.active .node-circle { background: var(--amber); color: #1d1204; box-shadow: 0 0 38px rgba(242, 179, 94, 0.58); }
+
+    .node-info {
+      position: absolute;
+      top: 0;
+      left: 52px;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 175px;
+      text-align: left;
+      pointer-events: auto;
+    }
+    .map-node.label-left .node-info {
+      left: auto;
+      right: 52px;
+      text-align: right;
+      align-items: flex-end;
+    }
+    .map-node.active .node-info { left: 58px; }
+    .map-node.active.label-left .node-info { left: auto; right: 58px; }
+    .node-info strong {
+      font: 600 15px/1.2 system-ui, sans-serif;
+      color: var(--paper);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+    }
+    .map-node.locked .node-info strong { color: rgba(246, 239, 227, 0.56); }
+    .node-info small {
+      font: 500 10.5px/1 ui-monospace, monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+    .dots {
+      display: inline-flex;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .map-node.label-left .dots { justify-content: flex-end; }
+    .dots i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(246, 239, 227, 0.22);
+    }
+    .dots i.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    /* Sprout living right beside the active node! */
+    .map-sprout {
+      position: absolute;
+      width: 68px;
+      height: 68px;
+      transform: translate(-50%, -50%);
+      z-index: 4;
+      pointer-events: none;
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+      animation: calmHover 3.8s ease-in-out infinite;
+    }
+    @keyframes calmHover {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+      50% { transform: translate(-50%, -50%) translateY(-4px); }
+    }
+    .map-sprout svg { width: 100%; height: 100%; display: block; }
+    .sprout-tip {
+      position: absolute;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 23, 30, 0.9);
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      font: 500 10.5px/1 ui-monospace, monospace;
+      color: var(--paper);
+    }
+
+    /* Guidebook & Locked Node Preview Sheet */
+    .sheet-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(4, 6, 9, 0.68);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+    }
+    .sheet {
+      width: min(520px, 100%);
+      padding: 24px 22px calc(22px + env(safe-area-inset-bottom, 0px));
+      border-radius: 22px;
+      background: #121920;
+      border: 1px solid var(--line);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .sheet h3 { margin: 0 0 8px; font: 400 24px/1.2 Georgia, serif; }
+    .sheet p { margin: 0 0 14px; font: 400 14.5px/1.5 system-ui, sans-serif; color: rgba(246, 239, 227, 0.8); }
+    .sheet ul { margin: 0 0 18px; padding-left: 18px; color: rgba(246, 239, 227, 0.82); line-height: 1.55; }
+    .sheet-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+    .btn-primary {
+      padding: 10px 18px; border-radius: 999px; border: 0;
+      background: var(--accent); color: #091315; font: 600 12.5px/1 system-ui, sans-serif;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+    }
+    .btn-ghost {
+      padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line);
+      background: transparent; color: var(--paper); font: 500 12.5px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    /* Practice View (FSRS-4.5) */
+    .practice-wrap { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .q-prompt { margin: 0; font: 300 clamp(22px, 3.8vw, 29px)/1.28 Georgia, serif; }
+    .choices { display: flex; flex-direction: column; gap: 10px; }
+    .choice {
+      text-align: left; padding: 14px 18px; border-radius: 14px;
+      border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+      color: var(--paper); font: 400 15px/1.35 system-ui, sans-serif; cursor: pointer;
+    }
+    .choice:hover { border-color: rgba(246, 239, 227, 0.35); }
+    .choice.right { border-color: var(--sage); background: rgba(143, 212, 155, 0.16); }
+    .choice.try { border-color: var(--coral); background: rgba(240, 125, 106, 0.12); }
+    .coach-note {
+      padding-left: 14px; border-left: 2px solid var(--accent);
+      font: 400 14.5px/1.48 system-ui, sans-serif;
+    }
+    .coach-note small { display: block; margin-top: 6px; font: 500 11px/1 ui-monospace, monospace; color: var(--sage); }
+
+    .test-wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+    .test-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .timer { font: 600 13px/1 ui-monospace, monospace; color: var(--amber); padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(242,179,94,0.35); }
+    .sec-title { font: 600 11px/1 ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 8px 0 12px; }
+    .t-q { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+    .t-q-head { display: flex; justify-content: space-between; gap: 10px; font: 400 15.5px/1.45 Georgia, serif; white-space: pre-line; }
+    .t-marks { font: 600 11px/1 ui-monospace, monospace; color: var(--mute); flex-shrink: 0; }
+    .t-passage { padding: 12px 16px; border-left: 2px solid var(--amber); color: rgba(246,239,227,0.82); font: italic 14.5px/1.5 Georgia, serif; background: rgba(255,255,255,0.02); }
+    .t-textarea { width: 100%; min-height: 76px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--paper); font: 400 14px/1.4 system-ui, sans-serif; resize: vertical; }
+    .rubric-box { padding-left: 14px; border-left: 2px solid var(--sage); display: flex; flex-direction: column; gap: 6px; font: 400 13.5px/1.4 system-ui, sans-serif; }
+    .rubric-box label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+    .kw-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .kw-tag { font: 500 10.5px/1 ui-monospace, monospace; padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(143,212,155,0.4); color: var(--sage); }
+    .score-banner { padding: 18px 20px; border-radius: 16px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .nav-text { border: 0; background: transparent; color: var(--mute); font: 500 11px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; padding: 7px 6px; border-bottom: 2px solid transparent; }
+    .nav-text.on { color: var(--paper); border-bottom-color: var(--accent); }
+    [hidden] { display: none !important; }
+    @media (max-width: 520px) {
+      .node-info { width: 132px; left: 44px; }
+      .map-node.label-left .node-info { right: 44px; left: auto; }
+      .map-node.active .node-info { left: 48px; }
+      .map-node.active.label-left .node-info { right: 48px; left: auto; }
+      .node-info strong { font-size: 13.5px; }
+      .node-circle { width: 60px; height: 60px; }
+      .map-node.active .node-circle { width: 70px; height: 70px; }
+      .map-sprout { width: 54px; height: 54px; }
+      .sprout-tip { bottom: 52px; font-size: 9.5px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="go-home"><span class="brand-mark">A</span> AIMERS</div>
+    <div class="top-right">
+      <span class="streak" id="streak-pill">0 cleared</span>
+      <button id="nav-subjects" class="nav-text on" type="button">Learn</button>
+      <button id="nav-practice" class="nav-text" type="button">Practice</button>
+      <button id="nav-test" class="nav-text" type="button">Test</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- SCREEN 1: Subject Picker -->
+    <section id="view-subjects">
+      <div class="eyebrow">Class 10</div>
+      <h1 class="serif">Choose a subject</h1>
+      <div class="subjects" id="subject-list"></div>
+    </section>
+
+    <!-- SCREEN 2: Winding Subject-Specific Map -->
+    <section id="view-map" hidden>
+      <button id="btn-back-subjects" class="back-link" type="button">← Subjects</button>
+      <div class="unit-head">
+        <div>
+          <div class="eyebrow" id="map-eyebrow">Science</div>
+          <h1 class="serif" id="map-title">Heredity &amp; Forces</h1>
+          <div class="unit-stats" id="map-stats">0 of 5 activities cleared</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a id="btn-revision-link" class="guide-btn" href="./history-ch1.html?mode=revision" style="text-decoration:none" hidden>Revision PPT</a>
+          <button id="btn-guide" class="guide-btn" type="button">Guide</button>
+        </div>
+      </div>
+      <div class="map-wrap" id="map-wrap">
+        <svg class="map-spline" id="map-spline"></svg>
+        <div id="map-nodes"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: FSRS-4.5 Adaptive Practice -->
+    <section id="view-practice" hidden>
+      <div class="practice-wrap" id="practice-box"></div>
+    </section>
+
+    <!-- SCREEN 4: Calm Timed CBSE-Blueprint Test -->
+    <section id="view-test" hidden>
+      <div class="test-wrap" id="test-box"></div>
+    </section>
+  </main>
+
+  <!-- Guidebook / Locked Preview Sheet -->
+  <div id="sheet-bg" class="sheet-bg" hidden>
+    <div class="sheet" id="sheet"></div>
+  </div>
+
+  <script src="./adaptive-practice.js"></script>
+  <script type="module">
+    import { buildMascotSvg, DEFAULT_MASCOT } from "./mascot-rig.js";
+    import { PRACTICE_BANK as H1_PRACTICE, TEST_PAPER as H1_TEST } from "./history-ch1-data.js";
+
+    const FSRS = window.AimersAdaptivePractice;
+    const STATE_KEY = "aimers-student-map-v1";
+    const FSRS_KEY = "aimers-student-fsrs-v1";
+    const XP_KEY = "aimers-student-xp-v1";
+    const EXTRAS_KEY = "aimers-student-extras-v1";
+
+    let cleared = new Set();
+    try { cleared = new Set(JSON.parse(localStorage.getItem(STATE_KEY) || "[]")); } catch {}
+    const saveCleared = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify([...cleared])); } catch {} };
+
+    let xp = 0;
+    try { xp = Number(localStorage.getItem(XP_KEY) || "0") || 0; } catch {}
+    const addXp = (pts) => { xp += pts; try { localStorage.setItem(XP_KEY, String(xp)); } catch {} updateStreak(); };
+
+    let extras = [];
+    try { extras = JSON.parse(localStorage.getItem(EXTRAS_KEY) || "[]"); } catch { extras = []; }
+    if (!Array.isArray(extras)) extras = [];
+    const saveExtras = () => { try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras.slice(-20))); } catch {} };
+
+    let cards = {};
+    try { cards = FSRS.loadState(localStorage.getItem(FSRS_KEY) || ""); } catch { cards = {}; }
+    const saveCards = () => { try { localStorage.setItem(FSRS_KEY, FSRS.saveState(cards)); } catch {} };
+
+    // Clean inline SVG icons matching each subject domain
+    const ICONS = {
+      flask: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 3h6M10 3v6L4 20h16L14 9V3"/><path d="M7.5 14h9"/></svg>`,
+      orbit: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/></svg>`,
+      dna: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6"/><path d="M17 3c0 6-10 6-10 12s10 6 10 6"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="17" x2="15" y2="17"/></svg>`,
+      sum: `<span style="font:600 22px/1 Georgia,serif">∑</span>`,
+      graph: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 20h18M4 4v16"/><path d="M6 17Q12 2 18 17"/></svg>`,
+      compass: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="15 9 13 13 9 15 11 11 15 9"/></svg>`,
+      book: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
+      bolt: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      star: `<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`,
+      lock: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+      check: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+      at: `<span style="font:600 18px/1 Georgia,serif">A<sub style="font-size:12px">T</sub></span>`,
+    };
+
+    const SUBJECTS = [
+      {
+        id: "science",
+        name: "Science",
+        chapter: "Electricity · Heredity & Forces",
+        accent: "#67d6b8",
+        icon: "flask",
+        guide: [
+          "Each parent passes ONE allele (letter) from its pair to the child.",
+          "Capital T is dominant and hides lowercase t whenever both appear (Tt → Tall).",
+          "In orbits, gravity pulls inward while sideways motion keeps the object curving around.",
+        ],
+        nodes: [
+          { id: "sci-heredity", title: "Why did short return?", kind: "concept", icon: "dna", parts: 3, href: "./companion-teacher.html", desc: "Drag glowing T / t tokens yourself and discover why two tall parents can have a short plant." },
+          { id: "sci-orbit", title: "Gravity & Orbits", kind: "concept", icon: "orbit", parts: 2, href: "./companion-teacher.html?lesson=orbit-physics", desc: "Live Matter.js physics orbit with Sprout pointing out the inward gravitational pull." },
+          { id: "sci-practice", title: "Quick Recall", kind: "practice", icon: "bolt", concept: "Dominant vs Recessive", desc: "Short adaptive check-in powered by FSRS-4.5." },
+          { id: "sci-reactions", title: "Balance the atoms", kind: "concept", icon: "flask", href: "./heredity-demo.html", desc: "Spot patterns in chemical equations and conservation of mass." },
+          { id: "sci-rev-elec", title: "Revision PPT · Electricity (8 slides)", kind: "revision", icon: "book", href: "./drafts/revisions/sci-10-ch11-revision.html", desc: "Clean 16:9 exam-oriented notes, formula sheet, and .pptx download." },
+          { id: "sci-boss", title: "Chapter Mastery", kind: "checkpoint", icon: "star", concept: "Gravity & Orbits", desc: "Final checkpoint across Electricity, Heredity & Forces." },
+        ],
+      },
+      {
+        id: "maths",
+        name: "Mathematics",
+        chapter: "Quadratic Equations",
+        accent: "#f2b35e",
+        icon: "sum",
+        guide: [
+          "Standard quadratic form: ax² + bx + c = 0 (where a ≠ 0).",
+          "The x² term bends the graph symmetrically into a U-shaped parabola.",
+          "Roots are the exact x-values where the curve crosses the x-axis.",
+        ],
+        nodes: [
+          { id: "math-quad", title: "Quadratic Formula", kind: "concept", icon: "graph", parts: 3, href: "./companion-teacher.html?lesson=quadratic-math", desc: "Explore the KaTeX formula alongside a live interactive parabola you can zoom and inspect." },
+          { id: "math-practice", title: "Shape & Roots", kind: "practice", icon: "bolt", concept: "Quadratic Equations", desc: "Adaptive FSRS recall on parabolas and coefficients." },
+          { id: "math-real", title: "Real Numbers", kind: "concept", icon: "sum", href: "./companion-teacher.html", desc: "Ask Sprout to animate any factor tree or prime proof." },
+          { id: "math-boss", title: "Chapter Mastery", kind: "checkpoint", icon: "star", concept: "Quadratic Equations", desc: "Wrap up Quadratic Equations cleanly." },
+        ],
+      },
+      {
+        id: "sst",
+        name: "Social Science",
+        chapter: "The Rise of Nationalism in Europe",
+        code: "SST-10-H01",
+        revisionHref: "./history-ch1.html?mode=revision",
+        accent: "#f07d6a",
+        icon: "compass",
+        guide: [
+          "Unit code: SST-10-H01 (NCERT India and the Contemporary World–II, Ch. 1).",
+          "Core arc: 1789 French Rev → 1804 Napoleon → 1815 Vienna → 1848 Liberals → 1861 Italy / 1871 Germany → 1914 Balkans.",
+          "Board tip: Always quote la patrie & le citoyen, and give both merits and demerits for the Napoleonic Code.",
+        ],
+        nodes: [
+          { id: "sst-h1-m1-french-rev", title: "1789 · Who Owns France?", kind: "concept", icon: "compass", parts: 4, href: "./history-1789.html" },
+          { id: "sst-h1-m2-napoleon", title: "1804 · Napoleonic Code", kind: "concept", icon: "book", parts: 2, href: "./history-ch1.html?mode=learn&m=1" },
+          { id: "sst-h1-m3-vienna", title: "1815 · Congress of Vienna", kind: "concept", icon: "compass", parts: 2, href: "./history-ch1.html?mode=learn&m=2" },
+          { id: "sst-h1-m4-revolutions", title: "1830–48 · Revolutions", kind: "concept", icon: "book", parts: 3, href: "./history-ch1.html?mode=learn&m=3" },
+          { id: "sst-h1-m5-unification", title: "1861–71 · Italy & Germany", kind: "concept", icon: "compass", parts: 2, href: "./history-ch1.html?mode=learn&m=4" },
+          { id: "sst-h1-m6-allegories-balkans", title: "Allegories & Balkans", kind: "concept", icon: "star", parts: 2, href: "./history-ch1.html?mode=learn&m=5" },
+          { id: "sst-h1-revision", title: "Revision Notes (PPT)", kind: "concept", icon: "book", href: "./history-ch1.html?mode=revision" },
+          { id: "sst-h1-practice", title: "Exam Practice", kind: "practice", icon: "bolt", subject: "sst" },
+          { id: "sst-h1-test", title: "25-Mark Chapter Test", kind: "checkpoint", icon: "star", isTest: true },
+        ],
+      },
+      {
+        id: "english",
+        name: "English",
+        chapter: "Reading like a writer",
+        accent: "#a88ff0",
+        icon: "at",
+        guide: [
+          "Notice how tension builds through short sentences, concrete imagery, and shifts in tone.",
+          "Ask Sprout to break down any paragraph or poem stanza visually.",
+        ],
+        nodes: [
+          { id: "eng-structure", title: "See how a story moves", kind: "concept", icon: "book", parts: 2, href: "./companion-teacher.html", desc: "Ask Sprout to map hook, tension, twist, and theme right on the open sky." },
+          { id: "eng-boss", title: "Unit Reflection", kind: "checkpoint", icon: "star", concept: "Quadratic Equations", desc: "Wrap up the reading unit." },
+        ],
+      },
+    ];
+
+    // Auto-merge any brand-new lessons Aurelia creates via Sprout Studio into the right subject map!
+    async function syncAureliaLessons() {
+      try {
+        const useLocalApi = location.port === "8789";
+        let r = useLocalApi ? await fetch("/api/lessons", { cache: "no-store" }) : null;
+        if (!r || !r.ok) {
+          r = await fetch("./drafts/sprout/index.json", { cache: "no-store" });
+        }
+        if (!r.ok) return;
+        const data = await r.json();
+        const existingHrefs = new Set(SUBJECTS.flatMap((s) => s.nodes.map((n) => n.href || "")));
+        for (const l of (data.lessons || [])) {
+          const href = `./companion-teacher.html?lesson=${encodeURIComponent(l.id)}`;
+          if (existingHrefs.has(href)) continue;
+          const subjName = (l.subject || "").toLowerCase();
+          const target = subjName.includes("math") ? SUBJECTS[1]
+            : (subjName.includes("social") || subjName.includes("history") || subjName.includes("sst")) ? SUBJECTS[2]
+            : subjName.includes("eng") ? SUBJECTS[3]
+            : SUBJECTS[0];
+          target.nodes.splice(Math.max(0, target.nodes.length - 1), 0, {
+            id: "auto-" + l.id,
+            title: l.title || l.id,
+            kind: "concept",
+            icon: target.icon,
+            href,
+            desc: `${l.stepCount || 0} animated steps created in Sprout Studio.`,
+          });
+        }
+      } catch {}
+    }
+
+    const viewSubjects = document.getElementById("view-subjects");
+    const viewMap = document.getElementById("view-map");
+    const viewPractice = document.getElementById("view-practice");
+    const viewTest = document.getElementById("view-test");
+    const navSubjects = document.getElementById("nav-subjects");
+    const navPractice = document.getElementById("nav-practice");
+    const navTest = document.getElementById("nav-test");
+    const sheetBg = document.getElementById("sheet-bg");
+    const sheet = document.getElementById("sheet");
+    let currentSubj = SUBJECTS[0];
+    let testTimerId = 0;
+
+    function setAccent(hex) {
+      document.documentElement.style.setProperty("--accent", hex);
+    }
+    function updateStreak() {
+      try { xp = Number(localStorage.getItem(XP_KEY) || xp) || xp; } catch {}
+      document.getElementById("streak-pill").textContent = `⚡ ${xp} XP · ${cleared.size} cleared`;
+    }
+
+    function showView(name) {
+      if (name !== "test" && testTimerId) { clearInterval(testTimerId); testTimerId = 0; }
+      viewSubjects.hidden = name !== "subjects";
+      viewMap.hidden = name !== "map";
+      viewPractice.hidden = name !== "practice";
+      viewTest.hidden = name !== "test";
+      navSubjects.classList.toggle("on", name === "subjects" || name === "map");
+      navPractice.classList.toggle("on", name === "practice");
+      navTest.classList.toggle("on", name === "test");
+    }
+
+    // -------------------------------------------------------------------------
+    // SCREEN 1: SUBJECT PICKER
+    // -------------------------------------------------------------------------
+    function renderSubjects() {
+      setAccent("#67d6b8");
+      updateStreak();
+      const list = document.getElementById("subject-list");
+      list.replaceChildren();
+      for (const s of SUBJECTS) {
+        const doneCount = s.nodes.filter((n) => cleared.has(n.id)).length;
+        const btn = document.createElement("button");
+        btn.className = "subj-row";
+        btn.type = "button";
+        btn.style.setProperty("--sc", s.accent);
+        btn.innerHTML = `
+          <div class="subj-icon">${ICONS[s.icon] || ICONS.flask}</div>
+          <div class="subj-copy">
+            <strong>${s.name}</strong>
+            <span>${s.chapter}</span>
+          </div>
+          <div class="subj-meta">${doneCount}/${s.nodes.length} →</div>`;
+        btn.onclick = () => openSubject(s);
+        list.append(btn);
+      }
+      showView("subjects");
+    }
+
+    // -------------------------------------------------------------------------
+    // SCREEN 2: WINDING S-CURVE MAP
+    // -------------------------------------------------------------------------
+    function openSubject(subj) {
+      currentSubj = subj;
+      setAccent(subj.accent);
+      document.getElementById("map-eyebrow").textContent = subj.code ? `${subj.name} · ${subj.code}` : subj.name;
+      document.getElementById("map-title").textContent = subj.chapter;
+      const revBtn = document.getElementById("btn-revision-link");
+      revBtn.hidden = !subj.revisionHref;
+      if (subj.revisionHref) revBtn.href = subj.revisionHref;
+      renderMap();
+      showView("map");
+    }
+
+    function renderMap() {
+      const s = currentSubj;
+      const doneCount = s.nodes.filter((n) => cleared.has(n.id)).length;
+      const activeIdx = s.nodes.findIndex((n) => !cleared.has(n.id));
+      const effActive = activeIdx === -1 ? s.nodes.length - 1 : activeIdx;
+      document.getElementById("map-stats").textContent = `${doneCount} of ${s.nodes.length} activities cleared`;
+      updateStreak();
+
+      const wrap = document.getElementById("map-wrap");
+      const spline = document.getElementById("map-spline");
+      const nodesBox = document.getElementById("map-nodes");
+      nodesBox.replaceChildren();
+
+      const W = Math.min(540, Math.max(300, wrap.clientWidth || 420));
+      const mobile = window.innerWidth < 520;
+      const rowStep = mobile ? 116 : 124;
+      const topPad = 68;
+      const totalH = topPad + (s.nodes.length - 1) * rowStep + 128;
+      wrap.style.height = totalH + "px";
+
+      // Gentle Duolingo-style winding S-curve offsets
+      const amp = mobile ? 46 : 74;
+      const cx = W * 0.5;
+      const pts = s.nodes.map((_, i) => ({
+        x: cx + Math.sin(i * 1.15 - 0.55) * amp,
+        y: topPad + i * rowStep,
+      }));
+
+      // Build smooth cubic Bezier path for background track + glowing progress track
+      const buildPath = (count) => {
+        if (count < 2) return "";
+        let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+        for (let i = 1; i < count; i++) {
+          const p0 = pts[i - 1], p1 = pts[i];
+          const midY = (p0.y + p1.y) * 0.5;
+          d += ` C ${p0.x.toFixed(1)} ${midY.toFixed(1)}, ${p1.x.toFixed(1)} ${midY.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+        }
+        return d;
+      };
+      spline.setAttribute("viewBox", `0 0 ${W} ${totalH}`);
+      const baseD = buildPath(pts.length);
+      const progD = buildPath(Math.min(pts.length, effActive + 1));
+      spline.innerHTML = `
+        <path d="${baseD}" fill="none" stroke="rgba(246,239,227,0.14)" stroke-width="4" stroke-dasharray="8 9" stroke-linecap="round"/>
+        ${progD ? `<path d="${progD}" fill="none" stroke="${s.accent}" stroke-opacity="0.72" stroke-width="4" stroke-linecap="round"/>` : ""}`;
+
+      s.nodes.forEach((node, i) => {
+        const isDone = cleared.has(node.id);
+        const isActive = i === effActive && !isDone;
+        const isLocked = i > effActive && !isDone;
+        const labelLeft = pts[i].x > cx + 22;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `map-node kind-${node.kind} ${isDone ? "done" : isActive ? "active" : "locked"} ${labelLeft ? "label-left" : ""}`;
+        btn.style.left = (pts[i].x / W * 100) + "%";
+        btn.style.top = pts[i].y + "px";
+
+        const iconHtml = isDone ? ICONS.check : (isLocked ? ICONS.lock : (ICONS[node.icon] || ICONS.flask));
+        const dotsHtml = isActive && node.parts
+          ? `<div class="dots">${Array.from({ length: node.parts }, (_, k) => `<i class="${k === 0 ? "on" : ""}"></i>`).join("")}</div>`
+          : "";
+        btn.innerHTML = `
+          <div class="node-circle">${iconHtml}</div>
+          <div class="node-info">
+            <strong>${node.title}</strong>
+            <small>${isDone ? "Cleared" : node.kind === "practice" ? "Adaptive Recall" : node.kind === "checkpoint" ? "Checkpoint" : isActive ? "Start here" : "Up next"}</small>
+            ${dotsHtml}
+          </div>`;
+
+        btn.onclick = () => {
+          // Go straight into the lesson, practice, or timed test — zero extra popup card!
+          if (node.isTest) openTest();
+          else if (node.kind === "practice" || node.kind === "checkpoint") openPractice(node);
+          else window.location.href = node.href || "./companion-teacher.html";
+        };
+        nodesBox.append(btn);
+
+        // Place Sprout cleanly beside the active node with breathing room (zero overlap!)
+        if (isActive) {
+          const sp = document.createElement("div");
+          sp.className = "map-sprout";
+          const gap = mobile ? 80 : 104;
+          const sideX = labelLeft ? Math.min(W - 38, pts[i].x + gap) : Math.max(38, pts[i].x - gap);
+          sp.style.left = (sideX / W * 100) + "%";
+          sp.style.top = (pts[i].y - 6) + "px";
+          const tip = document.createElement("div");
+          tip.className = "sprout-tip";
+          tip.textContent = node.kind === "practice" ? "Let’s review!" : "Start here!";
+          sp.append(tip, buildMascotSvg({ ...DEFAULT_MASCOT, accentColor: s.accent }, { emotion: "happy" }));
+          nodesBox.append(sp);
+        }
+      });
+    }
+
+    document.getElementById("btn-guide").onclick = () => {
+      sheet.replaceChildren();
+      const h = document.createElement("h3"); h.textContent = `${currentSubj.chapter} — Guide`;
+      const ul = document.createElement("ul");
+      for (const tip of currentSubj.guide) {
+        const li = document.createElement("li"); li.textContent = tip; ul.append(li);
+      }
+      const actions = document.createElement("div"); actions.className = "sheet-actions";
+      const close = document.createElement("button"); close.className = "btn-primary"; close.type = "button"; close.textContent = "Got it";
+      close.onclick = () => { sheetBg.hidden = true; };
+      actions.append(close);
+      sheet.append(h, ul, actions);
+      sheetBg.hidden = false;
+    };
+    sheetBg.onclick = (e) => { if (e.target === sheetBg) sheetBg.hidden = true; };
+
+    // -------------------------------------------------------------------------
+    // SCREEN 3: REAL FSRS-4.5 ADAPTIVE PRACTICE
+    // -------------------------------------------------------------------------
+    const BANK = [
+      ...H1_PRACTICE.map((q) => ({ ...q, subject: "sst", lessonHref: `./history-ch1.html?mode=learn&m=${q.momentIdx ?? 0}` })),
+      {
+        subject: "science",
+        concept: "Dominant vs Recessive",
+        format: "MCQ · 1m",
+        prompt: "Both pea parents are tall (Tt × Tt). Can they produce a short plant?",
+        options: [
+          "Yes — if each parent passes a hidden t (giving tt).",
+          "No — two tall parents can only make medium plants.",
+          "No — tall completely erases the short gene forever.",
+        ],
+        answer: 0,
+        hint: "Each parent gives only ONE letter from its pair.",
+        explain: "Big T hides small t in Tt, so both parents look tall — yet both still carry t and can pass tt together!",
+        keywords: ["dominant T", "recessive t", "tt = short"],
+        lessonHref: "./companion-teacher.html",
+      },
+      {
+        subject: "maths",
+        concept: "Quadratic Equations",
+        format: "MCQ · 1m",
+        prompt: "What shape does y = x² − 2 make on a graph?",
+        options: ["A straight diagonal line", "A circle", "A U-shaped parabola"],
+        answer: 2,
+        hint: "Notice the x² term treats +2 and −2 the same way.",
+        explain: "Squaring both positive and negative x values gives the same positive height — forming a symmetric U-shaped parabola!",
+        keywords: ["symmetric", "parabola"],
+        lessonHref: "./companion-teacher.html?lesson=quadratic-math",
+      },
+    ];
+
+    let practiceCursor = 0;
+    function openPractice(fromNode = null, customQ = null) {
+      showView("practice");
+      const box = document.getElementById("practice-box");
+      const wantSubj = fromNode?.subject || currentSubj?.id;
+      const pool = [...BANK, ...extras];
+      const scoped = wantSubj ? pool.filter((b) => !b.subject || b.subject === wantSubj) : pool;
+      const pickPool = scoped.length ? scoped : pool;
+      const q = customQ || (fromNode?.concept && pickPool.find((b) => b.concept === fromNode.concept)) || pickPool[practiceCursor % pickPool.length];
+      let attempts = 0, usedHint = false;
+      box.replaceChildren();
+      const back = document.createElement("button"); back.className = "back-link"; back.type = "button"; back.textContent = "← Back to map";
+      back.onclick = () => { openSubject(currentSubj); };
+      const tag = document.createElement("div"); tag.className = "eyebrow";
+      tag.textContent = `${q.format || "Practice"} · ${q.concept}` + (q.private_extra ? " · Personal Extra" : "");
+      const pr = document.createElement("h2"); pr.className = "q-prompt"; pr.style.whiteSpace = "pre-line"; pr.textContent = q.prompt;
+      const choices = document.createElement("div"); choices.className = "choices";
+      const note = document.createElement("div"); note.className = "coach-note"; note.hidden = true;
+      const hintBtn = document.createElement("button"); hintBtn.className = "btn-ghost"; hintBtn.type = "button"; hintBtn.textContent = "Show hint";
+      const extraBtn = document.createElement("button"); extraBtn.className = "btn-ghost"; extraBtn.type = "button"; extraBtn.textContent = "Need an easier one";
+      const learnLink = document.createElement("a"); learnLink.className = "btn-ghost"; learnLink.href = q.lessonHref || "./history-ch1.html"; learnLink.style.textDecoration = "none"; learnLink.textContent = "See visual →";
+      const doneBtn = document.createElement("button"); doneBtn.className = "btn-primary"; doneBtn.type = "button"; doneBtn.textContent = "Next question →"; doneBtn.hidden = true;
+      doneBtn.onclick = () => { practiceCursor++; openPractice(fromNode); };
+
+      async function generatePrivateExtra() {
+        extraBtn.disabled = true;
+        extraBtn.textContent = "Creating personal question…";
+        try {
+          const card = cards[q.concept] || FSRS.initCard(q.concept);
+          const diff = FSRS.targetDifficulty(card);
+          const r = await fetch("/api/practice/variant", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ concept: q.concept, difficulty: diff }),
+          });
+          if (!r.ok) throw new Error();
+          const v = await r.json();
+          extras.push(v);
+          saveExtras();
+          openPractice(fromNode, v);
+        } catch {
+          extraBtn.disabled = false;
+          extraBtn.textContent = "Need an easier one";
+          note.hidden = false;
+          note.textContent = "Tip: " + q.hint + " (AI variant unavailable right now — try again or open the visual lesson!)";
+        }
+      }
+      extraBtn.onclick = generatePrivateExtra;
+
+      q.options.forEach((opt, i) => {
+        const b = document.createElement("button"); b.className = "choice"; b.type = "button"; b.textContent = opt;
+        b.onclick = () => {
+          attempts++;
+          if (i === q.answer) {
+            b.classList.add("right");
+            const rating = FSRS.ratingFromAttempt({ ok: true, attempts, usedHint });
+            const prev = cards[q.concept] || FSRS.initCard(q.concept);
+            const updated = FSRS.reviewCard(prev, rating);
+            cards[q.concept] = updated; saveCards();
+            const earned = attempts === 1 && !usedHint ? 10 : 5;
+            addXp(earned);
+            if (fromNode) { cleared.add(fromNode.id); saveCleared(); updateStreak(); }
+            const when = FSRS.formatInterval(updated.intervalDays || 1);
+            note.hidden = false; note.replaceChildren();
+            note.append(document.createTextNode(q.explain));
+            if (Array.isArray(q.keywords) && q.keywords.length) {
+              const kw = document.createElement("div"); kw.className = "kw-row";
+              for (const k of q.keywords) { const sp = document.createElement("span"); sp.className = "kw-tag"; sp.textContent = "✓ " + k; kw.append(sp); }
+              note.append(kw);
+            }
+            const sm = document.createElement("small"); sm.textContent = `+${earned} XP · Scheduled softly to return in ${when}.`; note.append(sm);
+            hintBtn.hidden = true; extraBtn.hidden = true; doneBtn.hidden = false;
+            Array.from(choices.children).forEach((c) => { c.disabled = true; });
+          } else {
+            b.classList.add("try");
+            const prev = cards[q.concept] || FSRS.initCard(q.concept);
+            cards[q.concept] = FSRS.reviewCard(prev, FSRS.RATINGS.AGAIN); saveCards();
+            note.hidden = false; note.textContent = `Almost! ${q.hint} Try another option — or tap “See visual →”.`;
+          }
+        };
+        choices.append(b);
+      });
+      hintBtn.onclick = () => { usedHint = true; note.hidden = false; note.textContent = "Hint: " + q.hint; };
+      const actRow = document.createElement("div"); actRow.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap;";
+      actRow.append(hintBtn, extraBtn, learnLink, doneBtn);
+      box.append(back, tag, pr, choices, note, actRow);
+    }
+
+    // -------------------------------------------------------------------------
+    // SCREEN 4: CALM, TIMED 25-MARK CBSE-BLUEPRINT TEST (NO hints, NO cheering!)
+    // -------------------------------------------------------------------------
+    function openTest() {
+      setAccent("#f07d6a");
+      showView("test");
+      const box = document.getElementById("test-box");
+      const answers = {};
+      const rubricChecks = {};
+      let submitted = false;
+      let secsLeft = H1_TEST.durationMin * 60;
+
+      const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+      function render() {
+        box.replaceChildren();
+        const head = document.createElement("div"); head.className = "test-head";
+        head.innerHTML = `<div><div class="eyebrow">${H1_TEST.code} · Exam Mode</div><h2 style="margin:0;font:400 24px/1.2 Georgia,serif">${H1_TEST.title}</h2></div>`;
+        const timerEl = document.createElement("div"); timerEl.className = "timer"; timerEl.textContent = submitted ? "Submitted" : fmtTime(secsLeft);
+        head.append(timerEl);
+        box.append(head);
+
+        if (submitted) {
+          let mcqScore = 0, mcqTotal = 0, rubScore = 0, rubTotal = 0;
+          const weak = new Map();
+          for (const sec of H1_TEST.sections) {
+            for (const q of sec.questions) {
+              if (q.type === "mcq") {
+                mcqTotal += q.marks;
+                if (answers[q.id] === q.answer) mcqScore += q.marks;
+                else weak.set(q.concept, q.momentIdx ?? 0);
+              } else {
+                rubTotal += q.marks;
+                const ticks = rubricChecks[q.id] || {};
+                const perPt = q.marks / q.rubric.length;
+                const got = q.rubric.reduce((acc, _, idx) => acc + (ticks[idx] ? perPt : 0), 0);
+                rubScore += got;
+                if (got < q.marks * 0.6) weak.set(q.concept, q.momentIdx ?? 0);
+              }
+            }
+          }
+          // Feed weak concepts directly back into FSRS Practice queue!
+          for (const [concept] of weak) {
+            const prev = cards[concept] || FSRS.initCard(concept);
+            cards[concept] = FSRS.reviewCard(prev, FSRS.RATINGS.AGAIN);
+          }
+          saveCards();
+          cleared.add("sst-h1-test");
+          saveCleared();
+          updateStreak();
+
+          const total = Math.round((mcqScore + rubScore) * 10) / 10;
+          const banner = document.createElement("div"); banner.className = "score-banner";
+          banner.innerHTML = `<div><div class="eyebrow">Evaluation Summary</div><strong style="font:400 28px/1.1 Georgia,serif">${total} / ${H1_TEST.totalMarks} marks</strong><div style="font-size:12.5px;color:var(--mute);margin-top:4px">Objective: ${mcqScore}/${mcqTotal} · Self-checked written: ${Math.round(rubScore * 10) / 10}/${rubTotal}</div></div>`;
+          const act = document.createElement("a"); act.className = "btn-primary"; act.href = "./history-ch1.html?mode=revision"; act.textContent = "Revise PPT Notes →";
+          banner.append(act);
+          box.append(banner);
+
+          if (weak.size) {
+            const wRow = document.createElement("div"); wRow.className = "coach-note";
+            wRow.innerHTML = `<strong>Added to your Practice queue (${weak.size} weak concept${weak.size > 1 ? "s" : ""}):</strong>`;
+            const links = document.createElement("div"); links.className = "kw-row";
+            for (const [c, mIdx] of weak) {
+              const a = document.createElement("a"); a.className = "kw-tag"; a.style.textDecoration = "none";
+              a.href = `./history-ch1.html?mode=learn&m=${mIdx}`; a.textContent = `Re-learn: ${c} →`;
+              links.append(a);
+            }
+            wRow.append(links);
+            box.append(wRow);
+          }
+        }
+
+        for (const sec of H1_TEST.sections) {
+          const st = document.createElement("div"); st.className = "sec-title"; st.textContent = sec.name;
+          box.append(st);
+          if (sec.passage) {
+            const ps = document.createElement("div"); ps.className = "t-passage"; ps.textContent = sec.passage; box.append(ps);
+          }
+          for (const q of sec.questions) {
+            const qd = document.createElement("div"); qd.className = "t-q";
+            const qh = document.createElement("div"); qh.className = "t-q-head";
+            qh.innerHTML = `<span>${q.prompt}</span><span class="t-marks">${q.marks}m</span>`;
+            qd.append(qh);
+
+            if (q.type === "mcq") {
+              const ch = document.createElement("div"); ch.className = "choices";
+              q.options.forEach((opt, i) => {
+                const b = document.createElement("button"); b.type = "button"; b.className = "choice";
+                b.textContent = opt;
+                if (answers[q.id] === i && !submitted) { b.style.borderColor = "var(--amber)"; b.style.background = "rgba(242,179,94,0.12)"; }
+                if (submitted) {
+                  b.disabled = true;
+                  if (i === q.answer) b.classList.add("right");
+                  else if (answers[q.id] === i) b.classList.add("try");
+                } else {
+                  b.onclick = () => { answers[q.id] = i; render(); };
+                }
+                ch.append(b);
+              });
+              qd.append(ch);
+              if (submitted) {
+                const m = document.createElement("div"); m.className = "coach-note"; m.textContent = "Answer: " + q.model; qd.append(m);
+              }
+            } else {
+              const ta = document.createElement("textarea"); ta.className = "t-textarea";
+              ta.placeholder = "Write your exam answer here (no hints during test)…";
+              ta.value = answers[q.id] || "";
+              ta.disabled = submitted;
+              ta.oninput = () => { answers[q.id] = ta.value; };
+              qd.append(ta);
+              if (submitted) {
+                const rb = document.createElement("div"); rb.className = "rubric-box";
+                const hdr = document.createElement("strong"); hdr.style.color = "var(--sage)"; hdr.textContent = "NCERT Marking-Scheme Rubric (tick points you included):";
+                rb.append(hdr);
+                rubricChecks[q.id] = rubricChecks[q.id] || {};
+                q.rubric.forEach((pt, idx) => {
+                  const lb = document.createElement("label");
+                  const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!rubricChecks[q.id][idx];
+                  cb.onchange = () => { rubricChecks[q.id][idx] = cb.checked; render(); };
+                  const sp = document.createElement("span"); sp.textContent = pt;
+                  lb.append(cb, sp); rb.append(lb);
+                });
+                qd.append(rb);
+              }
+            }
+            box.append(qd);
+          }
+        }
+
+        if (!submitted) {
+          const sub = document.createElement("button"); sub.className = "btn-primary"; sub.type = "button";
+          sub.textContent = "Submit Paper & Evaluate →";
+          sub.onclick = () => { submitted = true; clearInterval(testTimerId); testTimerId = 0; window.scrollTo(0, 0); render(); };
+          box.append(sub);
+        } else {
+          const back = document.createElement("button"); back.className = "btn-ghost"; back.type = "button";
+          back.textContent = "← Back to Subject Map";
+          back.onclick = () => openSubject(SUBJECTS[2]);
+          box.append(back);
+        }
+      }
+
+      render();
+      testTimerId = setInterval(() => {
+        if (submitted) { clearInterval(testTimerId); return; }
+        secsLeft = Math.max(0, secsLeft - 1);
+        const el = box.querySelector(".timer");
+        if (el) el.textContent = fmtTime(secsLeft);
+        if (secsLeft === 0) { submitted = true; clearInterval(testTimerId); render(); }
+      }, 1000);
+    }
+
+    document.getElementById("go-home").onclick = renderSubjects;
+    document.getElementById("btn-back-subjects").onclick = renderSubjects;
+    navSubjects.onclick = renderSubjects;
+    navPractice.onclick = () => openPractice(null);
+    navTest.onclick = openTest;
+    window.addEventListener("resize", () => { if (!viewMap.hidden) renderMap(); });
+
+    const urlParams = new URLSearchParams(window.location.search);
+    syncAureliaLessons().then(() => {
+      const wantS = urlParams.get("subject");
+      const wantV = urlParams.get("view");
+      if (wantS) {
+        const hit = SUBJECTS.find((s) => s.id === wantS);
+        if (hit) currentSubj = hit;
+      }
+      if (wantV === "practice") openPractice(wantS ? { subject: wantS } : null);
+      else if (wantV === "test") openTest();
+      else if (wantS) openSubject(currentSubj);
+      else renderSubjects();
+    });
+  </script>
+</body>
+</html>

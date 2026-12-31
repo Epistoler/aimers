@@ -1,0 +1,46 @@
+{
+  "id": "ch11-04-circuit-symbols",
+  "title": "4 · Reading real circuit diagrams",
+  "subject": "Science",
+  "intro": "How would you draw a circuit so a classmate knows where to connect each of two meters?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.19
+    },
+    {
+      "op": "spawn",
+      "id": "sym",
+      "kind": "subject_tool",
+      "x": 0.5,
+      "y": 0.58,
+      "config": {
+        "type": "process_flow",
+        "steps": [
+          {
+            "title": "Cell & Battery",
+            "detail": "Long line = +, short thick = −"
+          },
+          {
+            "title": "Plug Key / Switch",
+            "detail": "( ) open · (•) closed loop"
+          },
+          {
+            "title": "Ammeter (A)",
+            "detail": "Connected in SERIES"
+          },
+          {
+            "title": "Voltmeter (V)",
+            "detail": "Connected in PARALLEL"
+          }
+        ]
+      }
+    }
+  ]
+}

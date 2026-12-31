@@ -1,0 +1,49 @@
+{
+  "id": "ch11-01-electric-charge",
+  "title": "1 · What is electric charge?",
+  "subject": "Science",
+  "intro": "How many tiny charges does it take to make one coulomb?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.21
+    },
+    {
+      "op": "spawn",
+      "id": "e1",
+      "kind": "atom",
+      "x": 0.34,
+      "y": 0.56,
+      "label": "e⁻",
+      "color": "teal"
+    },
+    {
+      "op": "spawn",
+      "id": "q1",
+      "kind": "math",
+      "x": 0.66,
+      "y": 0.56,
+      "label": "Q = n \\cdot e",
+      "color": "amber"
+    },
+    {
+      "op": "connect",
+      "from": "e1",
+      "to": "q1",
+      "label": "1.6×10⁻¹⁹ C",
+      "color": "teal",
+      "dashed": true
+    },
+    {
+      "op": "sprout_point",
+      "id": "q1",
+      "ms": 2200
+    }
+  ]
+}

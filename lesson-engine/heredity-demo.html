@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Heredity · Mendel's Pea Garden — AIMERS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2307090d' stroke='%238fd49b' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f2b35e'/></svg>">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07090d;
+      --ink: #f4eee2;
+      --mut: #a9b2bf;
+      --sage: #8fd49b;
+      --amber: #f2b35e;
+      --coral: #f07d6a;
+      --teal: #4fd1c5;
+      --line: rgba(244, 238, 226, 0.16);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    /* Full-bleed living Phaser World3D stage */
+    #stage-wrap {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #112121 0%, #07090d 72%);
+    }
+
+    /* Bare floating labels — ZERO black capsule boxes! */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .world-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font: 500 0.78rem/1.15 system-ui, sans-serif;
+      color: rgba(244, 238, 226, 0.88);
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+    }
+    .world-label.short {
+      color: #ffbeb0;
+      font-weight: 600;
+    }
+
+    /* Frameless floating header — no boxes or pills! */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font: 500 0.92rem system-ui, sans-serif;
+      color: rgba(244, 238, 226, 0.9);
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
+    }
+    .brand i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sage);
+      box-shadow: 0 0 10px var(--sage);
+    }
+    .top-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .ghost-link {
+      border: 0;
+      background: transparent;
+      color: rgba(244, 238, 226, 0.68);
+      font: 500 0.84rem system-ui, sans-serif;
+      padding: 6px 2px;
+      cursor: pointer;
+      transition: color 0.15s;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
+    }
+    .ghost-link:hover, .ghost-link.active { color: var(--ink); }
+    .ghost-link.active { border-bottom: 1.5px solid var(--amber); }
+    .audio-btn {
+      border: 0;
+      background: transparent;
+      color: rgba(244, 238, 226, 0.7);
+      font: 500 0.78rem system-ui, sans-serif;
+      padding: 5px 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+    }
+    .audio-btn.on { color: var(--teal); }
+
+    /* Whisper-thin beat progress line */
+    .beat-dots {
+      position: fixed;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .beat-dots span {
+      width: 20px;
+      height: 2px;
+      border-radius: 99px;
+      background: rgba(244, 238, 226, 0.18);
+      transition: background 0.35s, width 0.35s;
+    }
+    .beat-dots span.done { background: rgba(143, 212, 155, 0.65); }
+    .beat-dots span.on { background: var(--amber); width: 34px; }
+
+    /* Pure floating editorial serif title — ZERO background cards! */
+    .prompt-top {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      text-align: center;
+      max-width: min(600px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+    .prompt-top h1 {
+      margin: 0;
+      font: 400 clamp(1.6rem, 4.4vw, 2.55rem)/1.12 Georgia, serif;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
+      animation: softIn 0.45s ease both;
+    }
+    .prompt-top p {
+      margin: 6px 0 0;
+      color: rgba(212, 220, 230, 0.82);
+      font-size: 0.9rem;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    @keyframes softIn {
+      from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+      to { opacity: 1; transform: translateY(0); filter: blur(0); }
+    }
+
+    /* Frameless floating action area at bottom — NO big box container! */
+    .action-dock {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: calc(100vw - 32px);
+    }
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .cta {
+      min-height: 44px;
+      padding: 10px 26px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--amber);
+      color: #151008;
+      font: 600 0.94rem system-ui, sans-serif;
+      cursor: pointer;
+      box-shadow: 0 8px 30px rgba(242, 179, 94, 0.28);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .cta:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 10px 36px rgba(242, 179, 94, 0.38); }
+    .cta:active:not(:disabled) { transform: scale(0.96); }
+    .cta:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
+
+    .text-btn {
+      border: 0;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink);
+      padding: 8px 15px;
+      border-radius: 999px;
+      font: 500 0.84rem system-ui, sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.15s, color 0.15s;
+    }
+    .text-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .text-btn.selected { background: rgba(242, 179, 94, 0.24); color: #ffe5b8; }
+    .text-btn.next { color: var(--sage); background: rgba(143, 212, 155, 0.13); }
+    .text-btn.next:hover { background: rgba(143, 212, 155, 0.22); }
+
+    .legend-line {
+      font: 400 0.84rem system-ui, sans-serif;
+      color: rgba(235, 240, 245, 0.86);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+    }
+    .legend-line b.T { color: var(--amber); font-family: Georgia, serif; }
+    .legend-line b.t { color: var(--coral); font-family: Georgia, serif; }
+    .legend-line b.c { color: var(--teal); font-family: ui-monospace, monospace; }
+
+    .ratio-inline {
+      font: 600 0.84rem ui-monospace, monospace;
+      color: var(--sage);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+    .ratio-inline .sh { color: var(--coral); }
+
+    /* Compact frameless 2x2 Punnett grid for Beat 3 X-ray */
+    .punnett-wrap {
+      display: grid;
+      grid-template-columns: 28px 60px 60px;
+      gap: 5px;
+      align-items: center;
+      justify-items: center;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(9, 14, 20, 0.56);
+      backdrop-filter: blur(10px);
+    }
+    .p-head { font: 700 0.9rem Georgia, serif; }
+    .p-head.T { color: var(--amber); }
+    .p-head.t { color: var(--coral); }
+    .p-cell {
+      width: 60px;
+      height: 38px;
+      border-radius: 9px;
+      border: 1px dashed rgba(244, 238, 226, 0.28);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--mut);
+      font: 600 0.86rem ui-monospace, monospace;
+      cursor: pointer;
+    }
+    .p-cell.filled-tall { border: 1px solid rgba(143, 212, 155, 0.6); background: rgba(143, 212, 155, 0.14); color: #ccf4d3; }
+    .p-cell.filled-short { border: 1px solid rgba(240, 125, 106, 0.72); background: rgba(240, 125, 106, 0.18); color: #ffc2b7; }
+
+    /* Whisper-thin mascot speech bubble floating right beside the teacher sprite */
+    .mascot-whisper {
+      position: fixed;
+      z-index: 24;
+      max-width: 240px;
+      padding: 8px 13px;
+      border-radius: 16px 16px 16px 4px;
+      background: rgba(12, 18, 24, 0.84);
+      border: 1px solid rgba(242, 179, 94, 0.35);
+      backdrop-filter: blur(12px);
+      color: var(--ink);
+      font: 400 0.8rem/1.38 system-ui, sans-serif;
+      pointer-events: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.25s ease;
+    }
+    /* Subtle Ask a doubt trigger (bottom-left, no heavy pill!) */
+    .doubt-fab {
+      position: fixed;
+      left: 22px;
+      bottom: 24px;
+      z-index: 25;
+      border: 0;
+      background: transparent;
+      color: var(--teal);
+      font: 500 0.84rem system-ui, sans-serif;
+      padding: 6px 4px;
+      cursor: pointer;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+      opacity: 0.9;
+    }
+    .doubt-fab:hover { opacity: 1; }
+    @media (max-width: 680px) {
+      .doubt-fab { bottom: 86px; left: 16px; font-size: 0.78rem; }
+    }
+    .doubt-sheet {
+      position: fixed;
+      left: 18px;
+      bottom: 64px;
+      z-index: 30;
+      width: min(330px, calc(100vw - 36px));
+      max-height: min(400px, 56dvh);
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      background: rgba(11, 16, 23, 0.92);
+      border: 1px solid rgba(79, 209, 197, 0.3);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+    .doubt-head {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+    }
+    .doubt-head small { color: var(--mut); display: block; font-size: 0.72rem; }
+    .doubt-body { padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+    .doubt-qchip {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 0;
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--ink);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .doubt-qchip:hover { background: rgba(79, 209, 197, 0.14); }
+    .doubt-msg {
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      line-height: 1.44;
+      background: rgba(79, 209, 197, 0.09);
+      border-left: 2px solid var(--teal);
+    }
+    .doubt-msg.me { background: rgba(255, 255, 255, 0.06); border-left: 0; align-self: flex-end; }
+    .dot-a {
+      display: inline-grid;
+      place-items: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      font: 700 12px Georgia, serif;
+      background: #080d14;
+      margin: 0 2px;
+    }
+    .dot-a.T { border: 1.5px solid var(--amber); color: var(--amber); }
+    .dot-a.t { border: 1.5px solid var(--coral); color: var(--coral); }
+    .doubt-form { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+    .doubt-form input {
+      flex: 1;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink);
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 0.82rem;
+    }
+
+    /* Clean frameless Practice overlay */
+    #practice-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      background: rgba(7, 9, 13, 0.94);
+      backdrop-filter: blur(14px);
+      overflow-y: auto;
+      padding: 96px 18px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+    .prac-wrap {
+      width: min(500px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .prac-tag { font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sage); }
+    .prac-q { margin: 0; font: 400 1.4rem/1.3 Georgia, serif; }
+    .prac-opts { display: flex; flex-direction: column; gap: 8px; }
+    .prac-opt {
+      text-align: left;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink);
+      font: 400 0.96rem system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .prac-opt:hover:not(:disabled) { border-color: var(--amber); background: rgba(242, 179, 94, 0.06); }
+    .prac-opt.wrong { border-color: var(--coral); background: rgba(240, 125, 106, 0.14); color: #ffc5b9; }
+    .prac-msg { font-size: 0.9rem; color: #f3d29c; line-height: 1.48; }
+    .prac-msg.good { color: #c7f0cf; }
+    .skills-line {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: var(--mut);
+    }
+    .skills-line b { color: var(--ink); font-weight: 500; }
+    .skills-line .retry b { color: var(--coral); }
+    .skills-line .solid b { color: var(--sage); }
+
+    /* Ultra-quiet dot for testing spaced review days */
+    .dev-dot {
+      position: fixed;
+      right: 16px;
+      bottom: 18px;
+      z-index: 26;
+    }
+    .dev-dot summary {
+      list-style: none;
+      cursor: pointer;
+      color: rgba(244, 238, 226, 0.28);
+      font: 500 0.72rem ui-monospace, monospace;
+      padding: 4px 8px;
+    }
+    .dev-dot summary::-webkit-details-marker { display: none; }
+    .dev-dot[open] summary { color: var(--mut); }
+    .dev-box {
+      margin-top: 4px;
+      display: flex;
+      gap: 5px;
+      background: rgba(11, 16, 23, 0.92);
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+    .dev-box button {
+      border: 0;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font: 500 0.72rem ui-monospace, monospace;
+      cursor: pointer;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <header class="topbar">
+    <div class="brand"><i></i>Heredity</div>
+    <div class="top-actions">
+      <button id="btn-sfx" class="audio-btn on" type="button" aria-pressed="true" title="Sound effects">SFX</button>
+      <button id="btn-music" class="audio-btn on" type="button" aria-pressed="true" title="Ambient music">Music</button>
+      <button id="tab-explore" class="ghost-link active" type="button">Explore</button>
+      <button id="tab-practice" class="ghost-link" type="button">Practice</button>
+    </div>
+  </header>
+
+  <div class="beat-dots" id="beat-dots"></div>
+
+  <div class="prompt-top">
+    <h1 id="beat-title">Two tall plants.</h1>
+    <p id="beat-sub"></p>
+  </div>
+
+  <div class="action-dock" id="dock"></div>
+
+  <div id="mascot-whisper" class="mascot-whisper" hidden></div>
+  <button id="doubt-fab" class="doubt-fab" type="button">✦ Ask guide</button>
+  <section id="doubt-sheet" class="doubt-sheet" hidden aria-label="Ask a doubt">
+    <header class="doubt-head">
+      <div>
+        <strong>Ask about this moment</strong>
+        <small id="doubt-ctx">Seeing: Tall × Tall</small>
+      </div>
+      <button id="doubt-close" class="text-btn" type="button" style="padding:4px 10px;font-size:0.76rem">Close</button>
+    </header>
+    <div class="doubt-body" id="doubt-body"></div>
+    <form class="doubt-form" id="doubt-form">
+      <input id="doubt-input" type="text" placeholder="Ask anything…" autocomplete="off">
+      <button class="cta" type="submit" style="min-height:34px;padding:4px 14px;font-size:0.8rem">Ask</button>
+    </form>
+  </section>
+
+  <section id="practice-overlay" hidden>
+    <div id="prac-host" class="prac-wrap"></div>
+    <div class="skills-line" id="skills-row"></div>
+  </section>
+
+  <details class="dev-dot" id="dev-pill">
+    <summary id="dev-sum" title="Demo time travel">·</summary>
+    <div class="dev-box">
+      <button id="adv-1" type="button">+1d</button>
+      <button id="adv-5" type="button">+5d</button>
+      <button id="reset-btn" type="button">Reset</button>
+    </div>
+  </details>
+
+  <!-- Vendored Phaser 4.3.0 + AIMERS SFX + FSRS-4.5 -->
+  <script src="../study/vendor/phaser-4.3.0.min.js"></script>
+  <script src="./adaptive-practice.js"></script>
+  <script src="./adaptive-bridge.js"></script>
+  <script type="module">
+    import { createMendelGarden } from "../study/js/heredity-phaser.js";
+    import { playSfx, isSfxEnabled, toggleSfx, unlockSfx } from "../study/js/aimers-sfx.js";
+
+    const P = window.AimersAdaptivePractice;
+    const B = window.AimersAdaptiveBridge;
+    const forceFallback = new URLSearchParams(location.search).get("fallback") === "1";
+
+    // Real bundled ambient piano track (starts gently on first tap!)
+    const music = new Audio("../study/assets/meditation-impromptu-01.mp3");
+    music.loop = true;
+    music.volume = 0.16;
+    let musicOn = true;
+    let audioUnlocked = false;
+    function ensureAudio() {
+      unlockSfx();
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+        if (musicOn) music.play().catch(() => {});
+      }
+    }
+    const syncAudioBtns = () => {
+      const sfxOn = isSfxEnabled();
+      const bs = document.getElementById("btn-sfx");
+      const bm = document.getElementById("btn-music");
+      bs.classList.toggle("on", sfxOn);
+      bs.setAttribute("aria-pressed", String(sfxOn));
+      bs.textContent = sfxOn ? "SFX On" : "SFX Off";
+      bm.classList.toggle("on", musicOn);
+      bm.setAttribute("aria-pressed", String(musicOn));
+      bm.textContent = musicOn ? "Music On" : "Music Off";
+    };
+    syncAudioBtns();
+    document.getElementById("btn-sfx").onclick = () => { ensureAudio(); toggleSfx(); syncAudioBtns(); };
+    document.getElementById("btn-music").onclick = () => {
+      ensureAudio();
+      musicOn = !musicOn;
+      if (musicOn) music.play().catch(() => {});
+      else music.pause();
+      syncAudioBtns();
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) music.pause();
+      else if (audioUnlocked && musicOn) music.play().catch(() => {});
+    });
+
+    const stageWrap = document.getElementById("stage-wrap");
+    const labelsLayer = document.getElementById("labels-layer");
+    const titleEl = document.getElementById("beat-title");
+    const subEl = document.getElementById("beat-sub");
+    const dockEl = document.getElementById("dock");
+    const dotsEl = document.getElementById("beat-dots");
+    const whisperEl = document.getElementById("mascot-whisper");
+    let whisperTimer = null;
+    function mascotSay(text, ms = 4200) {
+      whisperEl.textContent = text;
+      whisperEl.hidden = false;
+      clearTimeout(whisperTimer);
+      if (ms > 0) whisperTimer = setTimeout(() => { whisperEl.hidden = true; }, ms);
+    }
+
+    let beat = 0; // 0 Wonder, 1 Play, 2 X-ray, 3 Name, 4 Predict
+    let wonderCrossed = false;
+    let challengeGuess = null;
+    let challengeDone = false;
+    let activeTab = "explore";
+    let day = 0;
+    const baseMs = Date.now();
+    const now = () => baseMs + day * P.DAY_MS;
+
+    const cycleParent = (idx) => {
+      ensureAudio();
+      playSfx("toggle");
+      const order = ["TT", "Tt", "tt"];
+      const s = garden.getState();
+      if (idx === 0) garden.setParents(order[(order.indexOf(s.parent1) + 1) % 3], s.parent2);
+      else garden.setParents(s.parent1, order[(order.indexOf(s.parent2) + 1) % 3]);
+      if (beat === 0) beat = 1;
+      renderBeat();
+    };
+
+    const garden = createMendelGarden(stageWrap, {
+      parent1: "Tt",
+      parent2: "Tt",
+      forceFallback,
+      onParentTap: cycleParent,
+      onMascotTap: () => {
+        ensureAudio();
+        playSfx("paper_flip");
+        updateDoubtContext();
+        doubtSheet.hidden = !doubtSheet.hidden;
+      },
+      onMascotSay: (text) => mascotSay(text, 4400),
+      onMascotPos: ({ x, y }) => {
+        if (activeTab !== "explore" || x < 0 || y < 0) { whisperEl.hidden = true; return; }
+        const left = Math.max(12, Math.min(window.innerWidth - 252, x - 36));
+        const top = Math.max(118, Math.min(window.innerHeight - 130, y + 48));
+        whisperEl.style.left = left + "px";
+        whisperEl.style.top = top + "px";
+      },
+      onSproutPop: (cell, idx) => {
+        if (!cell.isTall) {
+          playSfx("step_clear", { volume: 0.9 });
+        } else {
+          playSfx("chem_pop", { combo: idx + 1, volume: 0.72 });
+        }
+      },
+      onLabels: ({ parents, offspring }) => {
+        if (activeTab !== "explore") { labelsLayer.hidden = true; return; }
+        labelsLayer.hidden = false;
+        const html = [];
+        for (const p of parents) {
+          if (p.x < -50 || p.y < -50) continue;
+          html.push(`<div class="world-label" style="left:${p.x}px;top:${p.y}px">${p.text}</div>`);
+        }
+        for (const o of offspring) {
+          if (!o.text || o.x < -50 || o.y < -50) continue;
+          html.push(`<div class="world-label${o.isShort ? " short" : ""}" style="left:${o.x}px;top:${o.y}px">${o.text}</div>`);
+        }
+        labelsLayer.innerHTML = html.join("");
+      },
+    });
+
+    const BANK = [
+      { id: "dom-e1", concept: "dominant-recessive", difficulty: "easy", prompt: "If a pea plant carries Tt, how tall does it grow?", options: ["Tall", "Medium", "Short"], answer: 0, hint: "T masks t whenever one T is present.", explain: "Because T is dominant, Tt grows tall." },
+      { id: "dom-s1", concept: "dominant-recessive", difficulty: "standard", prompt: "Cross two tall carriers (Tt × Tt). How many out of 4 grow short?", options: ["0", "1", "2"], answer: 1, hint: "Only the tt pair has no T.", explain: "Three inherit T (tall); only one inherits tt (short)." },
+      { id: "geno-e1", concept: "genotype-phenotype", difficulty: "easy", prompt: "A plant looks Tall. That visible trait is its…", options: ["Phenotype", "Genotype"], answer: 0, hint: "Ph = Physical trait you can see.", explain: "Phenotype is what you see (Tall). Genotype is the code (TT or Tt)." },
+      { id: "cross-s1", concept: "monohybrid-cross", difficulty: "standard", prompt: "In Tt × tt, how many of the 4 sprouts are short?", options: ["None", "2 (half)", "All 4"], answer: 1, hint: "The short parent always passes t.", explain: "Half get Tt (tall) and half get tt (short)." },
+    ];
+    const CONCEPT_NAMES = {
+      "dominant-recessive": "Dominant & Recessive",
+      "genotype-phenotype": "Code vs Look",
+      "monohybrid-cross": "Predicting Crosses",
+    };
+    const tracker = B.createTracker({ now, bank: BANK });
+    tracker.reset(["dominant-recessive", "genotype-phenotype", "monohybrid-cross"]);
+
+    function setTitle(main, sub = "") {
+      if (titleEl.textContent !== main) {
+        titleEl.style.animation = "none";
+        void titleEl.offsetWidth;
+        titleEl.style.animation = "softIn 0.45s ease both";
+        titleEl.textContent = main;
+      }
+      subEl.textContent = sub;
+    }
+
+    function renderDots() {
+      dotsEl.innerHTML = [0, 1, 2, 3, 4].map((i) => `<span class="${i === beat ? "on" : i < beat ? "done" : ""}"></span>`).join("");
+    }
+
+    function updateDoubtContext() {
+      const s = garden.getState();
+      const show = s.xray || s.revealTerms;
+      document.getElementById("doubt-ctx").textContent =
+        `${show ? s.parent1 : (s.parent1 === "tt" ? "Short" : "Tall")} × ${show ? s.parent2 : (s.parent2 === "tt" ? "Short" : "Tall")}`;
+    }
+
+    function renderBeat() {
+      renderDots();
+      updateDoubtContext();
+      dockEl.replaceChildren();
+      const row = document.createElement("div");
+      row.className = "action-row";
+
+      if (beat === 0) {
+        garden.setXray(false);
+        garden.setRevealTerms(false);
+        garden.flyMascotTo(-2.75, 1.75, 0.45);
+        if (!wonderCrossed) {
+          setTitle("Two tall plants.");
+          const b = document.createElement("button");
+          b.className = "cta";
+          b.textContent = "Cross them";
+          b.onclick = () => {
+            ensureAudio();
+            playSfx("whoosh");
+            wonderCrossed = true;
+            garden.revealAll();
+            setTimeout(() => { if (beat === 0 && wonderCrossed) { mascotSay("Ooh — where did that short one hide?", 4500); renderBeat(); } }, 950);
+          };
+          row.append(b);
+        } else {
+          setTitle("Wait — a short one?", "Both parents were tall.");
+          const watch = document.createElement("button");
+          watch.className = "text-btn next";
+          watch.textContent = "Watch me solve it";
+          watch.onclick = () => {
+            ensureAudio();
+            playSfx("select");
+            beat = 2;
+            renderBeat();
+            garden.demonstrateCross(() => renderBeat());
+          };
+          const next = document.createElement("button");
+          next.className = "cta";
+          next.textContent = "Look inside →";
+          next.onclick = () => {
+            ensureAudio();
+            playSfx("whoosh");
+            garden.setParents("Tt", "Tt", { clearSprouts: true });
+            beat = 2;
+            renderBeat();
+          };
+          const play = document.createElement("button");
+          play.className = "text-btn";
+          play.textContent = "Swap parents";
+          play.onclick = () => { ensureAudio(); playSfx("select"); beat = 1; renderBeat(); };
+          row.append(next, watch, play);
+        }
+      } else if (beat === 1) {
+        garden.setXray(false);
+        garden.setRevealTerms(false);
+        const s = garden.getState();
+        setTitle("Tap either plant to swap.", "Spot the pattern.");
+        const crossBtn = document.createElement("button");
+        crossBtn.className = "cta";
+        crossBtn.textContent = "Cross";
+        crossBtn.onclick = () => { ensureAudio(); playSfx("whoosh"); garden.revealAll(); renderBeat(); };
+        row.append(crossBtn);
+        if (s.revealedCells.every(Boolean)) {
+          const ratio = document.createElement("span");
+          ratio.className = "ratio-inline";
+          ratio.innerHTML = `${s.cross.tall} tall · <span class="sh">${s.cross.short} short</span>`;
+          row.append(ratio);
+        }
+        const nextBtn = document.createElement("button");
+        nextBtn.className = "text-btn next";
+        nextBtn.textContent = "Look inside →";
+        nextBtn.onclick = () => {
+          ensureAudio();
+          playSfx("whoosh");
+          garden.setParents("Tt", "Tt", { clearSprouts: true });
+          beat = 2;
+          renderBeat();
+        };
+        row.append(nextBtn);
+      } else if (beat === 2) {
+        garden.setXray(true);
+        garden.setRevealTerms(false);
+        const s = garden.getState();
+        setTitle("Two hidden tokens inside.", "Tap a square to pair one from each parent.");
+
+        const wrap = document.createElement("div");
+        wrap.className = "punnett-wrap";
+        const a1 = s.cross.p1.split(""), a2 = s.cross.p2.split("");
+        wrap.innerHTML = `<div></div><div class="p-head ${a2[0]}">${a2[0]}</div><div class="p-head ${a2[1]}">${a2[1]}</div>`;
+        for (let r = 0; r < 2; r++) {
+          const rh = document.createElement("div");
+          rh.className = "p-head " + a1[r];
+          rh.textContent = a1[r];
+          wrap.append(rh);
+          for (let c = 0; c < 2; c++) {
+            const idx = r * 2 + c;
+            const cell = s.cross.grid[idx];
+            const btn = document.createElement("button");
+            const filled = s.revealedCells[idx];
+            btn.className = "p-cell" + (filled ? (cell.isTall ? " filled-tall" : " filled-short") : "");
+            btn.textContent = filled ? cell.code : "?";
+            btn.onclick = () => {
+              ensureAudio();
+              playSfx("tap", { combo: idx + 1 });
+              garden.revealCell(idx);
+              renderBeat();
+            };
+            wrap.append(btn);
+          }
+        }
+        dockEl.append(wrap);
+
+        if (!s.revealedCells.every(Boolean)) {
+          const all = document.createElement("button");
+          all.className = "text-btn next";
+          all.textContent = "Pair all 4";
+          all.onclick = () => { ensureAudio(); playSfx("whoosh"); garden.revealAll(); renderBeat(); };
+          row.append(all);
+        } else {
+          const next = document.createElement("button");
+          next.className = "cta";
+          next.textContent = "Name what I saw →";
+          next.onclick = () => { ensureAudio(); playSfx("select"); beat = 3; renderBeat(); };
+          row.append(next);
+        }
+      } else if (beat === 3) {
+        garden.setXray(true);
+        garden.setRevealTerms(true);
+        setTitle("Now name what you saw.", "Only tt has no T — so it stays short.");
+        const leg = document.createElement("div");
+        leg.className = "legend-line";
+        leg.innerHTML = `<span><b class="T">T</b> Dominant</span><span><b class="t">t</b> Recessive</span><span><b class="c">Tt</b> Genotype · Tall = Phenotype</span>`;
+        dockEl.append(leg);
+        const next = document.createElement("button");
+        next.className = "cta";
+        next.textContent = "Predict a cross →";
+        next.onclick = () => {
+          ensureAudio();
+          playSfx("whoosh");
+          challengeGuess = null;
+          challengeDone = false;
+          garden.setParents("Tt", "tt", { clearSprouts: true });
+          beat = 4;
+          renderBeat();
+        };
+        row.append(next);
+      } else if (beat === 4) {
+        garden.setXray(true);
+        garden.setRevealTerms(true);
+        if (!challengeDone) {
+          setTitle("Predict Tt × tt.");
+          [["All tall", "all"], ["2 tall · 2 short", "half"], ["All short", "short"]].forEach(([lbl, id]) => {
+            const b = document.createElement("button");
+            b.className = "text-btn" + (challengeGuess === id ? " selected" : "");
+            b.textContent = lbl;
+            b.onclick = () => { ensureAudio(); playSfx("select"); challengeGuess = id; renderBeat(); };
+            row.append(b);
+          });
+          const go = document.createElement("button");
+          go.className = "cta";
+          go.disabled = !challengeGuess;
+          go.textContent = "Grow";
+          go.onclick = () => {
+            ensureAudio();
+            playSfx("whoosh");
+            challengeDone = true;
+            garden.revealAll();
+            const ok = challengeGuess === "half";
+            tracker.recordAnswer(ok, "monohybrid-cross", { attempts: 1 });
+            setTimeout(() => { playSfx(ok ? "fanfare" : "wrong"); renderBeat(); }, 950);
+          };
+          row.append(go);
+        } else {
+          const ok = challengeGuess === "half";
+          setTitle(ok ? "Exact match — 2 tall, 2 short." : "2 tall, 2 short.", "The short parent always passes t.");
+          const prac = document.createElement("button");
+          prac.className = "cta";
+          prac.textContent = "Practice →";
+          prac.onclick = () => { ensureAudio(); playSfx("select"); setTab("practice"); };
+          const replay = document.createElement("button");
+          replay.className = "text-btn";
+          replay.textContent = "Replay";
+          replay.onclick = () => {
+            ensureAudio(); playSfx("toggle");
+            beat = 0; wonderCrossed = false;
+            garden.setParents("Tt", "Tt", { clearSprouts: true });
+            renderBeat();
+          };
+          row.append(prac, replay);
+        }
+      }
+      dockEl.append(row);
+    }
+
+    // ---- Contextual "Ask a doubt" ----
+    const doubtFab = document.getElementById("doubt-fab");
+    const doubtSheet = document.getElementById("doubt-sheet");
+    const doubtBody = document.getElementById("doubt-body");
+    const QUICK_DOUBTS = [
+      { q: "Why didn't tall + short make medium?", html: `Traits don't blend like paint — parents pass whole tokens. <span class="dot-a T">T</span> + <span class="dot-a t">t</span> grows <b>Tall</b>.` },
+      { q: "Show me eye colour right here in the sky", html: `Look above the garden! Two <b>Bb</b> brown-eyed parents can still pass <b>bb</b> (blue eyes) — 1 in 4.`, action: { label: "Conjure eye orbs", run: () => { garden.showFloatingVisual("eyes"); mascotSay("Watch: BB, Bb, Bb = brown · bb = blue!", 5600); doubtSheet.hidden = true; playSfx("step_clear"); } } },
+      { q: "Watch mascot solve this cross", html: `Sit back — I'll fly over, pull each parent's token, and grow all 4.`, action: { label: "Watch live", run: () => { doubtSheet.hidden = true; beat = 2; garden.demonstrateCross(() => renderBeat()); } } },
+      { q: "What if both parents are TT?", html: `No <b>t</b> token exists anywhere, so all 4 grow tall.`, action: { label: "Try TT × TT live", run: () => { beat = 1; garden.setParents("TT", "TT"); garden.revealAll(); mascotSay("Zero t tokens — every sprout is tall!", 4200); renderBeat(); doubtSheet.hidden = true; playSfx("whoosh"); } } },
+    ];
+    function appendDoubt(html, cls = "") {
+      const m = document.createElement("div");
+      m.className = "doubt-msg " + cls;
+      m.innerHTML = html;
+      doubtBody.append(m);
+      doubtBody.scrollTop = doubtBody.scrollHeight;
+    }
+    QUICK_DOUBTS.forEach((d) => {
+      const chip = document.createElement("button");
+      chip.className = "doubt-qchip";
+      chip.textContent = d.q;
+      chip.onclick = () => {
+        ensureAudio(); playSfx("paper_flip");
+        appendDoubt(d.q, "me");
+        appendDoubt(d.html);
+        if (d.action) {
+          const act = document.createElement("button");
+          act.className = "text-btn next";
+          act.style.alignSelf = "flex-start";
+          act.textContent = d.action.label;
+          act.onclick = d.action.run;
+          doubtBody.append(act);
+        }
+      };
+      doubtBody.append(chip);
+    });
+    doubtFab.onclick = () => { ensureAudio(); playSfx("paper_flip"); updateDoubtContext(); doubtSheet.hidden = !doubtSheet.hidden; };
+    document.getElementById("doubt-close").onclick = () => { doubtSheet.hidden = true; };
+    document.getElementById("doubt-form").onsubmit = (e) => {
+      e.preventDefault();
+      ensureAudio();
+      const inp = document.getElementById("doubt-input");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      appendDoubt(text.replace(/</g, "&lt;"), "me");
+      const s = garden.getState(), lc = text.toLowerCase();
+      playSfx("select");
+      if (lc.includes("medium") || lc.includes("blend")) appendDoubt(QUICK_DOUBTS[0].html);
+      else if (lc.includes("eye") || lc.includes("baby") || lc.includes("human")) { garden.showFloatingVisual("eyes"); mascotSay("Watch: BB, Bb, Bb = brown · bb = blue!", 5600); appendDoubt(QUICK_DOUBTS[1].html); }
+      else if (lc.includes("geno") || lc.includes("pheno")) appendDoubt(`<b>Genotype</b> = hidden code (<span class="dot-a T">T</span><span class="dot-a t">t</span>).<br><b>Phenotype</b> = visible look (<b>Tall</b>).`);
+      else appendDoubt(`In <b>${s.parent1} × ${s.parent2}</b>, <b>${s.cross.tall}</b> inherit <span class="dot-a T">T</span> (tall) and <b>${s.cross.short}</b> inherit <span class="dot-a t">t</span><span class="dot-a t">t</span> (short).`);
+    };
+
+    // ---- Frameless Practice overlay (FSRS-4.5 silently scheduling!) ----
+    let pracState = null, pracAttempts = 0;
+    function renderPractice() {
+      const host = document.getElementById("prac-host");
+      const row = document.getElementById("skills-row");
+      host.replaceChildren();
+      row.replaceChildren();
+      tracker.getCards().forEach((c) => {
+        const retry = c.state === "learning" || c.state === "relearning";
+        const solid = c.intervalDays >= 4 && !retry;
+        const d = document.createElement("span");
+        d.className = retry ? "retry" : solid ? "solid" : "";
+        d.innerHTML = `${CONCEPT_NAMES[c.concept]} · <b>${retry ? "Retry" : solid ? "Solid" : c.reps === 0 ? "Ready" : "Soon"}</b>`;
+        row.append(d);
+      });
+      const session = tracker.getSession();
+      if (pracState) {
+        host.innerHTML = `<div class="prac-tag">${CONCEPT_NAMES[pracState.concept]}</div><p class="prac-q">${pracState.item.prompt}</p><div class="prac-msg ${pracState.ok ? "good" : ""}">${pracState.msg}</div>`;
+        const next = document.createElement("button");
+        next.className = "cta";
+        next.style.alignSelf = "flex-start";
+        next.textContent = session.queue.length ? "Next" : "Done";
+        next.onclick = () => { ensureAudio(); playSfx("select"); pracState = null; pracAttempts = 0; renderPractice(); };
+        host.append(next);
+        return;
+      }
+      if (!session.queue.length) {
+        host.innerHTML = `<div class="prac-tag">All caught up</div><p class="prac-q">You're set for today.</p>`;
+        const back = document.createElement("button");
+        back.className = "cta";
+        back.style.alignSelf = "flex-start";
+        back.textContent = "Back to garden";
+        back.onclick = () => setTab("explore");
+        host.append(back);
+        return;
+      }
+      const cur = session.queue[0], item = cur.item;
+      host.innerHTML = `<div class="prac-tag">${CONCEPT_NAMES[cur.concept]}</div><p class="prac-q">${item.prompt}</p>`;
+      const opts = document.createElement("div");
+      opts.className = "prac-opts";
+      const hintEl = document.createElement("div");
+      hintEl.className = "prac-msg";
+      hintEl.hidden = true;
+      item.options.forEach((optText, idx) => {
+        const b = document.createElement("button");
+        b.className = "prac-opt";
+        b.textContent = optText;
+        b.onclick = () => {
+          ensureAudio();
+          pracAttempts++;
+          if (idx === item.answer) {
+            playSfx("correct", { combo: pracAttempts === 1 ? 2 : 1 });
+            tracker.recordAnswer(pracAttempts === 1, cur.concept, { attempts: pracAttempts, itemId: item.id });
+            pracState = { ok: true, item, concept: cur.concept, msg: item.explain };
+            renderPractice();
+          } else {
+            playSfx("wrong");
+            b.disabled = true;
+            b.classList.add("wrong");
+            if (pracAttempts === 1) { hintEl.textContent = item.hint; hintEl.hidden = false; }
+            else {
+              tracker.recordAnswer(false, cur.concept, { attempts: pracAttempts, itemId: item.id });
+              pracState = { ok: false, item, concept: cur.concept, msg: item.explain };
+              renderPractice();
+            }
+          }
+        };
+        opts.append(b);
+      });
+      host.append(opts, hintEl);
+    }
+
+    function setTab(tab) {
+      activeTab = tab;
+      document.getElementById("tab-explore").classList.toggle("active", tab === "explore");
+      document.getElementById("tab-practice").classList.toggle("active", tab === "practice");
+      document.getElementById("practice-overlay").hidden = tab !== "practice";
+      labelsLayer.hidden = tab !== "explore";
+      dockEl.hidden = tab !== "explore";
+      doubtFab.hidden = tab !== "explore";
+      if (tab === "practice") { doubtSheet.hidden = true; if (musicOn) music.volume = 0.08; renderPractice(); }
+      else if (musicOn) music.volume = 0.16;
+    }
+
+    document.getElementById("tab-explore").onclick = () => { ensureAudio(); playSfx("select"); setTab("explore"); };
+    document.getElementById("tab-practice").onclick = () => { ensureAudio(); playSfx("select"); setTab("practice"); };
+    document.getElementById("adv-1").onclick = () => { day += 1; document.getElementById("dev-sum").textContent = "D" + day; if (activeTab === "practice") renderPractice(); };
+    document.getElementById("adv-5").onclick = () => { day += 5; document.getElementById("dev-sum").textContent = "D" + day; if (activeTab === "practice") renderPractice(); };
+    document.getElementById("reset-btn").onclick = () => {
+      day = 0; beat = 0; wonderCrossed = false; pracState = null; pracAttempts = 0;
+      tracker.reset(["dominant-recessive", "genotype-phenotype", "monohybrid-cross"]);
+      garden.setParents("Tt", "Tt", { clearSprouts: true });
+      document.getElementById("dev-sum").textContent = "·";
+      setTab("explore"); renderBeat();
+    };
+
+    renderBeat();
+  </script>
+</body>
+</html>
