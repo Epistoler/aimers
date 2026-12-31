@@ -1,0 +1,48 @@
+{
+  "id": "ch11-14-real-devices",
+  "title": "14 · Iron, tungsten bulb & safety fuse",
+  "subject": "Science",
+  "intro": "Why should a fuse melt when it gets too hot, while an iron’s heating element should keep working?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "d1",
+      "kind": "orb",
+      "x": 0.26,
+      "y": 0.56,
+      "label": "Iron",
+      "sub": "nichrome coil",
+      "color": "coral"
+    },
+    {
+      "op": "spawn",
+      "id": "d2",
+      "kind": "orb",
+      "x": 0.5,
+      "y": 0.56,
+      "label": "Bulb",
+      "sub": "W · 3380 °C",
+      "color": "gold"
+    },
+    {
+      "op": "spawn",
+      "id": "d3",
+      "kind": "orb",
+      "x": 0.74,
+      "y": 0.56,
+      "label": "Fuse",
+      "sub": "low melt pt",
+      "color": "teal"
+    }
+  ]
+}

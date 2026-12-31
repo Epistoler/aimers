@@ -1,0 +1,59 @@
+{
+  "id": "ch11-11-mixed-circuits",
+  "title": "11 · Solving mixed circuits",
+  "subject": "Science",
+  "intro": "How could you replace a network of series and parallel resistors with one equivalent resistor?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "s1",
+      "kind": "math",
+      "x": 0.28,
+      "y": 0.55,
+      "label": "15\\Omega \\parallel 15\\Omega = 7.5\\Omega",
+      "color": "teal"
+    },
+    {
+      "op": "spawn",
+      "id": "s2",
+      "kind": "math",
+      "x": 0.56,
+      "y": 0.55,
+      "label": "+ 10\\Omega = 17.5\\Omega",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "s3",
+      "kind": "math",
+      "x": 0.79,
+      "y": 0.55,
+      "label": "I = \\frac{12}{17.5}",
+      "color": "sage"
+    },
+    {
+      "op": "connect",
+      "from": "s1",
+      "to": "s2",
+      "color": "teal",
+      "dashed": true
+    },
+    {
+      "op": "connect",
+      "from": "s2",
+      "to": "s3",
+      "color": "amber",
+      "dashed": true
+    }
+  ]
+}

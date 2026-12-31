@@ -1,0 +1,24 @@
+{
+  "id": "ch10-03-myopia",
+  "title": "Near‑sightedness (myopia)",
+  "subject": "Science",
+  "intro": "Aarav reads his book effortlessly, yet the classroom board turns blurry — can you discover why and test a fix?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.16
+    },
+    {
+      "op": "spawn",
+      "id": "ol",
+      "kind": "optics_lab",
+      "mode": "myopia"
+    }
+  ]
+}

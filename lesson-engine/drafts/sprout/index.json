@@ -1,0 +1,154 @@
+{
+  "lessons": [
+    {
+      "id": "ch10-01-eye-parts",
+      "title": "Parts of the eye",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch10-02-accommodation",
+      "title": "How the eye focuses",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch10-03-myopia",
+      "title": "Near‑sightedness (myopia)",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch10-04-hypermetropia",
+      "title": "Far‑sightedness (hypermetropia)",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch10-05-prism-rainbow",
+      "title": "Prism and rainbow",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch10-06-scattering",
+      "title": "Why the sky is blue",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch11-01-electric-charge",
+      "title": "1 · What is electric charge?",
+      "subject": "Science",
+      "stepCount": 6
+    },
+    {
+      "id": "ch11-02-current-loop",
+      "title": "2 · Closed loop & current (I = Q/t)",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch11-03-potential-difference",
+      "title": "3 · Why does charge move? (Voltage)",
+      "subject": "Science",
+      "stepCount": 6
+    },
+    {
+      "id": "ch11-04-circuit-symbols",
+      "title": "4 · Reading real circuit diagrams",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch11-05-ohms-law",
+      "title": "5 · Discovering Ohm's Law",
+      "subject": "Science",
+      "stepCount": 3
+    },
+    {
+      "id": "ch11-06-vi-graphs",
+      "title": "6 · Reading V–I graphs",
+      "subject": "Science",
+      "stepCount": 4
+    },
+    {
+      "id": "ch11-07-wire-length-area",
+      "title": "7 · Wire length & thickness (R ∝ L/A)",
+      "subject": "Science",
+      "stepCount": 6
+    },
+    {
+      "id": "ch11-08-resistivity",
+      "title": "8 · Resistivity (ρ) & materials",
+      "subject": "Science",
+      "stepCount": 6
+    },
+    {
+      "id": "ch11-09-series-circuit",
+      "title": "9 · Series circuits: one road",
+      "subject": "Science",
+      "stepCount": 5
+    },
+    {
+      "id": "ch11-10-parallel-circuit",
+      "title": "10 · Parallel circuits: many roads",
+      "subject": "Science",
+      "stepCount": 5
+    },
+    {
+      "id": "ch11-11-mixed-circuits",
+      "title": "11 · Solving mixed circuits",
+      "subject": "Science",
+      "stepCount": 7
+    },
+    {
+      "id": "ch11-12-home-wiring",
+      "title": "12 · Why homes wire in parallel",
+      "subject": "Science",
+      "stepCount": 5
+    },
+    {
+      "id": "ch11-13-joules-law",
+      "title": "13 · Why wires get hot (Joule's Law)",
+      "subject": "Science",
+      "stepCount": 6
+    },
+    {
+      "id": "ch11-14-real-devices",
+      "title": "14 · Iron, tungsten bulb & safety fuse",
+      "subject": "Science",
+      "stepCount": 5
+    },
+    {
+      "id": "ch11-15-electric-power",
+      "title": "15 · Power & the 60 W vs 100 W trap",
+      "subject": "Science",
+      "stepCount": 6
+    },
+    {
+      "id": "ch11-16-kwh-bills",
+      "title": "16 · kWh & real electricity bills",
+      "subject": "Science",
+      "stepCount": 5
+    },
+    {
+      "id": "orbit-physics",
+      "title": "Gravity & Orbits",
+      "subject": "Physics",
+      "stepCount": 7
+    },
+    {
+      "id": "quadratic-math",
+      "title": "Quadratic Equations",
+      "subject": "Maths",
+      "stepCount": 5
+    },
+    {
+      "id": "water-builder",
+      "title": "Build Water (H₂O)",
+      "subject": "Science",
+      "stepCount": 7
+    }
+  ]
+}

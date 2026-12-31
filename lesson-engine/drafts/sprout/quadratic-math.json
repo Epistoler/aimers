@@ -1,0 +1,15 @@
+{
+  "id": "quadratic-math",
+  "title": "Quadratic Equations",
+  "subject": "Maths",
+  "intro": "Here is the quadratic formula in crisp KaTeX and its live interactive parabola — try zooming or hovering!",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    { "op": "clear" },
+    { "op": "spawn", "id": "eq", "kind": "math", "x": 0.50, "y": 0.42, "label": "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", "color": "amber" },
+    { "op": "spawn", "id": "gp", "kind": "plot", "x": 0.50, "y": 0.65, "fn": "x^2 - 2", "domain": [-4, 4], "color": "teal", "label": "y = x² − 2" },
+    { "op": "layout", "template": "hero_stack", "ids": ["eq", "gp"] },
+    { "op": "sfx", "name": "select" }
+  ]
+}

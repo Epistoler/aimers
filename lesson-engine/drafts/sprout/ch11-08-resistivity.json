@@ -1,0 +1,53 @@
+{
+  "id": "ch11-08-resistivity",
+  "title": "8 · Resistivity (ρ) & materials",
+  "subject": "Science",
+  "intro": "When you cut a copper wire in half, what changes about its electrical properties and what stays the same?",
+  "emotion": "teach",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.21
+    },
+    {
+      "op": "spawn",
+      "id": "cu",
+      "kind": "orb",
+      "x": 0.26,
+      "y": 0.56,
+      "label": "Copper",
+      "sub": "low ρ (wires)",
+      "color": "teal"
+    },
+    {
+      "op": "spawn",
+      "id": "ni",
+      "kind": "orb",
+      "x": 0.5,
+      "y": 0.56,
+      "label": "Nichrome",
+      "sub": "mid ρ (heaters)",
+      "color": "coral"
+    },
+    {
+      "op": "spawn",
+      "id": "gl",
+      "kind": "orb",
+      "x": 0.74,
+      "y": 0.56,
+      "label": "Glass",
+      "sub": "huge ρ (insulator)",
+      "color": "blue"
+    },
+    {
+      "op": "sprout_point",
+      "id": "ni",
+      "ms": 2200
+    }
+  ]
+}

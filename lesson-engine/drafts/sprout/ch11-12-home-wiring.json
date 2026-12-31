@@ -1,0 +1,48 @@
+{
+  "id": "ch11-12-home-wiring",
+  "title": "12 · Why homes wire in parallel",
+  "subject": "Science",
+  "intro": "Why can you switch off the kitchen light without turning off the fan in another room?",
+  "emotion": "happy",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "h1",
+      "kind": "orb",
+      "x": 0.28,
+      "y": 0.56,
+      "label": "220 V",
+      "sub": "full voltage",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "h2",
+      "kind": "orb",
+      "x": 0.5,
+      "y": 0.56,
+      "label": "On / Off",
+      "sub": "independent",
+      "color": "sage"
+    },
+    {
+      "op": "spawn",
+      "id": "h3",
+      "kind": "orb",
+      "x": 0.72,
+      "y": 0.56,
+      "label": "Low R",
+      "sub": "enough current",
+      "color": "teal"
+    }
+  ]
+}

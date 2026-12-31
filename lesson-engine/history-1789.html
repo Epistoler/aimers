@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080a10">
+  <title>1789 · Who Owns France? — AIMERS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23080a10' stroke='%23f2b35e' stroke-width='2'/><circle cx='16' cy='16' r='5' fill='%23f07d6a'/></svg>">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #07090f;
+      --paper: #f6efe3;
+      --mute: rgba(246, 239, 227, 0.54);
+      --gold: #f2c06b;
+      --blue: #5b93e6;
+      --coral: #e87262;
+      --sage: #8fd49b;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; height: 100dvh;
+      overflow: hidden; overscroll-behavior: none;
+      background: var(--ink); color: var(--paper);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      user-select: none;
+    }
+    /* Full-bleed living WebGL2 Sprout + atmospheric twilight canvas */
+    canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    /* Full-bleed living story stage (silhouettes, dust motes, tricolour aurora, golden threads) */
+    canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; pointer-events: none; }
+
+    /* Bare floating header */
+    .top {
+      position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 22px; right: 22px;
+      z-index: 20; display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .top > * { pointer-events: auto; }
+    .top a, .top button {
+      border: 0; background: transparent; color: rgba(246, 239, 227, 0.62);
+      font: 500 11px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.14em;
+      text-transform: uppercase; text-decoration: none; cursor: pointer; padding: 6px 2px;
+    }
+    .top a:hover, .top button:hover { color: var(--paper); }
+    .beat-tag {
+      font: 500 11px/1 ui-monospace, monospace; letter-spacing: 0.2em;
+      text-transform: uppercase; color: rgba(242, 192, 107, 0.72);
+    }
+
+    /* Soft dialogue whisper anchored next to WebGL2 Sprout */
+    #bubble {
+      position: fixed; left: 0; top: 0; z-index: 15;
+      max-width: min(290px, calc(100vw - 28px));
+      padding: 11px 16px; border-radius: 18px;
+      background: rgba(14, 18, 28, 0.72);
+      border: 1px solid rgba(246, 239, 227, 0.14);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+      font: 300 clamp(14.5px, 1.8vw, 16.5px)/1.4 Georgia, serif;
+      color: var(--paper);
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #bubble[data-empty="1"] { opacity: 0; }
+
+    /* Draggable luminous crown (Beat 1 & 2) */
+    #crown {
+      position: fixed; left: 50%; top: 38%; width: 108px; height: 82px;
+      transform: translate(-50%, -50%);
+      z-index: 12; cursor: pointer; touch-action: none;
+      filter: drop-shadow(0 0 28px rgba(242, 192, 107, 0.65));
+      transition: left 0.55s cubic-bezier(0.22,1,0.36,1), top 0.55s cubic-bezier(0.22,1,0.36,1), opacity 0.5s ease, transform 0.35s ease;
+    }
+    #crown.dragging { transition: none; cursor: grabbing; filter: drop-shadow(0 0 42px rgba(242, 192, 107, 0.92)); }
+    #crown.off { opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(0.45) rotate(-18deg); }
+
+    /* Subtle open-sky pull hint ring (Beat 2) */
+    #pull-ring {
+      position: fixed; left: 50%; top: 76%; width: 92px; height: 92px;
+      margin: -46px 0 0 -46px; border-radius: 50%;
+      border: 1.5px dashed rgba(242, 192, 107, 0.42);
+      display: grid; place-items: center;
+      font: 500 9.5px/1.2 ui-monospace, monospace; letter-spacing: 0.14em;
+      text-transform: uppercase; color: rgba(242, 192, 107, 0.68);
+      z-index: 6; pointer-events: none;
+      transition: opacity 0.4s, transform 0.25s, border-color 0.25s;
+    }
+    #pull-ring.hot { transform: scale(1.14); border-color: rgba(242, 192, 107, 0.92); }
+    #pull-ring.off { opacity: 0; }
+
+    /* Bare floating sky words / choices (ZERO boxes!) */
+    #sky-words {
+      position: fixed; inset: 0; z-index: 14; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .word-pair {
+      display: flex; gap: clamp(28px, 7vw, 72px); flex-wrap: wrap; justify-content: center;
+      transform: translateY(-4vh);
+      pointer-events: auto;
+    }
+    .sky-btn {
+      border: 0; background: transparent; color: var(--paper);
+      font: 300 clamp(24px, 4.2vw, 38px)/1.1 Georgia, serif;
+      letter-spacing: -0.015em;
+      cursor: pointer; padding: 10px 14px; position: relative;
+      text-shadow: 0 0 28px rgba(242, 192, 107, 0.35), 0 4px 18px rgba(0, 0, 0, 0.85);
+      transition: transform 0.25s ease, color 0.25s ease;
+    }
+    .sky-btn::after {
+      content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 1.5px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      opacity: 0.65;
+    }
+    .sky-btn:hover { transform: translateY(-3px) scale(1.05); color: var(--gold); }
+    .sky-btn small {
+      display: block; margin-top: 8px;
+      font: 500 11px/1 ui-monospace, monospace; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--mute);
+    }
+
+    /* Bottom bare progress row */
+    .foot {
+      position: fixed; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      z-index: 20; display: flex; justify-content: center; align-items: center; gap: 18px;
+      pointer-events: none;
+    }
+    .foot > * { pointer-events: auto; }
+    .dots { display: inline-flex; gap: 8px; }
+    .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(246, 239, 227, 0.2); transition: all 0.3s; }
+    .dots i.on { background: var(--gold); transform: scale(1.3); box-shadow: 0 0 12px var(--gold); }
+    .foot-cta {
+      border: 1px solid rgba(242, 192, 107, 0.45); background: rgba(242, 192, 107, 0.12);
+      color: var(--gold); padding: 9px 18px; border-radius: 999px; cursor: pointer;
+      font: 500 11.5px/1 ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase;
+      text-decoration: none;
+    }
+    .foot-cta:hover { background: var(--gold); color: #191206; }
+
+    .xp-pop {
+      position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%);
+      font: 600 18px/1 ui-monospace, monospace; color: var(--gold);
+      text-shadow: 0 0 24px rgba(242, 192, 107, 0.85); pointer-events: none; z-index: 30;
+      animation: xpRise 1.25s ease-out forwards;
+    }
+    @keyframes xpRise {
+      0% { opacity: 0; transform: translate(-50%, -40%) scale(0.85); }
+      25% { opacity: 1; transform: translate(-50%, -60%) scale(1.05); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(1); }
+    }
+    #fallback-sprout {
+      position: fixed; width: 112px; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="fallback-sprout" hidden></div>
+
+  <header class="top">
+    <a href="./student.html?subject=sst">← Map</a>
+    <span class="beat-tag" id="beat-tag">France · 1788</span>
+    <button id="btn-music" type="button">Music Off</button>
+  </header>
+
+  <div id="bubble" data-empty="1"></div>
+
+  <!-- Tactile glowing SVG crown (Beat 1 & Beat 2) -->
+  <svg id="crown" viewBox="0 0 120 90" aria-label="Royal Crown">
+    <defs>
+      <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fff0c4"/>
+        <stop offset="55%" stop-color="#f2c06b"/>
+        <stop offset="100%" stop-color="#a87020"/>
+      </linearGradient>
+    </defs>
+    <path d="M12 72 L18 24 L42 46 L60 12 L78 46 L102 24 L108 72 Z" fill="url(#cg)" stroke="#ffe9b0" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="14" y="68" width="92" height="12" rx="6" fill="#c98e30"/>
+    <circle cx="18" cy="20" r="6" fill="#fff3cf"/>
+    <circle cx="60" cy="9" r="7" fill="#fff3cf"/>
+    <circle cx="102" cy="20" r="6" fill="#fff3cf"/>
+    <circle cx="60" cy="54" r="5" fill="#e87262"/>
+  </svg>
+
+  <div id="pull-ring" class="off">Pull down</div>
+  <div id="sky-words"></div>
+
+  <footer class="foot">
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <button id="btn-next" class="foot-cta" type="button" hidden>Continue →</button>
+    <a id="btn-done" class="foot-cta" href="./student.html?subject=sst" hidden>Back to Map →</a>
+  </footer>
+
+  <script type="module">
+    import { playSfx, unlockSfx } from "../study/js/aimers-sfx.js";
+    import { buildMascotSvg, DEFAULT_MASCOT } from "./mascot-rig.js";
+
+    // =========================================================================
+    // 1. REAL LIVING WEBGL2 SPROUT (compact, calm, resting hands/feet, fallback)
+    // =========================================================================
+    const glCanvas = document.getElementById("gl");
+    const fbEl = document.getElementById("fallback-sprout");
+    const bubble = document.getElementById("bubble");
+    let gl = null, u = null, useFb = false, rafGl = 0;
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+
+    const VS = `#version 300 es
+      in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+    const FS = `#version 300 es
+      precision highp float;
+      out vec4 fragColor;
+      uniform vec2 uRes; uniform float uTime; uniform vec2 uGaze;
+      uniform vec2 uPos; uniform float uScale;
+      uniform vec3 uTint; uniform vec3 uAccent;
+      uniform float uBlink; uniform float uBounce; uniform float uTalk;
+      uniform float uHappy; uniform float uWow; uniform float uCurious; uniform float uGentle;
+      uniform float uAurora; // 0 = twilight monarchy, 1 = glowing tricolour sky!
+
+      mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,-s,s,c); }
+      float smin(float a,float b,float k){ float h=clamp(0.5+0.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+      float sdCap3(vec3 p,vec3 a,vec3 b,float r){ vec3 pa=p-a,ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.))-r; }
+      float sdCap2(vec2 p,vec2 a,vec2 b,float r){ vec2 pa=p-a,ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.))-r; }
+      float sdEll(vec3 p,vec3 r){ float k0=length(p/r),k1=length(p/(r*r)); return k0*(k0-1.)/max(k1,1e-4); }
+
+      vec3 bc(){ return vec3(uPos.x, uPos.y + uBounce + sin(uTime*1.35)*0.02*uScale, 0.0); }
+      vec3 toB(vec3 p){
+        vec3 q = (p - bc()) / uScale;
+        q.xy *= rot(uCurious*0.1 + uGentle*0.06 + sin(uTime*0.7)*0.01);
+        q.xz *= rot(-uGaze.x*0.18); q.yz *= rot(uGaze.y*0.09);
+        return q;
+      }
+      vec2 map(vec3 p){
+        vec3 c=bc(); vec3 lp=(p-c)/uScale; vec3 q=toB(p);
+        float pinch = 1.0 + 0.11*smoothstep(0.65,-0.55,q.y);
+        vec2 res = vec2((length(vec3(q.x/(0.86*pinch), q.y/0.9, q.z/(0.78*pinch)))-1.)*0.78, 1.);
+        vec3 sb = q - vec3(0.,0.84,-0.02); sb.xy *= rot(sin(uTime*1.5)*0.04);
+        float ds = sdCap3(sb, vec3(0.), vec3(0.,0.24,0.), 0.036);
+        vec3 l1=sb-vec3(-0.18,0.28,0.); l1.xy*=rot(0.55);
+        vec3 l2=sb-vec3(0.17,0.26,0.); l2.xy*=rot(-0.55);
+        float dsp = smin(ds, min(sdEll(l1,vec3(0.2,0.095,0.05)), sdEll(l2,vec3(0.18,0.085,0.05))), 0.04);
+        if(dsp < res.x) res = vec2(dsp, 2.);
+        vec3 lh = vec3(-1.22,-0.06,0.18); lh = mix(lh, vec3(-1.18,0.12,0.24), max(uHappy,uWow));
+        vec3 rh = vec3(1.22,-0.06,0.18); rh = mix(rh, vec3(1.18,0.12,0.24), max(uHappy,uWow));
+        float dh = min(sdEll(lp-lh,vec3(0.2,0.22,0.18)), sdEll(lp-rh,vec3(0.2,0.22,0.18)));
+        if(dh < res.x) res = vec2(dh, 3.);
+        float df = min(sdEll(lp-vec3(-0.42,-1.1,0.06),vec3(0.21,0.14,0.29)), sdEll(lp-vec3(0.42,-1.1,0.06),vec3(0.21,0.14,0.29)));
+        if(df < res.x) res = vec2(df, 4.);
+        return vec2(res.x*uScale, res.y);
+      }
+      vec3 norm(vec3 p){
+        vec2 e=vec2(0.002*uScale,-0.002*uScale);
+        return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
+      }
+      void main(){
+        const float WS = 5.5;
+        vec2 uv = (gl_FragCoord.xy - 0.5*uRes) / min(uRes.x, uRes.y);
+        // Atmospheric deep indigo sky transitioning to subtle tricolour dawn!
+        vec3 skyDark = mix(vec3(0.024,0.030,0.052), vec3(0.075,0.055,0.060), exp(-length(uv-vec2(0.0,0.15))*1.4));
+        vec3 triB = vec3(0.08,0.18,0.38)*exp(-pow(uv.x+0.42,2.)*3.5);
+        vec3 triW = vec3(0.18,0.16,0.14)*exp(-pow(uv.x,2.)*4.5);
+        vec3 triR = vec3(0.32,0.10,0.09)*exp(-pow(uv.x-0.42,2.)*3.5);
+        vec3 bg = skyDark + (triB+triW+triR)*uAurora*smoothstep(-0.7,0.4,uv.y)*0.55;
+        vec3 col = bg;
+
+        vec3 ro = vec3(0.0, 0.05, 8.8);
+        vec3 rd = normalize(vec3(uv, -1.6));
+        vec3 c = bc();
+        float bR = 2.15*uScale;
+        vec3 oc = ro - c;
+        float b = dot(oc, rd);
+        float disc = b*b - (dot(oc,oc) - bR*bR);
+        float matId = -1., t = 0.;
+        if(disc > 0.){
+          float sq = sqrt(disc); t = max(0., -b-sq); float tE = -b+sq;
+          for(int i=0;i<56;i++){
+            if(t>tE) break;
+            vec2 h = map(ro+rd*t);
+            if(h.x < 0.002*uScale){ matId=h.y; break; }
+            t += h.x;
+          }
+        }
+        if(matId > 0.){
+          vec3 p = ro+rd*t, n = norm(p), v = -rd;
+          vec3 l1 = normalize(vec3(0.55,0.85,0.92));
+          float wrap = max(0., (dot(n,l1)+0.55)/1.55);
+          float fres = pow(1.-max(dot(n,v),0.), 2.8);
+          if(matId < 1.5){
+            vec3 q = toB(p);
+            vec3 body = mix(uTint*vec3(0.95,0.88,0.82), uTint, n.y*0.45+0.55)*(0.38+0.62*wrap) + mix(uAccent,vec3(1.,0.9,0.75),0.65)*fres*0.28;
+            vec2 fuv = vec2(q.x, q.y-0.1) - vec2(uGaze.x*0.1, uGaze.y*0.08);
+            float fr = smoothstep(0.15,0.45,n.z);
+            vec2 le=fuv-vec2(-0.27,0.04), re=fuv-vec2(0.27,0.04);
+            float eH = mix(0.1,0.13,uWow)*max(0.05,1.-uBlink);
+            float dE = min(sdCap2(le,vec2(0.,-eH*0.42),vec2(0.,eH*0.42),0.105), sdCap2(re,vec2(0.,-eH*0.42),vec2(0.,eH*0.42),0.105));
+            float arc = min(length(vec2(max(abs(le.x)-0.095,0.),le.y+le.x*le.x*6.5-0.06))-0.032, length(vec2(max(abs(re.x)-0.095,0.),re.y+re.x*re.x*6.5-0.06))-0.032);
+            float eyeM = smoothstep(0.014,-0.012, mix(dE,arc,uHappy))*fr;
+            float sp = max(smoothstep(0.044,0.02,length(le-vec2(-0.03,eH*0.35))),smoothstep(0.044,0.02,length(re-vec2(-0.03,eH*0.35))))*(1.-uHappy)*eyeM;
+            float tOpen = uTalk*(0.035+0.04*abs(sin(uTime*13.)));
+            float dM = mix(length(vec2(max(abs(fuv.x)-0.095,0.),fuv.y-(-0.18+fuv.x*fuv.x*(1.+uHappy))))-0.022, length((fuv-vec2(0.,-0.18))*vec2(0.95,1.05))-(0.028+tOpen), clamp(uTalk*0.85,0.,1.));
+            float mM = smoothstep(0.012,-0.01,dM)*fr;
+            float bl = (smoothstep(0.16,0.02,length((fuv-vec2(-0.44,-0.09))*vec2(0.85,1.45)))+smoothstep(0.16,0.02,length((fuv-vec2(0.44,-0.09))*vec2(0.85,1.45))))*(0.35+uHappy*0.35)*fr;
+            col = mix(body, vec3(0.97,0.6,0.56), bl*0.46);
+            col = mix(col, vec3(0.11,0.08,0.075), eyeM);
+            col = mix(col, vec3(0.24,0.14,0.13), mM*0.88);
+            col = mix(col, vec3(1.,0.99,0.98), sp*0.96);
+          } else if(matId < 2.5){
+            col = mix(vec3(0.36,0.72,0.48),vec3(0.58,0.88,0.62),n.y*0.5+0.5)*(0.38+0.62*wrap);
+          } else {
+            vec3 lc = matId < 3.5 ? mix(uTint*vec3(0.94,0.84,0.78),uTint,0.55) : mix(uAccent*0.75+0.2,uAccent,0.65);
+            col = lc*(0.4+0.6*wrap);
+          }
+        }
+        col = pow(clamp(col, 0., 1.), vec3(1./2.2));
+        fragColor = vec4(col, 1.);
+      }`;
+
+    const WORLD_SCALE = 5.5, RO_Y = 0.05;
+    const screenToWorld = (px, py) => {
+      const W = window.innerWidth, H = window.innerHeight, m = Math.min(W, H);
+      return { x: ((px - W * 0.5) / m) * WORLD_SCALE, y: ((H * 0.5 - py) / m) * WORLD_SCALE + RO_Y };
+    };
+    const worldToScreen = (wx, wy) => {
+      const W = window.innerWidth, H = window.innerHeight, m = Math.min(W, H);
+      return { x: W * 0.5 + (wx / WORLD_SCALE) * m, y: H * 0.5 - ((wy - RO_Y) / WORLD_SCALE) * m };
+    };
+    const bot = {
+      mood: "curious", aurora: 0, targetAurora: 0,
+      scale: 0.44, posX: -1.4, posY: 1.5, targetX: -1.4, targetY: 1.5,
+      gazeX: 0, gazeY: 0, tgX: 0, tgY: 0, talk: 0, isTalk: false, bVel: 0, bPos: 0,
+      tint: [0.99, 0.94, 0.87], accent: [0.95, 0.62, 0.48],
+      happy: 0, wow: 0, curious: 1, gentle: 0,
+    };
+
+    function placeSprout() {
+      const W = window.innerWidth, H = window.innerHeight;
+      const sx = W < 640 ? W * 0.50 : Math.max(92, W * 0.16);
+      const sy = W < 640 ? 112 : 126;
+      const w = screenToWorld(sx, sy);
+      bot.targetX = w.x; bot.targetY = w.y;
+      bot.posX = w.x; bot.posY = w.y;
+      bot.scale = Math.max(0.36, Math.min(0.62, ((W < 640 ? 96 : 116) / Math.min(W, H)) * (WORLD_SCALE / 2.4)));
+    }
+
+    function initGl() {
+      try {
+        gl = glCanvas.getContext("webgl2", { antialias: !isMobile, alpha: false, powerPreference: "low-power" });
+        if (!gl) throw new Error("no webgl2");
+        const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+        const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); gl.useProgram(p);
+        const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(p, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        const U = (n) => gl.getUniformLocation(p, n);
+        u = { res:U("uRes"), time:U("uTime"), gaze:U("uGaze"), pos:U("uPos"), scale:U("uScale"), tint:U("uTint"), accent:U("uAccent"), blink:U("uBlink"), bounce:U("uBounce"), talk:U("uTalk"), happy:U("uHappy"), wow:U("uWow"), curious:U("uCurious"), gentle:U("uGentle"), aurora:U("uAurora") };
+        useFb = false; fbEl.hidden = true; glCanvas.hidden = false;
+      } catch {
+        useFb = true; glCanvas.hidden = true; fbEl.hidden = false;
+        fbEl.replaceChildren(buildMascotSvg({ ...DEFAULT_MASCOT, accentColor: "#f07d6a" }, { emotion: "curious" }));
+      }
+    }
+    glCanvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); useFb = true; glCanvas.hidden = true; fbEl.hidden = false; });
+
+    function sizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5);
+      glCanvas.width = Math.max(1, Math.round(window.innerWidth * dpr));
+      glCanvas.height = Math.max(1, Math.round(window.innerHeight * dpr));
+      if (gl && !useFb) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      const fxC = document.getElementById("fx");
+      fxC.width = Math.max(1, Math.round(window.innerWidth * dpr));
+      fxC.height = Math.max(1, Math.round(window.innerHeight * dpr));
+      placeSprout();
+    }
+
+    initGl();
+    sizeCanvases();
+    window.addEventListener("resize", sizeCanvases);
+    window.addEventListener("pointermove", (e) => {
+      bot.tgX = (e.clientX / window.innerWidth - 0.5) * 2;
+      bot.tgY = -(e.clientY / window.innerHeight - 0.5) * 2;
+    });
+
+    // Typewriter whisper bubble next to Sprout (zero robotic voice!)
+    let typeT = 0;
+    function say(text, mood = "curious", hop = false) {
+      bot.mood = mood;
+      if (hop) bot.bVel = 1.2 * bot.scale;
+      clearInterval(typeT);
+      bubble.dataset.empty = "0";
+      bubble.textContent = "";
+      let i = 0; bot.isTalk = true;
+      typeT = setInterval(() => {
+        i = Math.min(text.length, i + 2);
+        bubble.textContent = text.slice(0, i);
+        if (i >= text.length) { clearInterval(typeT); bot.isTalk = false; }
+      }, 24);
+    }
+
+    // =========================================================================
+    // 2. ATMOSPHERIC STORY CANVAS (Silhouettes, Dust Motes, Golden Threads)
+    // =========================================================================
+    const fx = document.getElementById("fx");
+    const ctx = fx.getContext("2d");
+    const MOTES = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 1.8, v: 0.008 + Math.random() * 0.015, p: Math.random() * 6.28 }));
+    // 10 human silhouettes representing the people of France
+    const PEOPLE = Array.from({ length: 10 }, (_, i) => ({
+      homeX: 0.16 + (i / 9) * 0.68,
+      scatterX: 0.12 + (i % 5) * 0.19 + (i >= 5 ? 0.04 : -0.02),
+      scatterY: i >= 5 ? 0.72 : 0.56,
+      x: 0.16 + (i / 9) * 0.68,
+      y: 0.76,
+    }));
+
+    let beat = 0;           // 0 = hook, 1 = pull crown, 2 = name la patrie / le citoyen, 3 = 40 dialects dilemma
+    let empowerment = 0;    // 0 = bowed & dim under crown, 1 = risen & glowing equally
+    let targetEmp = 0;
+    let threadAmt = 0;      // 0 = disconnected villages, 1 = golden unity threads!
+    let targetThreads = 0;
+    let scatterAmt = 0;     // 0 = single arc, 1 = scattered villages
+    let targetScatter = 0;
+
+    function drawFx(t) {
+      const dpr = fx.width / Math.max(1, window.innerWidth);
+      const W = window.innerWidth, H = window.innerHeight;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      // Drifting golden atmospheric dust motes
+      for (const m of MOTES) {
+        const y = ((m.y - t * m.v) % 1 + 1) % 1;
+        const x = m.x + Math.sin(t * 0.4 + m.p) * 0.015;
+        ctx.fillStyle = `rgba(242, 198, 120, ${(0.08 + empowerment * 0.16).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(x * W, y * H, m.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Smoothly move silhouettes between single crowd & scattered village clusters
+      empowerment += (targetEmp - empowerment) * 0.06;
+      threadAmt += (targetThreads - threadAmt) * 0.07;
+      scatterAmt += (targetScatter - scatterAmt) * 0.06;
+
+      const positions = PEOPLE.map((p, i) => {
+        const bx = p.homeX + (p.scatterX - p.homeX) * scatterAmt;
+        const by = (0.77 - empowerment * 0.08) + ((p.scatterY - 0.69) * scatterAmt);
+        const bob = Math.sin(t * 1.4 + i) * 2.5 * (0.3 + empowerment * 0.7);
+        return { x: bx * W, y: by * H + bob };
+      });
+
+      // Connecting filaments (Beat 4 — one shared tongue!)
+      if (threadAmt > 0.02) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(242, 192, 107, ${(threadAmt * 0.62).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < positions.length; i++) {
+          for (let j = i + 1; j < positions.length; j++) {
+            const d = Math.hypot(positions[i].x - positions[j].x, positions[i].y - positions[j].y);
+            if (d < W * 0.28) {
+              ctx.beginPath();
+              ctx.moveTo(positions[i].x, positions[i].y - 12);
+              ctx.lineTo(positions[j].x, positions[j].y - 12);
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw each human silhouette — dim & bowed under crown -> luminous & tall when equal!
+      for (let i = 0; i < positions.length; i++) {
+        const { x, y } = positions[i];
+        const glowR = 18 + empowerment * 26;
+        if (empowerment > 0.05) {
+          const g = ctx.createRadialGradient(x, y - 14, 2, x, y - 14, glowR);
+          const col = i % 3 === 0 ? "91,147,230" : i % 3 === 1 ? "246,239,227" : "232,114,98";
+          g.addColorStop(0, `rgba(${col},${(0.45 * empowerment).toFixed(2)})`);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, y - 14, glowR, 0, Math.PI * 2); ctx.fill();
+        }
+        const hScale = 0.78 + empowerment * 0.34;
+        const bodyCol = empowerment > 0.45 ? "rgba(246,239,227,0.92)" : "rgba(130,136,155,0.48)";
+        ctx.fillStyle = bodyCol;
+        ctx.beginPath(); ctx.arc(x, y - 28 * hScale, 7.2 * hScale, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x - 10 * hScale, y + 6);
+        ctx.quadraticCurveTo(x, y - 22 * hScale, x + 10 * hScale, y + 6);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // Main loop
+    const t0 = performance.now();
+    let nextBlink = 3.0, blink = 0;
+    function loop(now) {
+      const t = (now - t0) * 0.001;
+      const lerp = (a, b, k) => a + (b - a) * k;
+      bot.gazeX = lerp(bot.gazeX, bot.tgX, 0.08);
+      bot.gazeY = lerp(bot.gazeY, bot.tgY, 0.08);
+      bot.talk = lerp(bot.talk, bot.isTalk ? 1 : 0, 0.18);
+      bot.aurora = lerp(bot.aurora, bot.targetAurora, 0.04);
+      bot.happy = lerp(bot.happy, bot.mood === "happy" ? 1 : 0, 0.1);
+      bot.wow = lerp(bot.wow, bot.mood === "wow" ? 1 : 0, 0.1);
+      bot.curious = lerp(bot.curious, bot.mood === "curious" ? 1 : 0, 0.1);
+      bot.gentle = lerp(bot.gentle, bot.mood === "gentle" ? 1 : 0, 0.1);
+      bot.bVel += (-bot.bPos * 38 - bot.bVel * 7.2) * 0.016;
+      bot.bPos += bot.bVel * 0.016;
+      if (t > nextBlink) {
+        const bp = (t - nextBlink) / 0.14;
+        if (bp < 1) blink = Math.sin(bp * Math.PI); else { blink = 0; nextBlink = t + 2.8 + Math.random() * 2.2; }
+      }
+
+      const sp = worldToScreen(bot.posX, bot.posY);
+      if (useFb) {
+        fbEl.style.left = sp.x + "px"; fbEl.style.top = sp.y + "px";
+      } else if (gl) {
+        gl.uniform2f(u.res, glCanvas.width, glCanvas.height);
+        gl.uniform1f(u.time, t);
+        gl.uniform2f(u.gaze, bot.gazeX, bot.gazeY);
+        gl.uniform2f(u.pos, bot.posX, bot.posY);
+        gl.uniform1f(u.scale, bot.scale);
+        gl.uniform3fv(u.tint, bot.tint);
+        gl.uniform3fv(u.accent, bot.accent);
+        gl.uniform1f(u.blink, blink);
+        gl.uniform1f(u.bounce, bot.bPos);
+        gl.uniform1f(u.talk, bot.talk);
+        gl.uniform1f(u.happy, bot.happy);
+        gl.uniform1f(u.wow, bot.wow);
+        gl.uniform1f(u.curious, bot.curious);
+        gl.uniform1f(u.gentle, bot.gentle);
+        gl.uniform1f(u.aurora, bot.aurora);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      // Keep bubble smoothly beside Sprout
+      const W = window.innerWidth;
+      if (W < 640) {
+        bubble.style.left = Math.max(14, (W - (bubble.offsetWidth || 240)) * 0.5) + "px";
+        bubble.style.top = "174px";
+      } else {
+        bubble.style.left = Math.round(sp.x + 68) + "px";
+        bubble.style.top = Math.round(sp.y - 26) + "px";
+      }
+
+      drawFx(t);
+      rafGl = requestAnimationFrame(loop);
+    }
+    rafGl = requestAnimationFrame(loop);
+
+    // =========================================================================
+    // 3. THE 4 PSYCHOLOGICAL STORY BEATS (~90s, zero cards, zero text walls!)
+    // =========================================================================
+    const crown = document.getElementById("crown");
+    const pullRing = document.getElementById("pull-ring");
+    const skyWords = document.getElementById("sky-words");
+    const beatTag = document.getElementById("beat-tag");
+    const dots = document.querySelectorAll("#dots i");
+    const btnNext = document.getElementById("btn-next");
+    const btnDone = document.getElementById("btn-done");
+
+    const music = new Audio("../study/assets/meditation-impromptu-01.mp3");
+    music.preload = "none"; music.loop = true; music.volume = 0.11;
+    let musicOn = false;
+    document.getElementById("btn-music").onclick = (e) => {
+      musicOn = !musicOn;
+      e.target.textContent = musicOn ? "Music On" : "Music Off";
+      if (musicOn) music.play().catch(() => {}); else music.pause();
+    };
+
+    function floatXp(pts) {
+      try {
+        const k = "aimers-student-xp-v1";
+        localStorage.setItem(k, String((Number(localStorage.getItem(k) || "0") || 0) + pts));
+      } catch {}
+      const d = document.createElement("div"); d.className = "xp-pop"; d.textContent = `+${pts} XP`;
+      document.body.append(d); setTimeout(() => d.remove(), 1250);
+    }
+
+    function setBeat(n) {
+      beat = n;
+      dots.forEach((d, i) => d.classList.toggle("on", i === n));
+      skyWords.replaceChildren();
+      btnNext.hidden = true;
+      btnDone.hidden = true;
+      pullRing.classList.add("off");
+
+      if (n === 0) {
+        beatTag.textContent = "France · 1788";
+        crown.classList.remove("off");
+        crown.style.left = "50%"; crown.style.top = "36%";
+        targetEmp = 0; targetScatter = 0; targetThreads = 0; bot.targetAurora = 0;
+        say("France, 1788. Who owns this land?", "curious");
+        const row = document.createElement("div"); row.className = "word-pair";
+        row.style.marginTop = "22vh";
+        const bKing = document.createElement("button"); bKing.className = "sky-btn"; bKing.textContent = "The King";
+        const bPpl = document.createElement("button"); bPpl.className = "sky-btn"; bPpl.textContent = "The People";
+        bKing.onclick = () => {
+          unlockSfx(); playSfx("select");
+          say("Yes — for centuries, one royal family owned everything.", "gentle");
+          setTimeout(() => setBeat(1), 1550);
+        };
+        bPpl.onclick = () => {
+          unlockSfx(); playSfx("select");
+          say("Today we believe that. In 1788, the King didn’t.", "wow", true);
+          setTimeout(() => setBeat(1), 1650);
+        };
+        row.append(bKing, bPpl);
+        skyWords.append(row);
+      }
+
+      if (n === 1) {
+        beatTag.textContent = "1789 · The Shift";
+        crown.classList.remove("off");
+        crown.style.left = "50%"; crown.style.top = "34%";
+        pullRing.classList.remove("off");
+        say("Now pull the crown down to the dashed ring.", "curious");
+      }
+
+      if (n === 2) {
+        beatTag.textContent = "1789 · Name the Idea";
+        crown.classList.add("off");
+        targetEmp = 1; bot.targetAurora = 1; targetScatter = 0; targetThreads = 0;
+        say("That feeling got two famous words. Tap each one.", "happy", true);
+        const row = document.createElement("div"); row.className = "word-pair";
+        const w1 = document.createElement("button"); w1.className = "sky-btn"; w1.innerHTML = "La patrie<small>The fatherland</small>";
+        const w2 = document.createElement("button"); w2.className = "sky-btn"; w2.innerHTML = "Le citoyen<small>Equal citizen</small>";
+        w1.onclick = () => { unlockSfx(); playSfx("select"); say("Our shared homeland — not the King’s estate.", "happy"); };
+        w2.onclick = () => { unlockSfx(); playSfx("select"); say("Every person equal under one constitution.", "happy"); };
+        row.append(w1, w2);
+        skyWords.append(row);
+        btnNext.hidden = false;
+        btnNext.textContent = "One more question →";
+        btnNext.onclick = () => setBeat(3);
+      }
+
+      if (n === 3) {
+        beatTag.textContent = "One Nation?";
+        crown.classList.add("off");
+        targetEmp = 0.85; bot.targetAurora = 0.85; targetScatter = 1; targetThreads = 0;
+        say("40 villages speak 40 dialects. Can they unite as one?", "curious");
+        const row = document.createElement("div"); row.className = "word-pair";
+        row.style.transform = "translateY(-14vh)";
+        const bOne = document.createElement("button"); bOne.className = "sky-btn"; bOne.textContent = "One shared tongue";
+        const bMany = document.createElement("button"); bMany.className = "sky-btn"; bMany.textContent = "Keep all 40";
+        bMany.onclick = () => {
+          unlockSfx(); playSfx("toggle");
+          targetThreads = 0.12;
+          say("Isolated villages struggle to share laws and identity… try the other!", "curious");
+        };
+        bOne.onclick = () => {
+          unlockSfx(); playSfx("fanfare");
+          targetThreads = 1; targetEmp = 1; bot.targetAurora = 1;
+          floatXp(15);
+          try {
+            const ck = "aimers-student-map-v1";
+            const s = new Set(JSON.parse(localStorage.getItem(ck) || "[]"));
+            s.add("sst-h1-m1-french-rev");
+            localStorage.setItem(ck, JSON.stringify([...s]));
+          } catch {}
+          say("Exactly — Paris French linked everyone into one nation. You felt 1789!", "happy", true);
+          row.remove();
+          btnDone.hidden = false;
+        };
+        row.append(bOne, bMany);
+        skyWords.append(row);
+      }
+    }
+
+    // Physical Crown Drag (Beat 1 -> Beat 2 climax!)
+    let dragging = false;
+    crown.addEventListener("pointerdown", (e) => {
+      if (beat !== 1) return;
+      unlockSfx(); playSfx("tap");
+      dragging = true; crown.classList.add("dragging");
+      crown.setPointerCapture(e.pointerId);
+    });
+    crown.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      crown.style.left = e.clientX + "px";
+      crown.style.top = e.clientY + "px";
+      const rx = window.innerWidth * 0.5, ry = window.innerHeight * 0.76;
+      const dist = Math.hypot(e.clientX - rx, e.clientY - ry);
+      pullRing.classList.toggle("hot", dist < 90);
+      // Gradually awaken the people & tricolour sky AS you drag the crown down!
+      const prog = Math.max(0, Math.min(1, (e.clientY / window.innerHeight - 0.34) / 0.42));
+      targetEmp = prog * 0.9;
+      bot.targetAurora = prog * 0.9;
+    });
+    const endCrown = (e) => {
+      if (!dragging) return;
+      dragging = false; crown.classList.remove("dragging");
+      pullRing.classList.remove("hot");
+      const rx = window.innerWidth * 0.5, ry = window.innerHeight * 0.76;
+      if (Math.hypot(e.clientX - rx, e.clientY - ry) < 110 || e.clientY > window.innerHeight * 0.65) {
+        playSfx("chem_pop");
+        floatXp(10);
+        setBeat(2);
+      } else {
+        crown.style.left = "50%"; crown.style.top = "34%";
+        targetEmp = 0; bot.targetAurora = 0;
+      }
+    };
+    crown.addEventListener("pointerup", endCrown);
+    crown.addEventListener("pointercancel", endCrown);
+
+    setBeat(0);
+  </script>
+</body>
+</html>

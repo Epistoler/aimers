@@ -1,0 +1,24 @@
+{
+  "id": "ch10-06-scattering",
+  "title": "Why the sky is blue",
+  "subject": "Science",
+  "intro": "The same Sun shines white light all day — why is the noon sky blue while sunsets burn orange-red?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.16
+    },
+    {
+      "op": "spawn",
+      "id": "ol",
+      "kind": "optics_lab",
+      "mode": "scattering"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "ch11-13-joules-law",
+  "title": "13 · Why wires get hot (Joule's Law)",
+  "subject": "Science",
+  "intro": "If you double the current through a wire for the same time, how much does the heat change?",
+  "emotion": "wow",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "jl",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.5,
+      "label": "H = I^2 R t",
+      "color": "coral"
+    },
+    {
+      "op": "spawn",
+      "id": "j2",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.66,
+      "label": "H = VIt = \\frac{V^2}{R}t",
+      "color": "amber"
+    },
+    {
+      "op": "connect",
+      "from": "jl",
+      "to": "j2",
+      "label": "Ohm's link",
+      "color": "coral",
+      "dashed": true
+    },
+    {
+      "op": "sprout_point",
+      "id": "jl",
+      "ms": 2200
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "ch11-16-kwh-bills",
+  "title": "16 · kWh & real electricity bills",
+  "subject": "Science",
+  "intro": "How can you use a lamp’s wattage and the time it runs to predict what it adds to your electricity bill?",
+  "emotion": "happy",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "kw",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.48,
+      "label": "1\\,\\text{kWh} = 3.6 \\times 10^6\\,\\text{J}",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "bill",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.65,
+      "label": "0.4\\,\\text{kW} \\times 240\\,\\text{h} = 96\\,\\text{units}",
+      "color": "sage"
+    },
+    {
+      "op": "connect",
+      "from": "kw",
+      "to": "bill",
+      "label": "× ₹3 = ₹288",
+      "color": "sage",
+      "dashed": true
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "ch11-10-parallel-circuit",
+  "title": "10 · Parallel circuits: many roads",
+  "subject": "Science",
+  "intro": "If you add a new branch to a circuit, will the battery supply more current or less?",
+  "emotion": "wow",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "rp",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.48,
+      "label": "\\frac{1}{R_p} = \\frac{1}{R_1} + \\frac{1}{R_2} + \\frac{1}{R_3}",
+      "color": "teal"
+    },
+    {
+      "op": "spawn",
+      "id": "ip",
+      "kind": "math",
+      "x": 0.5,
+      "y": 0.66,
+      "label": "V\\text{ same} \\;\\cdot\\; I = I_1 + I_2 + I_3",
+      "color": "sage"
+    },
+    {
+      "op": "connect",
+      "from": "rp",
+      "to": "ip",
+      "label": "many paths",
+      "color": "teal",
+      "dashed": true
+    }
+  ]
+}

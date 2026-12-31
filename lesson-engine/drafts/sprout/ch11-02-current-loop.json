@@ -1,0 +1,23 @@
+{
+  "id": "ch11-02-current-loop",
+  "title": "2 · Closed loop & current (I = Q/t)",
+  "subject": "Science",
+  "intro": "Why does a tiny gap in a wire keep a connected lamp dark?",
+  "emotion": "curious",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.18
+    },
+    {
+      "op": "spawn",
+      "id": "oc",
+      "kind": "open_circuit"
+    }
+  ]
+}

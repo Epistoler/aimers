@@ -1,0 +1,49 @@
+{
+  "id": "ch11-07-wire-length-area",
+  "title": "7 · Wire length & thickness (R ∝ L/A)",
+  "subject": "Science",
+  "intro": "How does a wire’s resistance change if you double its length and halve its cross-sectional area?",
+  "emotion": "wow",
+  "status": "draft",
+  "steps": [
+    {
+      "op": "clear"
+    },
+    {
+      "op": "sprout_move",
+      "x": 0.5,
+      "y": 0.2
+    },
+    {
+      "op": "spawn",
+      "id": "rl",
+      "kind": "math",
+      "x": 0.34,
+      "y": 0.54,
+      "label": "R = \\rho\\frac{L}{A}",
+      "color": "amber"
+    },
+    {
+      "op": "spawn",
+      "id": "st",
+      "kind": "math",
+      "x": 0.66,
+      "y": 0.54,
+      "label": "2L,\\,A/2 \\Rightarrow 4R",
+      "color": "coral"
+    },
+    {
+      "op": "connect",
+      "from": "rl",
+      "to": "st",
+      "label": "stretch trap",
+      "color": "coral",
+      "dashed": true
+    },
+    {
+      "op": "sprout_point",
+      "id": "st",
+      "ms": 2200
+    }
+  ]
+}

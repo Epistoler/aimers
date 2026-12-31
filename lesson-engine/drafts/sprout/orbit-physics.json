@@ -1,0 +1,17 @@
+{
+  "id": "orbit-physics",
+  "title": "Gravity & Orbits",
+  "subject": "Physics",
+  "intro": "Real Matter.js physics! Gravity pulls the Moon inward while sideways speed keeps it circling Earth.",
+  "emotion": "wow",
+  "status": "draft",
+  "steps": [
+    { "op": "clear" },
+    { "op": "spawn", "id": "earth", "kind": "planet", "x": 0.50, "y": 0.60, "label": "Earth", "color": "blue", "size": 1.18 },
+    { "op": "spawn", "id": "moon", "kind": "orb", "x": 0.69, "y": 0.60, "label": "Moon", "color": "cream", "size": 0.68 },
+    { "op": "connect", "from": "earth", "to": "moon", "label": "gravity", "color": "teal", "dashed": true },
+    { "op": "physics_orbit", "centerId": "earth", "orbiterId": "moon", "speed": 1.0 },
+    { "op": "sprout_point", "id": "earth", "ms": 2600 },
+    { "op": "sfx", "name": "step_clear" }
+  ]
+}
